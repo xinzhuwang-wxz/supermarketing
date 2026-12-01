@@ -4,10 +4,9 @@
 
 同一商品、同一批素材，可以服务多个平台和账号。每个账号有自己的受众、表达方式、交付限制和效果窗口。SuperMarketing 把这些规则做成可审阅的版本，让团队能追溯某条作品用了什么方法、为什么会交付给这个账号，以及下一次应该改哪里。
 
-<picture>
-  <source media="(max-width: 600px)" srcset="docs/assets/operating-loop-mobile.svg">
-  <img alt="同一批素材分配给品牌号与教程号。两条作品各自制作和审稿，实际作品与反馈进入下一轮。" src="docs/assets/operating-loop.svg">
-</picture>
+![一件通勤衬衫和一组共用素材，在画面中分成面料细节和穿搭教学两条作品，右下的审阅结果沿铜色线回到素材源头。](docs/assets/operating-loop.webp)
+
+**图 1 · 一批素材怎样进入下一轮经营。** 左侧共用素材经账号匹配，分别形成上方品牌号的面料细节和下方教程号的穿搭内容。右下记录实际成稿和效果，反馈回流到账号规则与下一次拍摄。
 
 [快速体验](#快速体验) · [设计与工作流](docs/architecture.md) · [发布范围](#当前公开范围) · [贡献](CONTRIBUTING.md)
 
