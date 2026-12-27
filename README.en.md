@@ -8,6 +8,7 @@
 <p align="center">Plan, create and deliver content in a local-first workspace. Let reader feedback guide the next round.</p>
 
 <p align="center">
+  <a href="https://xinzhuwang-wxz.github.io/supermarketing/"><strong>Design &amp; Technical Documentation (中文)</strong></a> ·
   <a href="#design-principles">Design principles</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="#quick-start"><strong>Quick start</strong></a> ·
@@ -87,7 +88,7 @@ DeepSeek Harness (DSH) runs agent sessions, subtasks, tools and scheduled dispat
 
 This separation also shapes how the system scales. A larger account directory gives the planner more candidates. The planner narrows the list and weighs deadlines, budget, production resources and time available for human review. Model, browser and rendering resources follow active work. Idle accounts retain their history without keeping a session open.
 
-[Architecture, data ownership and source map →](docs/architecture.md)
+[The five domains of SuperMarketing](https://xinzhuwang-wxz.github.io/supermarketing/#/system-map) · [Data ownership and source map](docs/architecture.md)
 
 ## How people and agents collaborate
 
@@ -124,7 +125,7 @@ Consider a library event. The newsletter, family reading group and film club sha
 
 Completion depends on what the team agreed to deliver. A draft is ready when the editor can open the text and images in the library. A publication goal needs evidence from the platform. Scheduled dispatch, run completion, draft creation, a platform save and public availability each have a separate record. After a connection drops, check the original request before resubmitting.
 
-[Follow three accounts through a working week →](docs/playbook.md)
+[Turn a notice into a draft for review](https://xinzhuwang-wxz.github.io/supermarketing/#/editorial-desk) · [Follow three accounts through a working week](docs/playbook.md)
 
 ## How the system improves its own methods
 

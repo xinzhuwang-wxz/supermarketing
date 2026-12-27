@@ -8,6 +8,7 @@
 <p align="center">在本地管理素材、协作创作、追踪交付，用读者反馈改进下一轮运营。</p>
 
 <p align="center">
+  <a href="https://xinzhuwang-wxz.github.io/supermarketing/"><strong>设计与技术文档</strong></a> ·
   <a href="#设计理念">设计理念</a> ·
   <a href="#系统架构">系统架构</a> ·
   <a href="#快速开始"><strong>快速开始</strong></a> ·
@@ -87,7 +88,7 @@ DeepSeek Harness（DSH）负责 Agent 会话、子任务、工具调用和定时
 
 **账号数和同时执行的任务数可以分别增长。** 系统从账号目录中筛出适合这次选题的候选，再根据时效、预算和编辑能审完的工作量安排制作。模型、浏览器和渲染资源按任务分配，空闲账号照常保留经营记录。
 
-[系统全景、数据归属与源码地图 →](docs/architecture.md)
+[系统全景与五个业务领域](https://xinzhuwang-wxz.github.io/supermarketing/#/system-map) · [数据归属与源码地图](docs/architecture.md)
 
 ## 人和 Agent 如何协作
 
@@ -124,7 +125,7 @@ DeepSeek Harness（DSH）负责 Agent 会话、子任务、工具调用和定时
 
 **完成取决于约定要交出什么。** 如果任务是准备待审稿，稿库里应当能打开正文和配图。如果目标是公开发表，就还要核实平台上的作品。定时投递、运行完成、稿件入库、平台存稿和公开发表分别留有记录。提交后断线，先查原操作的结果，避免重复提交。
 
-[跟着三个账号完成一周的运营 →](docs/playbook.md)
+[从一条公告到一篇待审稿](https://xinzhuwang-wxz.github.io/supermarketing/#/editorial-desk) · [跟着三个账号完成一周的运营](docs/playbook.md)
 
 ## 系统如何改进自己的工作方法
 
