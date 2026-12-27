@@ -103,13 +103,15 @@ function WechatRecords({ account,generation,linked,submit }:Props) {
       </div> : <p>{items.length?'本页没有匹配作品，请调整标题或日期。':'本页暂无可关联记录。可在发布中心核对原存稿，或填写原操作编号。'}</p>}
       {selected && <div role="status" className="fw-wechat-selection">
         <strong>已选 · {selected.originalTitle}</strong>
-        <p>发表 {selected.published||'时间未知'} · 作品 {selected.workId} · {linked.has(operation)?'已关联':'未关联'}</p>
-        <p>原第 {selected.originalGeneration} 代绑定 · 第 {generation} 代核实于 {shanghaiTime(selected.observedAt)||'未知时间'}</p>
+        <p>发表 {selected.published||'时间未知'} · {linked.has(operation)?'已关联':'未关联'}</p>
+        <p>{selected.originalGeneration!==generation&&'已重新核对身份 · '}核实于 {shanghaiTime(selected.observedAt)||'未知时间'}</p>
       </div>}
     </>}
     <form onSubmit={(event)=>{event.preventDefault();submit(operation)}}>
-      <label className="fw-span">原发布操作编号<input className="sm-field" required pattern="[0-9a-f]{32}" maxLength={32}
-        value={operation} onChange={e=>setOperation(e.target.value.trim())} placeholder="选择记录或输入 32 位操作编号"/></label>
+      <details><summary>按发布编号查找</summary>
+        <label className="fw-span">原发布操作编号<input className="sm-field" required pattern="[0-9a-f]{32}" maxLength={32}
+          value={operation} onChange={e=>setOperation(e.target.value.trim())} placeholder="选择记录或输入 32 位操作编号"/></label>
+      </details>
       <button className="sm-btn sm-btn--primary" disabled={!/^[0-9a-f]{32}$/.test(operation)}>
         {linked.has(operation)?'核对并打开已有作品':'确认关联原操作'}</button>
     </form>

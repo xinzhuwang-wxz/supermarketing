@@ -3,7 +3,7 @@ import { ApiError, createIdeaSchedule, fetchSchedule, type ScheduleItem, type Id
 import { revisitDiscussion } from '../lib/chatObject'
 import { domains } from '../lib/operationsInbox'
 import { renderMarkdown } from '../lib/sanitize'
-import { ideaSource } from './ideaPreview'
+import { ideaSource, ideaNote } from './ideaPreview'
 import { ZoneChoice } from './IdeaTimeZone'
 import { dayInZone, scheduleStamp } from './zonedDeadline'
 import { IdeaDialog } from './IdeaDraft'
@@ -11,7 +11,15 @@ import { accountCaption, type PlanningAccount } from './planningAccount'
 import { IconCalendar, IconTrash } from './icons'
 
 export default function IdeaDetails({ scheduleFirst, idea, account, busy, close, advance, next, remove, error }: {
-  scheduleFirst?:boolean; idea: Idea; account?: PlanningAccount; busy: boolean; close: () => void; advance: () => void; next: string; remove: () => void; error?: string
+  scheduleFirst?:boolean
+  idea: Idea
+  account?: PlanningAccount
+  busy: boolean
+  close: () => void
+  advance: () => void
+  next: string
+  remove: () => void
+  error?: string
 }) {
   const [unavailable, setUnavailable] = useState(false)
   const source = idea.chatSource
@@ -35,8 +43,8 @@ export default function IdeaDetails({ scheduleFirst, idea, account, busy, close,
   const day=useRef<HTMLInputElement>(null)
   useEffect(()=>{
     if(scheduleFirst){
-      day.current?.focus({preventScroll:true})
-      day.current?.scrollIntoView({block:'center'})
+      day.current?.focus({ preventScroll:true })
+      day.current?.scrollIntoView({ block:'center' })
     }
   },[scheduleFirst])
   const active = useRef(true)
@@ -69,17 +77,17 @@ export default function IdeaDetails({ scheduleFirst, idea, account, busy, close,
       <p>{ideaSource(idea.source)} · v{idea.revision} · {idea.accountId ? accountCaption(account) : '公共选题'}</p>
       {idea.campaignId&&<p><a href={'#/ideas/campaign/'+idea.campaignId+(idea.workId?'/'+idea.workId:'')}>查看关联活动{idea.workId?'与作品':''}</a></p>}
       {idea.feedbackSource&&<p><a href={'#/improvements/publication/'+idea.feedbackSource.publicationId}>回到作品反馈</a></p>}
-      <details><summary>来源与关联编号</summary>
+      <details><summary>查看来源记录</summary>
         <p>选题 · {idea.id}</p>
         {idea.source&&<p>原始来源 · {idea.source}</p>}
         {idea.campaignId&&<p>活动 · {idea.campaignId}</p>}
-        {idea.workId&&<p>工作 · {idea.workId}</p>}
+        {idea.workId&&<p>作品 · {idea.workId}</p>}
       </details>
       {source && <section aria-label="原讨论">
         <p>{domains[source.objectRef.kind]}
           {source.objectRef.revision && ' · v' + source.objectRef.revision}
-          {source.objectRef.bindingGeneration != null && ' · 讨论时第 ' + source.objectRef.bindingGeneration + ' 代'}</p>
-        <details><summary>原会话与轮次</summary><p>{source.objectRef.id} · {source.sessionId} · {source.turnId}</p></details>
+        </p>
+        <details><summary>查看讨论编号</summary><p>{source.objectRef.id} · {source.sessionId} · {source.turnId}</p></details>
         <button type="button" className="sm-btn" disabled={busy || saving}
           onClick={() => setUnavailable(!revisitDiscussion(source))}>回到本条讨论</button>
         {unavailable && <p role="status">当前账号与浏览器未找到这轮讨论。可按上方编号核对原会话，选题仍可继续使用。</p>}
@@ -94,8 +102,8 @@ export default function IdeaDetails({ scheduleFirst, idea, account, busy, close,
           close()
           window.location.hash = href
         }
-      }} dangerouslySetInnerHTML={{ __html: renderMarkdown(idea.note, true) }} />}
-      <form onSubmit={event => { event.preventDefault(); void schedule() }}>
+      }} dangerouslySetInnerHTML={{ __html: renderMarkdown(ideaNote(idea), true) }} />}
+      <form onSubmit={(event) => { event.preventDefault(); void schedule() }}>
         <div className="sm-actions idea-quick-date">
           <strong>安排到日历</strong>
           {['今天','明天','一周后'].map((name,i)=>{
@@ -106,15 +114,15 @@ export default function IdeaDetails({ scheduleFirst, idea, account, busy, close,
         </div>
         <div className="sm-actions">
           <label>排期日期<input ref={day} id="idea-day" className="sm-field" type="date" required value={date}
-            disabled={busy || saving || pending} onChange={e => { setDate(e.target.value); setResult(''); setScheduleError('') }} /></label>
+            disabled={busy || saving || pending} onChange={(e) => { setDate(e.target.value); setResult(''); setScheduleError('') }} /></label>
           <label>时间（选填）<input className="sm-field" type="time" value={time}
-            disabled={busy || saving || pending} onChange={e => { setTime(e.target.value); setResult(''); setScheduleError('') }} /></label>
+            disabled={busy || saving || pending} onChange={(e) => { setTime(e.target.value); setResult(''); setScheduleError('') }} /></label>
           <ZoneChoice value={zone} disabled={busy || saving || pending} change={(value) => {
             setZone(value)
             setResult('')
             setScheduleError('')
           }} />
-          {!result && <button className="sm-btn" disabled={busy || saving || !date}>
+          {!result && <button className={scheduleFirst ? 'sm-btn sm-btn--primary' : 'sm-btn'} disabled={busy || saving || !date}>
             <IconCalendar size={16} />{saving ? '核对中…' : pending ? '查回本次排期' : '加入日历'}
           </button>}
         </div>
@@ -130,7 +138,8 @@ export default function IdeaDetails({ scheduleFirst, idea, account, busy, close,
     </div>
     <footer>
       <button className="sm-btn btn-danger" disabled={busy || saving} onClick={remove}><IconTrash size={16} />删除选题</button>
-      <button className="sm-btn sm-btn--primary" title="推进状态" disabled={busy || saving} onClick={advance}>移至{next}</button>
+      <button className={scheduleFirst ? 'sm-btn' : 'sm-btn sm-btn--primary'}
+        title="推进状态" disabled={busy || saving} onClick={advance}>移至{next}</button>
     </footer>
   </IdeaDialog>
 }

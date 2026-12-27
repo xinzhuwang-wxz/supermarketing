@@ -33,7 +33,7 @@ export function HomePreference() {
     <label title="设置下次打开应用时的首页">
       {saved ? <IconCheck size={16} /> : <IconBookmark size={16} />}
       <span role="status">{saved ? '已设首页' : '默认首页'}</span>
-      <select aria-label="默认首页" value={selected} onChange={event => {
+      <select aria-label="默认首页" value={selected} onChange={(event) => {
         const mode = homeMode(event.target.value)
         try {
           localStorage.setItem(homePreferenceKey, mode.key)
@@ -57,7 +57,7 @@ export function MobileHomePicker({ mode, current }: { mode: HomeMode; current?: 
     <span>{mode === 'agent' && current ? current : homeMode(mode).title}</span>
     <IconChevron size={15} />
     <select aria-label="工作台视图" value={mode}
-      onChange={event => { window.location.hash = homeMode(event.target.value).href }}>
+      onChange={(event) => { window.location.hash = homeMode(event.target.value).href }}>
       {homeModes.map(view => <option key={view.key} value={view.key}>{view.title}</option>)}
     </select>
   </label>
@@ -75,7 +75,7 @@ export default function WorkspaceBar({ mode, focused, onFocusChange, context, on
   return <header className="home-toolbar" data-focused={focused}>
     <h1 className="home-title">工作台</h1>
     {focused ? <span className="home-context">{context}</span> : <nav aria-label="工作台视图">
-      {homeModes.map(view => {
+      {homeModes.map((view) => {
         const Icon = icons[view.key]
         return <a key={view.key} href={view.href} aria-current={view.key === mode ? 'page' : undefined}>
           <Icon size={16} />{view.title}

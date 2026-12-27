@@ -211,8 +211,11 @@ def main(argv: list[str] | None = None) -> int:
     if not valid_node:
         parser.error('Node.js >=24.9 is required')
     cli = REPO / 'apps/cli/lib/bin.js'
-    if not cli.is_file() or not (APP / 'web/frontend/dist/index.html').is_file():
-        parser.error('build DSH and apps/marketing/web/frontend before starting SuperMarketing')
+    if not cli.is_file():
+        parser.error('build DSH before starting SuperMarketing')
+    if not (APP / 'web/frontend/dist/index.html').is_file():
+        message = ('已切换到基础工作台。' if (APP / 'web/static/index.html').is_file() else '本机服务将显示工作台安装说明。')
+        print(message + '请在项目根目录运行 npm --prefix apps/marketing/web/frontend run build。', file=sys.stderr)
     runtime = args.runtime_dir.expanduser().resolve() if args.runtime_dir else runtime_directory(APP)
     stop = threading.Event()
     handlers = {}
@@ -239,7 +242,7 @@ def main(argv: list[str] | None = None) -> int:
             if attachment_root is not None and attachment_root.resolve() != (runtime / "dsh/attachments").resolve():
                 raise RuntimeControlError("恢复实例须使用已归档的独立附件目录，请清除 SUPERMARKETING_DSH_ATTACHMENT_DIR")
         fresh = new_local_workspace(runtime, operations, session_root)
-        with running_writer(operations) as writer, runtime_lock(runtime), RuntimeControl(runtime, APP, stop) as control:
+        with running_writer(operations, retain_while_inherited=True) as writer, runtime_lock(runtime), RuntimeControl(runtime, APP, stop) as control:
             if fresh:
                 initialize_local_sessions(runtime)
             with (
@@ -344,7 +347,8 @@ def run_services(node, cli, runtime, args, stop, control, writer, session_writer
         app_arguments = command.index("--host")
         command[app_arguments:app_arguments] = ["--patch", str(session_patch)]
     # POSIX children retain the lock after an uncatchable launcher exit.
-    inherited = {"pass_fds": (writer.stream.fileno(),)} if os.name != "nt" else {}
+    guards = tuple(owner.descriptor for owner in (session_writer, attachment_writer) if owner is not None)
+    inherited = {"pass_fds": (writer.stream.fileno(), *guards)} if os.name != "nt" else {}
     dsh_env = dsh_child_environment(env)
     dsh = subprocess.Popen(command, cwd=REPO, env=dsh_env, stdout=subprocess.PIPE,
                            stderr=subprocess.STDOUT, text=True, start_new_session=os.name != 'nt',
@@ -394,6 +398,9 @@ def run_services(node, cli, runtime, args, stop, control, writer, session_writer
         web = subprocess.Popen([sys.executable, '-m', 'uvicorn', 'web.app:app',
                                 '--host', '127.0.0.1', '--port', str(args.port)],
                                cwd=APP, env=web_env, start_new_session=os.name != 'nt', **inherited)
+        for owner in (session_writer, attachment_writer):
+            if owner is not None:
+                owner.track(web)
         deadline = time.monotonic() + args.startup_timeout
         opener = build_opener(ProxyHandler({}))
         while not stop.is_set() and web.poll() is None and dsh.poll() is None and time.monotonic() < deadline:

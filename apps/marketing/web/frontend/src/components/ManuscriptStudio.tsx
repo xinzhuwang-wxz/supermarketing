@@ -3,27 +3,36 @@ import { accountLabel, accountPrefix } from './workspaceNavigation'
 import { accountChoices } from './accountChoices'
 import { useWorkspaceScope, WorkspaceScope } from '../lib/workspaceScope'
 import { chatScope } from '../lib/store'
+import ReviewNotification from './ReviewNotification'
 import DiscussManuscript from './DiscussManuscript'
 import EditorialPanel, { EditorialAlerts } from './EditorialPanel'
 import { canCollaborate, editorialChange } from '../lib/editorial'
 import { useEditorialSession } from '../lib/editorialSession'
 import { calendarManuscriptHref } from '../lib/calendarNavigation'
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
-import { fetchPublishMedia, fetchSkills, mediaUrl, onAccountBindingChange, onAccountSelectionChange, request, type OutputNode } from '../lib/api'
-import { channels, channelHint, isChannel, reviewMediaIssue, draftFrom, editionDay, filterLibrary, formats, imageEvidenceFor, isHistory, isVideo, manuscripts, missingSourceCover,
+import {
+  ApiError, fetchPublishMedia, fetchSkills, mediaUrl, onAccountBindingChange, onAccountSelectionChange, request, type OutputNode,
+} from '../lib/api'
+import { belongsToAccount, channels, channelHint, isChannel, reviewMediaIssue, draftFrom, editionDay, filterLibrary, formats,
+  imageEvidenceFor, isHistory, isVideo, manuscripts, missingSourceCover,
   modes, moveToCover, preferredVersion, readingOrder, type OriginalImage,
   sourceChannel, sourceField, sourceMediaFor, states, publicationCopy,
   type Account, type Action, type PublishTarget, type Channel, type Draft, type VisualReview, type ImageEvidence, type Manuscript, type TextMedia, type Variant } from '../lib/manuscripts'
-import { articleHtml, captionsFor, downloadImages, lacksCover, moveAnchors, paragraphs, positions, type Placements } from '../lib/articleLayout'
+import { articleHtml, captionsFor, downloadArticle, downloadImages, lacksCover, moveAnchors, paragraphs, positions, type Placements } from '../lib/articleLayout'
 import { articleSources } from '../lib/articleSources'
 import CoverCrops from './CoverCrops'
+import ManuscriptCards from './ManuscriptCards'
+import ManuscriptProof from './ManuscriptProof'
+import ManuscriptVersions from './ManuscriptVersions'
+import { useArticleReceipt } from './articleReceipt'
 import RequirementsCheck from './RequirementsCheck'
+import { approvalStep, directlyReviewed, focusApproval, reviewedBeforeBinding, savedAdvice, useReviewForm } from '../lib/approval'
 import { generationStatus, permitsDelivery, type GenerationResult, type GenerationReview } from '../lib/generationContract'
 import type { RewriteCandidate } from '../lib/manuscriptAdaptation'
 import { ManuscriptLivePreview } from './ManuscriptLivePreview'
 import { matchesTaskOwner, revealSection } from '../lib/manuscriptFocus'
 import type { ManuscriptLink } from '../lib/navigation'
-import { renderMarkdown } from '../lib/sanitize'
+import { focusArticleBody, renderArticleText } from './articleReading'
 import { IconCheck, IconChevron, IconCopy, IconPlus, IconRefresh, IconSkills } from './icons'
 import PhoneHandoff from './PhoneHandoff'
 import PublishMediaPicker from './PublishMediaPicker'
@@ -130,33 +139,41 @@ function MediaEditor({ media, change, imagesOnly = false, canCover = imagesOnly,
       {notice && <p role="alert">{notice}</p>}
       {files && <PublishMediaPicker files={imagesOnly ? files.filter(f => f.kind === 'image') : files} selected={media} onToggle={path =>
         change(media.includes(path) ? media.filter(p => p !== path) : [...media, path])} />}
-      {media.map((path, i) => <div className="ms-asset" key={path}>
+      {media.map((path, i) => <div className="ms-asset" key={path} data-image-number={layout && i + Number(missingCover)}>
         {isVideo(path) ? <video src={mediaUrl(path)} muted preload="metadata" /> : <img src={mediaUrl(path)} alt="" loading="lazy" />}
-        <span title={path}>{layout ? (i || missingCover ? '正文图 ' + (i + Number(missingCover)) : '文章封面') : (i + 1) + '. ' + path.split('/').pop()}</span>
+        <span>{layout
+          ? (i || missingCover ? '正文图 ' + (i + Number(missingCover)) : '文章封面') : (isVideo(path) ? '视频 ' : '图片 ') + (i + 1)}</span>
         {layout && layout.positions[path] != null && <select className="field ms-position" aria-label={'正文图 ' + (i + Number(missingCover)) + ' 位置'}
-          value={layout.positions[path]} onChange={e => layout.place(path, Number(e.target.value))}>
+          data-image-field="position" value={layout.positions[path]} onChange={e => layout.place(path, Number(e.target.value))}>
           {layout.positions[path] > layout.count && <option value={layout.positions[path]}>请重新选择正文段落</option>}
           <option value={0}>正文开头</option>
           {Array.from({ length:layout.count }, (_, index) => <option key={index} value={index+1}>第 {index+1} 段后</option>)}
         </select>}
-        {!isVideo(path) && <a href={mediaUrl(path)} download>下载</a>}
-        {canCover && (i === 0 && !missingCover ? <small>{missingCover ? '正文图' : '封面'}</small> :
-          <button className={btn} aria-label={'将配图 ' + (i + 1) + ' 设为封面'} onClick={() => change(moveToCover(media, i), true)}>设为封面</button>)}
-        <button className={btn} disabled={!i || (!!layout && i===1 && !missingCover)} aria-label={'上移素材 ' + (i + 1)} onClick={() => {
-          const next = [...media];
-          [next[i], next[i - 1]] = [next[i - 1], next[i]]
-          change(next)
-        }}>上移</button>
-        <button className={btn} aria-label={'移除素材 ' + (i + 1)} onClick={() => change(media.filter(p => p !== path))}>移除</button>
+        <div className="ms-row ms-asset-actions">
+          {!isVideo(path) && <a href={mediaUrl(path)} download>下载</a>}
+          {canCover && (i === 0 && !missingCover ? !layout && <small>封面</small> :
+            <button className={btn} aria-label={'将配图 ' + (i + 1) + ' 设为封面'}
+              onClick={() => change(moveToCover(media, i), true)}>设为封面</button>)}
+          {i > 0 && !(layout && i === 1 && !missingCover) && <button className={btn + ' sm-btn--ghost'}
+            aria-label={'上移素材 ' + (i + 1)} onClick={() => {
+              const next = [...media];
+              [next[i], next[i - 1]] = [next[i - 1], next[i]]
+              change(next)
+            }}>上移</button>}
+          <button className={btn + ' sm-btn--ghost'}
+            aria-label={'移除素材 ' + (i + 1)} onClick={() => change(media.filter(p => p !== path))}>移除</button>
+        </div>
         {layout && layout.positions[path] != null && <input className="field ms-caption" placeholder="添加图注" aria-label={'图注 ' + (i + Number(missingCover))}
-          value={layout.captions[path]??''} onChange={e=>layout.caption(path,e.target.value)}/>}
+          data-image-field="caption" value={layout.captions[path]??''} onChange={e=>layout.caption(path,e.target.value)}/>}
         {layout && layout.positions[path] != null && <details className="ms-image-evidence">
           <summary>正文图 {i + Number(missingCover)} · 来源与许可</summary>
           <label>图片来源<input className="sm-field" placeholder="原始链接、生成工具或原创作者" maxLength={2048}
-            value={layout.evidence(path).source} onChange={e => layout.setEvidence(path, { ...layout.evidence(path), source: e.target.value })} /></label>
+            data-image-field="source" value={layout.evidence(path).source}
+            onChange={e => layout.setEvidence(path, { ...layout.evidence(path), source: e.target.value })} /></label>
           <small>请填原始链接，或注明「本机生成」及工具、「手工原创」及作者。</small>
           <label>许可说明<textarea className="sm-field" rows={2} maxLength={2048} placeholder="填写实际授权范围或许可依据"
-            value={layout.evidence(path).license} onChange={e => layout.setEvidence(path, { ...layout.evidence(path), license: e.target.value })} /></label>
+            data-image-field="license" value={layout.evidence(path).license}
+            onChange={e => layout.setEvidence(path, { ...layout.evidence(path), license: e.target.value })} /></label>
         </details>}
       </div>)}
     </fieldset>
@@ -189,12 +206,16 @@ function Summary({ text }: { text: string }) {
   </section>
 }
 
+function sourceName(source: Manuscript) {
+  return source.source === 'manual' ? '手动录入' : source.source === 'ops' ? '运营工作台' : source.source
+}
+
 function Reader({ source, close }: { source: Manuscript; close: () => void }) {
   const { paragraphs, images } = readingOrder(source)
   const base = window.location.pathname.replace(/\/index\.html$/, '').replace(/\/$/, '')
   return <article className="ms-reader" aria-label="原稿全文">
     <div className="ms-row ms-between">
-      <small>{source.source === 'manual' ? '手动录入' : source.source}　{editionDay(source)} · 原稿 {source.body.trim().length} 字</small>
+      <small>{sourceName(source)}　{editionDay(source)} · 原稿 {source.body.trim().length} 字</small>
       {images.length > 0 && <a className={btn} download href={base + '/api/manuscripts/' + encodeURIComponent(source.id) + '/images.zip'}>
         下载全部原图 · {images.length} 张</a>}
     </div>
@@ -203,7 +224,7 @@ function Reader({ source, close }: { source: Manuscript; close: () => void }) {
     {source.media.filter(isVideo).map(path => <video key={path} controls preload="metadata" style={{ maxWidth: '100%' }} src={mediaUrl(path)} />)}
     {images.filter(image => image.cover).map(image => <ReadingImage key={image.index} image={image} />)}
     {paragraphs.map((paragraph, index) => <Fragment key={index}>
-      <div className="skill-body-md" dangerouslySetInnerHTML={{ __html: renderMarkdown(paragraph, true) }} />
+      <div className="skill-body-md" dangerouslySetInnerHTML={{ __html: renderArticleText(paragraph) }} />
       {images.filter(image => !image.cover && image.after === index + 1).map(image =>
         <ReadingImage key={image.index} image={image} />)}
     </Fragment>)}
@@ -222,7 +243,7 @@ function LibraryTitle({ item }: { item: Manuscript }) {
       <span className="ms-thumb">{missing ? '缺封面' : '原稿'}</span>}
     <span className="ms-list-copy">
       <strong>{item.title || item.body.slice(0, 40)}</strong>
-      <small>{day || (item.source === 'manual' ? '手动录入' : item.source)} · {item.variants.filter(v => !isHistory(v)).length} 个版本</small>
+      <small>{day || sourceName(item)} · {item.variants.filter(v => !isHistory(v)).length} 个平台稿</small>
       {item.latestId && item.latestId !== item.id && <span>已有新原稿</span>}
       {item.variants.some(v => v.generationNeedsRevision) && <span>待按新规则复核</span>}
       {item.sourceBlock && <span>源稿待核对</span>}
@@ -258,7 +279,8 @@ function SourceDetails({ source }: { source: Manuscript }) {
   const images = Array.isArray(metadata?.images) ? metadata.images : []
   if (!warnings.length && !images.length) return null
   return <details className="ms-source-details">
-    <summary>原稿来源与配图授权 · {source.source}{warnings.length > 0 && <span className="ms-warning">　{warnings.length} 条提醒</span>}</summary>
+    <summary>原稿来源与配图授权 · {sourceName(source)}
+      {warnings.length > 0 && <span className="ms-warning">　{warnings.length} 条提醒</span>}</summary>
     {warnings.map((warning, i) => <p key={i} className="ms-warning">{warning}</p>)}
     {images.map((value: unknown, i) => {
       const image = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>
@@ -272,7 +294,7 @@ function SourceDetails({ source }: { source: Manuscript }) {
 function useLocalCopy<T extends TextMedia>(key: string, initial: T, revision?: number) {
   const storageKey = 'ms:' + location.pathname + ':' + key
   const [cache] = useState(() => {
-    try { return JSON.parse(sessionStorage.getItem(storageKey) || 'null') as { data: T; revision?: number } | null }
+    try { return JSON.parse(sessionStorage.getItem(storageKey) || 'null') as { data: T; revision?: number; document?: boolean } | null }
     catch { return null }
   })
   const [stale, setStale] = useState(!!cache && cache.revision !== revision)
@@ -284,12 +306,12 @@ function useLocalCopy<T extends TextMedia>(key: string, initial: T, revision?: n
     try { sessionStorage.removeItem(storageKey) } catch { setStorageError(true) }
     setStale(false)
   }
-  function patch(data: Partial<T>) {
+  function patch(data: Partial<T>, document = false) {
     const next = { ...latest.current, ...data }
     latest.current = next
     setDraft(next)
     try {
-      sessionStorage.setItem(storageKey, JSON.stringify({ data: next, revision }))
+      sessionStorage.setItem(storageKey, JSON.stringify({ data: next, revision, document }))
       setStorageError(false)
     } catch { setStorageError(true) }
   }
@@ -298,10 +320,17 @@ function useLocalCopy<T extends TextMedia>(key: string, initial: T, revision?: n
     setDraft(initial)
     clear()
   }
-  return { draft, patch, dirty, clear, discard, stale, cache, recover: () => { if (cache) patch(cache.data); setStale(false) }, storageError }
+  return { draft, patch, dirty, clear, discard, stale, cache, recover: () => { if (cache) patch(cache.data); setStale(false) },
+    storageError }
 }
 
-function NewSource({ seed, done, scope, creator, accounts }: { scope: string; creator?: Account; accounts:Account[]; seed?: Seed; done: (item: Manuscript) => void }) {
+function NewSource({ seed, done, scope, creator, accounts }: {
+  scope: string
+  creator?: Account
+  accounts:Account[]
+  seed?: Seed
+  done: (item: Manuscript) => void
+}) {
   const { draft, patch, clear, storageError, dirty } = useLocalCopy<TextMedia>(scope + ':new:' + (seed?.nonce ?? 'blank'),
     { title: seed?.title ?? '', body: seed?.body ?? '', media: seed?.media ?? [] })
   const [saving, setSaving] = useState(false)
@@ -331,11 +360,11 @@ function NewSource({ seed, done, scope, creator, accounts }: { scope: string; cr
       <small>{saving ? '正在保存' : dirty && !storageError ? '已暂存到本标签页' : '未保存'}</small>
     </div>
     <p>{creator && (!seed || seed.accountId)
-      ? <>原稿和附件归属 <strong title={creator.accountId}>{accountLabel(
-          creator.displayName, isChannel(creator.platform) ? channels[creator.platform].label : creator.platform,
-          accounts.some(other=>other.accountId!==creator.accountId && other.displayName===creator.displayName &&
+      ? <>原稿和附件归属 <strong>{accountLabel(
+        creator.displayName, isChannel(creator.platform) ? channels[creator.platform].label : creator.platform,
+        accounts.some(other=>other.accountId!==creator.accountId && other.displayName===creator.displayName &&
             other.platform===creator.platform) ? accountPrefix(accounts,creator.accountId) : '',
-        )}</strong></>
+      )}</strong></>
       : '此原稿保存到共享稿库。'}</p>
     <label><span className="ms-visual-label">原稿标题</span><input className="ms-title" placeholder="给这篇原稿起个名字" value={draft.title} onChange={e => patch({ title: e.target.value })} /></label>
     <label><span className="ms-visual-label">原稿正文</span><textarea className="ms-body" placeholder="粘贴已有稿件，或在这里开始写作…" value={draft.body} onChange={e => patch({ body: e.target.value })} /></label>
@@ -353,6 +382,9 @@ function NewSource({ seed, done, scope, creator, accounts }: { scope: string; cr
 }
 
 type EditorProps = Pick<StudioProps, 'persona' | 'renderTools' | 'initialFocus' | 'discussedRevision'> & {
+  openArticle: boolean
+  openLibrary: () => void
+  readOriginal: () => void
   focusConsumed: { current: boolean }
   scope: string
   source: Manuscript
@@ -364,7 +396,8 @@ type EditorProps = Pick<StudioProps, 'persona' | 'renderTools' | 'initialFocus' 
   accounts: Account[]
   publishTargets?: PublishTarget[]
   skills: string[]
-  done: (item: Manuscript, versionId: string, notice: string) => void
+  savedNotice?: string
+  done: (item: Manuscript, versionId: string, notice: string, showNext?: boolean) => void
 }
 
 function variantLabel(variant: Variant) {
@@ -376,7 +409,9 @@ function ToolStage({ renderTools, context }: { renderTools: StudioProps['renderT
   return renderTools?.(context)
 }
 
-function Editor({ initialFocus, discussedRevision, focusConsumed, scope, source, collabOpen, onCollab, basisVersion, version, platform, accounts, publishTargets, skills, persona, done, renderTools }: EditorProps) {
+function Editor({ savedNotice, openArticle, openLibrary, readOriginal, initialFocus,
+  discussedRevision, focusConsumed, scope, source, collabOpen, onCollab, basisVersion, version, platform,
+  accounts, publishTargets, skills, persona, done, renderTools }: EditorProps) {
   const articles = source.variants.filter(v => v.platform === 'wechat-oa' && v.format === 'article' && !v.requestOnly)
   const [basisId, setBasisId] = useState(platform === 'wechat-oa' ? '' : (articles.find(v => v.id === basisVersion) ?? articles.at(-1))?.id ?? '')
   const basis = articles.find(v => v.id === basisId)
@@ -387,11 +422,12 @@ function Editor({ initialFocus, discussedRevision, focusConsumed, scope, source,
   const initial = draftFrom(base, platform, version, creator)
   const { draft, patch: updateDraft, dirty, clear, discard, stale, cache, recover, storageError } = useLocalCopy<Draft>(
     [scope, source.id, platform, version?.id ?? 'new'].join(':'), initial, version?.revision)
-  const [preview, setPreview] = useState(false)
+  const [previewOpen, setPreviewOpen] = useState(false)
+  const [reviewJump, setReviewJump] = useState(false)
   const toolsBar = useRef<HTMLDivElement>(null)
   const inspector = useRef<HTMLElement>(null)
   const writing = useRef<HTMLDivElement>(null)
-  const reviewTask = initialFocus === 'review'
+  const reviewTask = initialFocus === 'review' || reviewJump
   const [bodyVisible, setBodyVisible] = useState(false)
   const editScroll = useRef(0)
   const previewButton = useRef<HTMLButtonElement>(null)
@@ -411,12 +447,18 @@ function Editor({ initialFocus, discussedRevision, focusConsumed, scope, source,
   const checkResult = checked && checked.version === version ? checked.result : version
   const [failedCheck, setFailedCheck] = useState<Variant>()
   const needsRecheck = !!version && failedCheck === version
+  const awaitingTarget = !initialFocus && !!version && !needsRecheck && reviewedBeforeBinding(source, version, selectedAccount, checkResult)
   const needsCreator = !!creator && !draft.accountId
   const mediaIssue = reviewMediaIssue(draft)
   const article = platform === 'wechat-oa' && draft.format === 'article'
   const needsRevision = !!version?.generationNeedsRevision
-  const strictPending = article && !!checkResult?.generationContract?.requirements?.length && (generationStatus(checkResult) !== 'passed')
-  const checksPassed = !needsRevision && !strictPending && !mediaIssue && !needsCreator && !needsRecheck && (!checkResult || permitsDelivery(checkResult))
+  const direct = article && !!version && !needsRevision && !needsRecheck && matchesTaskOwner(version, selectedAccount) &&
+    directlyReviewed(checkResult)
+  const sourceReviewed = direct || awaitingTarget
+  const strictPending = !direct && article && !!checkResult?.generationContract?.requirements?.length &&
+    (generationStatus(checkResult) !== 'passed')
+  const checksPassed = !needsRevision && !strictPending && !mediaIssue && !needsCreator && !needsRecheck && (!checkResult ||
+    direct || permitsDelivery(checkResult))
   const abort = useRef<AbortController | null>(null)
   useEffect(() => {
     active.current = true
@@ -426,7 +468,7 @@ function Editor({ initialFocus, discussedRevision, focusConsumed, scope, source,
   const footer = articleSources(draft.body)
   const blockCount = paragraphs(article ? footer.before : draft.body).length
   function editBody(body: string) {
-    const anchors = article && paragraphs(draft.body).length !== paragraphs(body).length
+    const anchors = article && Object.keys(layout).length > 0
     patch(anchors ? { body, placements:moveAnchors(draft.body, body, layout) } : { body })
   }
   const place = (path: string, after: number) => {
@@ -435,26 +477,42 @@ function Editor({ initialFocus, discussedRevision, focusConsumed, scope, source,
   }
   const missingCover = article ? lacksCover(source, draft) : missingSourceCover(source, draft.media)
   const captions = article ? captionsFor(source, draft, layout) : {}
-  const [snapshot, setSnapshot] = useState<Draft>()
+  const [edits, setEdits] = useState<Draft[]>([])
+  function rememberEdit() {
+    setEdits(history => history.at(-1) === draft ? history : [...history.slice(-19), draft])
+  }
+  function undoEdit() {
+    const previous = edits.at(-1)
+    if (!previous || !canEdit) return
+    updateDraft(previous, readingArticle)
+    lastEdit.current = ''
+    setEdits(history => history.slice(0, -1))
+  }
   const lastEdit = useRef('')
-  function checkpoint() { lastEdit.current = ''; setSnapshot(draft) }
+  function checkpoint() { lastEdit.current = ''; rememberEdit() }
   function patch(data: Partial<Draft>) {
+    if (data.media && draft.imageEvidence && !data.imageEvidence) {
+      const current = new Set(data.media)
+      data = { ...data, imageEvidence:Object.fromEntries(Object.entries(draft.imageEvidence).filter(([path])=>current.has(path))) }
+    }
     if (draft.visualReview && !Object.hasOwn(data, 'visualReview') &&
       (data.media || data.placements || data.format || data.body !== undefined)) {
       const next = { ...draft, ...data }
-      if (next.format !== draft.format || JSON.stringify(positions(source, next)) !== JSON.stringify(layout)) {
+      const before = paragraphs(draft.body), after = paragraphs(next.body)
+      if (next.format !== draft.format || JSON.stringify(positions(source, next)) !== JSON.stringify(layout) ||
+          Object.values(layout).some(n => n > 0 && before[n-1] !== after[n-1])) {
         data = { ...data, visualReview: null }
         setNotice('正文图或所在段落已变更，请重新核对正文图用途')
       }
     }
     const kind = Object.keys(data).join(',')
-    if (kind !== lastEdit.current || data.media || data.placements) setSnapshot(draft)
+    if (kind !== lastEdit.current || data.media || data.placements) rememberEdit()
     lastEdit.current = kind
     if (draft.sourceGenerationId && !Object.hasOwn(data, 'sourceGenerationId') &&
       (['mode', 'skill', 'format', 'accountId'] as const).some(key => data[key] !== undefined && data[key] !== draft[key])) {
       setNotice('改写方式或体裁已变更，保存时将按当前选择核对')
-      updateDraft({ ...data, sourceGenerationId: undefined })
-    } else updateDraft(data)
+      updateDraft({ ...data, sourceGenerationId: undefined }, readingArticle)
+    } else updateDraft(data, readingArticle)
   }
   function changeMedia(media: string[], promote=false) {
     checkpoint()
@@ -469,8 +527,31 @@ function Editor({ initialFocus, discussedRevision, focusConsumed, scope, source,
   }
   const needsCover = platform === 'wechat-oa' && draft.format === 'article' && missingCover
   const history = !!version && isHistory(version)
-  const readOnly = version?.status === 'published' || history || !!source.latestId && source.latestId !== source.id
+  const superseded = !!source.latestId && source.latestId !== source.id
   const session = useEditorialSession({ source, version: history ? undefined : version, done, clear })
+  const delivered = !!version && version.status !== 'draft' && version.format === 'article' &&
+    !version.requestOnly && !history && !source.sourceBlock && !!version.title.trim() && !!version.body.trim()
+  const [showRecord, setShowRecord] = useState(() => delivered && !initialFocus && !cache)
+  const readback = showRecord && delivered && !initialFocus && !dirty && !stale &&
+    !session.pending && !session.conflicts.length
+  const receipt = useArticleReceipt(source.id, delivered ? version : undefined)
+  const readOnly = version?.status === 'published' || history || superseded || receipt.published ||
+    delivered && (session.locked || session.ahead)
+  // Restore document edits only for their own revision. Legacy text sessions
+  // and stale copies retain the existing editor and recovery flow.
+  const [firstRead, setFirstRead] = useState(() => !initialFocus &&
+    (openArticle && !cache && version?.status === 'draft' || cache?.document === true && !stale) &&
+    !readOnly && !source.sourceBlock && !!version && !version.requestOnly &&
+    version.format === 'article' && !!version.title.trim() && !!version.body.trim())
+  const readingArticle = firstRead && !initialFocus && !session.pending && !session.ahead &&
+    !session.conflicts.length && !session.error && !session.locked
+  if (firstRead && !readingArticle) setFirstRead(false)
+  const preview = readback || readingArticle || previewOpen
+  function setPreview(open: boolean) {
+    setShowRecord(false)
+    setFirstRead(false)
+    setPreviewOpen(open)
+  }
   const collabBusy = !!version && !history && (session.saving || !!session.pending || !session.history)
   const hold = collabBusy || session.ahead || !!session.conflicts.length
   const prior = cache?.revision ? session.history?.snapshots[cache.revision] : undefined
@@ -494,7 +575,9 @@ function Editor({ initialFocus, discussedRevision, focusConsumed, scope, source,
   const hint = channelHint(platform, draft.format)
   const valid = !!draft.title.trim() && !!draft.body.trim() && (draft.mode !== 'skill' || !!draft.skill)
   const eligible = accounts.filter(account => account.platform === platform)
-  const platformTargets = publishTargets?.filter(account => account.platform === platform) ?? []
+  const platformTargets = publishTargets?.filter(account => account.platform === platform &&
+    (!awaitingTarget || account.accountId === selectedAccount?.accountId &&
+      account.bindingGeneration === selectedAccount.bindingGeneration)) ?? []
   const manualOnly = version?.publishTargetChosen === true && (!version.accountId || version.manualOnly === true)
   const currentTarget = !manualOnly && version?.publishTargetChosen
     ? platformTargets.find(account => account.accountId === version.accountId) : undefined
@@ -508,6 +591,12 @@ function Editor({ initialFocus, discussedRevision, focusConsumed, scope, source,
   const canRelease = ready && checksPassed && !needsCover && !targetChanged && !namedUnavailable &&
     (savedTarget !== 'unselected' || (platform === 'wechat-oa' && !version.accountId))
   const finalizeAndStore = article && !!currentTarget?.browserDraft && !targetChanged && version?.publishTargetChosen === true
+  const finalKey = JSON.stringify(['ms-finalize', scope, source.id, version?.id, version?.revision, version?.publishTargetGeneration])
+  const [unresolved, setUnresolved] = useState(() => {
+    try { return !!sessionStorage.getItem(finalKey) } catch { return false }
+  })
+  const sending = useRef(false)
+  const targetNeeded = awaitingTarget || direct && (targetChanged || !manualOnly && (savedTarget === 'unselected' || namedUnavailable))
   const deliveryLabel = bindingChanged ? '账号已重新绑定，请重新确认发布目标'
     : targetChanged ? '发布目标已修改，等待确认'
       : manualOnly ? '发布目标 · 无（仅人工交接）'
@@ -515,7 +604,7 @@ function Editor({ initialFocus, discussedRevision, focusConsumed, scope, source,
           : currentTarget ? '发布目标 · ' + currentTarget.displayName
             : '发布目标 · 未选择'
   const accountName = currentTarget?.displayName ??
-    (eligible.find(account => account.accountId === draft.accountId)?.displayName || draft.accountId)
+    (eligible.find(account => account.accountId === draft.accountId)?.displayName || (draft.accountId ? '账号待核对' : ''))
   async function run(label: string, job: () => Promise<void>) {
     if (busy) return
     setBusy(label)
@@ -540,7 +629,8 @@ function Editor({ initialFocus, discussedRevision, focusConsumed, scope, source,
     void run('生成或查回改写…', async () => {
       abort.current = new AbortController()
       const result = draft.mode === 'original'
-        ? { title: base.title, body: base.body, tags: basis?.tags || draft.tags, media: sourceMediaFor(base.media, draft.format), recovered: false }
+        ? { title: base.title, body: base.body, tags: basis?.tags || draft.tags, media: sourceMediaFor(base.media, draft.format),
+          recovered: false }
         : await manuscripts.adapt(base, draft, persona, style, abort.current.signal, {
           basis, version, bindingGeneration: eligible.find(a => a.accountId === draft.accountId)?.bindingGeneration,
         })
@@ -588,9 +678,8 @@ function Editor({ initialFocus, discussedRevision, focusConsumed, scope, source,
         const prior = previous.mediaHashes?.[previous.media.indexOf(path)]
         return prior && saved.mediaHashes?.[i] && prior !== saved.mediaHashes[i]
       })
-      done(result, savedId, replaced ? '同名图片内容已变更，请重新核对图源、许可、图注和选图依据。'
-        : needsRevision ? '已保存新修订，请查看本版交稿检查并重新审校。'
-        : version && version.status !== 'draft' ? '修改已保存，请重新确认定稿。' : '已保存' + channel.label + '版本')
+      const savedText = needsRevision ? '新修订已保存' : version ? '改稿已保存' : '已保存' + channel.label + '版本'
+      done(result, savedId, replaced ? '同名图片内容已变更，请重新核对图源、许可、图注和选图依据。' : savedText, !replaced)
     })
   }
   async function checkGeneration(review?: GenerationReview) {
@@ -604,13 +693,19 @@ function Editor({ initialFocus, discussedRevision, focusConsumed, scope, source,
       if (!result.generationReport) throw Error('没有取得本版报告，请重试')
       setChecked({ version, result })
       setFailedCheck(undefined)
+      if (review || needsRecheck) requestAnimationFrame(() => {
+        const root = inspector.current
+        if (!root) return
+        if (generationStatus(result) === 'passed') focusApproval(root, '.ms-handoff > h3')
+        else if (result.generationReport?.reviewState === 'rework') focusApproval(root, '[data-returned]')
+      })
       if (result.generationReport.reviewState === 'rework') {
         setNotice('已记录返工意见，请修订稿件并保存后再核对。')
       } else if (review && result.generationReport.status === 'review') {
         throw Error('本次依据未能覆盖全部待确认项，请核对内容和例外理由')
       }
     } catch (cause) {
-      if (active.current && checksPassed) setFailedCheck(version)
+      if (active.current && (checksPassed || cause instanceof TypeError)) setFailedCheck(version)
       throw cause
     } finally {
       if (active.current) setBusy('')
@@ -641,7 +736,7 @@ function Editor({ initialFocus, discussedRevision, focusConsumed, scope, source,
     const path = version.packagePath
     void run('核对交接包…', async () => {
       if (version.generationContract) {
-        const result = await manuscripts.checkGeneration(source.id, version).catch(cause => {
+        const result = await manuscripts.checkGeneration(source.id, version).catch((cause) => {
           if (active.current) setFailedCheck(version)
           throw cause
         })
@@ -651,20 +746,50 @@ function Editor({ initialFocus, discussedRevision, focusConsumed, scope, source,
           throw Error('无法读取交稿报告，请重新核对账号和稿件')
         }
         setChecked({ version, result })
-        if (!permitsDelivery(result)) throw Error('当前交稿要求尚未满足，请先处理检查结果')
+        if (!permitsDelivery(result) && !(article && matchesTaskOwner(version, selectedAccount) && directlyReviewed(result))) {
+          throw Error('当前交稿要求尚未满足，请先处理检查结果')
+        }
       }
       downloadPackage(path)
     })
   }
+  function clearPending() {
+    try { sessionStorage.removeItem(finalKey) } catch { /* Server also checks previous writes. */ }
+    setUnresolved(false)
+  }
+  function retrieveFinal() {
+    if (!version || busy || dirty || hold || stale) return
+    void run('正在查回定稿结果…', async () => {
+      const item = await manuscripts.get(source.id)
+      const latest = item.variants.find(row => row.id === version.id)
+      if (!active.current || !latest || item.id !== source.id || latest.accountId !== version.accountId ||
+        latest.publishTargetGeneration !== version.publishTargetGeneration || latest.revision < version.revision) {
+        throw Error('稿件或账号已变化，请刷新工作室后核对。')
+      }
+      if (latest.revision === version.revision) {
+        throw Error('尚未查到新的定稿记录，请核对公众号草稿箱后再查回。')
+      }
+      clearPending()
+      done(item, version.id, '已取回最新平台稿，请核对版本及草稿箱记录。')
+    })
+  }
   function confirmTarget() {
-    if (!version || dirty || stale || readOnly || draft.requestOnly || source.sourceBlock || !targetChanged || !targetValid) return
+    if (unresolved || hold || needsCreator || !version || dirty || stale || readOnly || draft.requestOnly || source.sourceBlock ||
+      !targetChanged || !targetValid) return
     const generation = platformTargets.find(account => account.accountId === target)?.bindingGeneration
     void run('确认发布目标中…', async () => {
       const result = await manuscripts.setPublishTarget(source.id, version, target, generation)
       if (!active.current) return
+      const updated = result.variants.find(row => row.id === version.id)
+      if (result.id !== source.id || !updated || updated.revision < version.revision || !updated.publishTargetChosen ||
+        awaitingTarget && updated.revision <= version.revision ||
+        (target ? updated.accountId !== target || updated.publishTargetGeneration !== generation || updated.manualOnly
+          : updated.accountId && !updated.manualOnly)) {
+        throw Error('发布目标回复与当前稿件不符，请刷新后核对。')
+      }
       clear()
       window.dispatchEvent(new Event('manuscript-calendar-updated'))
-      done(result, version.id, target ? '已更新发布账号' : '发布目标为「无」，可继续人工交接')
+      done(result, version.id, target ? '已更新发布账号' : '已选择人工交接', updated.status === 'draft')
     })
   }
   function action(name: Exclude<Action, 'record'>) {
@@ -673,14 +798,31 @@ function Editor({ initialFocus, discussedRevision, focusConsumed, scope, source,
     void run(name === 'review' && finalizeAndStore ? '正在定稿并存入公众号草稿箱…' : '正在更新…', async () => {
       const fields = name === 'schedule' ? { date, time } : {}
       if (name === 'review' && finalizeAndStore && currentTarget) {
-        const result = await manuscripts.finalizeWeChat(source.id, version, currentTarget.accountId, currentTarget.bindingGeneration)
-        if (!active.current) return
+        if (unresolved || sending.current) return
+        sending.current = true
+        let result: Awaited<ReturnType<typeof manuscripts.finalizeWeChat>>
+        try {
+          try { sessionStorage.setItem(finalKey, 'pending') } catch { /* Keep the in-memory lock. */ }
+          result = await manuscripts.finalizeWeChat(source.id, version, currentTarget.accountId, currentTarget.bindingGeneration)
+          if (!active.current) return
+          const updated = result.item.variants.find(row => row.id === version.id)
+          if (result.item.id !== source.id || !updated || updated.accountId !== currentTarget.accountId ||
+            updated.publishTargetGeneration !== currentTarget.bindingGeneration ||
+            updated.revision !== version.revision + 1 || updated.status !== 'reviewed') {
+            throw Error('定稿回复与当前稿件不符，请查回结果。')
+          }
+          clearPending()
+        } catch (cause) {
+          if (cause instanceof ApiError && [400, 401, 403, 404, 422].includes(cause.status)) clearPending()
+          else if (active.current) setUnresolved(true)
+          throw cause
+        } finally { sending.current = false }
         const draftReceipt = result.draft?.receipt
         clear()
         window.dispatchEvent(new Event('manuscript-calendar-updated'))
         done(result.item, version.id, draftReceipt?.draft && draftReceipt.media_id
-          ? '已定稿并存入公众号草稿箱 · ' + draftReceipt.media_id
-          : '已定稿。草稿写入待处理。' + (result.message ? ' ' + result.message : ' 请核对草稿箱后重试。'))
+          ? '已定稿并存入「' + accountName + '」的公众号草稿箱，尚未发布。'
+          : '已定稿。草稿写入待处理。' + (result.message ? ' ' + result.message : ' 请先核对公众号草稿箱。'))
         return
       }
       const result = await manuscripts.action(source.id, version, name, fields)
@@ -697,6 +839,7 @@ function Editor({ initialFocus, discussedRevision, focusConsumed, scope, source,
     })
   }
   function confirmReview() {
+    if (unresolved || targetChanged || targetNeeded || readOnly || draft.requestOnly || sending.current) return
     if (!version || dirty || stale || busy || needsCover || source.sourceBlock || hold || !valid || !checksPassed) return
     action('review')
   }
@@ -726,23 +869,58 @@ function Editor({ initialFocus, discussedRevision, focusConsumed, scope, source,
     }} />
   }
 
+  const recordState = version && (version.status === 'published' ? '已登记发布' : states[version.status])
+  const recordLabel = '版本 ' + version?.revision + ' · ' + recordState + (readOnly ? ' · 只读' : '')
+  const canRevise = canEdit && !hold && !session.error && !unresolved && receipt.verified &&
+    !bindingChanged && !namedUnavailable && !!version && matchesTaskOwner(version, selectedAccount)
+  const reviewLabel = sourceReviewed && version.status === 'draft' ? '原稿已独审'
+    : checkResult?.generationReport?.reviewState === 'rework' ? '需返工'
+    : version && (strictPending && version.status !== 'draft' ? '待复核' : variantLabel(version))
   const stateLabel = session.pending ? '写入结果待查回' : dirty ? (version ? 'V' + version.revision + ' · 未保存' : '未保存')
     : readOnly ? '只读' : session.locked ? '正文已锁定' : draft.requestOnly ? '待改写'
-      : version ? '版本 ' + version.revision + ' · ' + (strictPending && version.status !== 'draft' ? '待复核' : variantLabel(version)) : '新版本'
+      : version ? '版本 ' + version.revision + ' · ' + reviewLabel : '新版本'
   // On a narrow screen the two panes share the studio scrollport. Keep the
   // jump action in sync even when the reader scrolls back without using it.
   useEffect(() => {
     const pane = writing.current
-    if (!reviewTask || !pane || preview) return
+    if (!pane || preview) return
     const observer = new IntersectionObserver(([entry]) => setBodyVisible(entry.isIntersecting), {
       root: pane.closest('.ms-studio'), rootMargin: '-100px 0px 0px',
     })
     observer.observe(pane)
     return () => observer.disconnect()
-  }, [reviewTask, preview])
+  }, [preview])
+  function jumpTo(section: 'review' | 'body-images' | 'summary' | 'attributes') {
+    setFocusMode(false)
+    requestAnimationFrame(() => {
+      const panel = inspector.current
+      if (!panel || section !== 'attributes' && revealSection(panel, section, !checksPassed || dirty || history)) return
+      panel.focus({ preventScroll: true })
+      panel.scrollIntoView({ block: 'start' })
+    })
+  }
+  function inspectArticle(section: 'review' | 'attributes') {
+    setPreview(false)
+    setReviewJump(section === 'review')
+    jumpTo(section)
+  }
+  function editArticle() {
+    const view = toolsBar.current?.parentElement?.querySelector<HTMLElement>('.ms-preview > article')
+    const top = view?.getBoundingClientRect().top ?? 0
+    const block = view && view.dataset.original !== 'true'
+      ? Array.from(view.querySelectorAll<HTMLElement>('.ac-blocks > [data-paragraph]'))
+        .find(el => el.getBoundingClientRect().bottom > top)
+      : undefined
+    const paragraph = Number(block?.dataset.paragraph || 1)
+    setPreview(false)
+    setFocusMode(false)
+    requestAnimationFrame(() => {
+      if (writing.current) focusArticleBody(writing.current, paragraph)
+    })
+  }
   function jumpReviewPane() {
     if (bodyVisible) {
-      if (inspector.current) revealSection(inspector.current, 'review', !checksPassed || dirty)
+      jumpTo(reviewTask ? 'review' : 'attributes')
     } else {
       writing.current?.focus({ preventScroll: true })
       writing.current?.scrollIntoView({ block: 'start' })
@@ -760,7 +938,8 @@ function Editor({ initialFocus, discussedRevision, focusConsumed, scope, source,
         previewButton.current?.focus({ preventScroll: true })
         // On a wide review the inspector remained visible and may have scrolled
         // further while the reviewer compared the image and original.
-        if (!reviewTask || !bodyVisible) viewport.scrollTop = editScroll.current
+        const narrow = !!bar.querySelector('.ms-narrow')?.getClientRects().length
+        if (!reviewTask || narrow) viewport.scrollTop = editScroll.current
       } else if (!bar.getClientRects().length) {
         viewport.scrollTop = 0
         viewport.querySelector<HTMLElement>('.mlp-return')?.focus({ preventScroll: true })
@@ -768,7 +947,14 @@ function Editor({ initialFocus, discussedRevision, focusConsumed, scope, source,
       }
       // Focusing a sticky button can shift the outer viewport before click.
       // Do not lose the form or reset a reviewer already partway down it.
-      if (reviewTask && inspector.current && (!preview || !bodyVisible)) {
+      if (reviewTask && inspector.current) {
+        const handoff = inspector.current.querySelector<HTMLElement>('.ms-handoff > h3')
+        if (reviewJump && preview && handoff && checksPassed && !dirty &&
+            (!bodyVisible || !bar.querySelector('.ms-narrow')?.getClientRects().length)) {
+          handoff.focus({ preventScroll: true })
+          handoff.scrollIntoView({ block: 'start' })
+          return
+        }
         const anchor = inspector.current.querySelector<HTMLElement>(':scope > .requirements-check[open] > summary')
         if (anchor && anchor.getBoundingClientRect().top > bar.getBoundingClientRect().bottom + 32) {
           anchor.scrollIntoView({ block: 'start', inline: 'nearest' })
@@ -788,301 +974,461 @@ function Editor({ initialFocus, discussedRevision, focusConsumed, scope, source,
     return () => cancelAnimationFrame(frame)
   }, [initialFocus, focusConsumed, version, session.loading, session.history, session.error,
     session.pending, hold, stale, source.sourceBlock, readOnly, preview, focusMode, busy, checksPassed, dirty])
+  const reviewForm = useReviewForm(checkResult?.generationReport,
+    JSON.stringify([version?.id, version?.revision, version?.accountId, version?.publishTargetGeneration,
+      checkResult?.generationContract?.digest]))
+  const approval = !awaitingTarget && version && !ready && !history && !readOnly && !source.sourceBlock && approvalStep({
+    result: checkResult ?? {}, progress: reviewForm.progress, passed: checksPassed, needsRecheck, needsRevision, needsCreator,
+    needsCover, mediaIssue, targetChanged, targetValid, bindingChanged, requestOnly: draft.requestOnly,
+    stale, dirty, hold, pending: !!session.pending, locked: lockedTextChanged,
+    missing: !draft.title.trim() ? 'title' : !draft.body.trim() ? 'body' : !valid ? 'skill' : '',
+  })
+  const handoffLocked = dirty || stale || draft.requestOnly || hold
+  const nextAfterSave = savedNotice && version && !handoffLocked && !busy && !unresolved && !ready && !readOnly &&
+    !source.sourceBlock && !session.loading && !session.error && savedAdvice({
+      direct: sourceReviewed, targetNeeded, reconfirm: bindingChanged || targetChanged, store: finalizeAndStore,
+      blocked: !valid || needsCover || needsRevision || needsCreator || needsRecheck || !!mediaIssue,
+      status: generationStatus(checkResult ?? {}), returned: checkResult?.generationReport?.reviewState === 'rework',
+    })
+  function focusTarget() {
+    setPreview(false)
+    setFocusMode(false)
+    setReviewJump(true)
+    requestAnimationFrame(() => {
+      if (inspector.current) focusApproval(inspector.current, '.ms-handoff select')
+    })
+  }
+  const recovery = <button className={btn} disabled={!!busy || !!handoffLocked} onClick={retrieveFinal}>查回定稿结果</button>
+  const directTools = sourceReviewed && !readOnly && !ready && !source.sourceBlock && <div className="ms-confirm-tools">
+    {unresolved ? <><small role="status">定稿结果待核对，请勿重复提交。</small>{recovery}</>
+      : dirty || stale || hold || draft.requestOnly
+        ? <small role="status">{dirty ? '请先保存修改' : '请先核对本版状态'}</small>
+        : targetNeeded ? <button type="button" className={primary} disabled={!!busy} onClick={focusTarget}>
+          {bindingChanged || targetChanged ? '核对发布目标' : '选择发布目标'}</button>
+          : approval ? <button type="button" className={btn} disabled={!!busy}
+            onClick={() => {
+              setPreview(false)
+              setFocusMode(false)
+              requestAnimationFrame(() => {
+                const root = inspector.current?.closest<HTMLElement>('.ms-studio')
+                if (root) focusApproval(root, approval.target)
+              })
+            }}>{approval.label}</button>
+            : <>
+              <small>{finalizeAndStore
+                ? '存入「' + accountName + '」草稿箱，不会发布' : '仅确认审核，不会存入公众号草稿箱'}</small>
+              <button type="button" className={primary} disabled={!!busy} onClick={confirmReview}>
+                {finalizeAndStore ? '确认定稿' : '仅确认审核'}
+              </button>
+            </>}
+    {error && <small role="alert">{error}</small>}
+  </div>
+  const guide = approval && <div className="ms-approval">
+    <strong>平台稿 v{version.revision} · {finalizeAndStore ? '暂不能定稿' : '暂不能确认审核'}</strong>
+    <p role="status">{direct && dirty && valid && !hold && !stale ? '请先保存修改，再查看本版状态。' : approval.reason}</p>
+    {approval.target.includes('.req-review') && <small>原稿的采编审读与本版人工审校分开记录。</small>}
+    <button type="button" className={btn} disabled={!!busy} onClick={() => {
+      if (preview && ['.ms-title', '.ms-body'].includes(approval.target)) setPreview(false)
+      requestAnimationFrame(() => {
+        const root = inspector.current?.closest<HTMLElement>('.ms-studio')
+        if (root) focusApproval(root, approval.target)
+      })
+    }}>{approval.label}</button>
+  </div>
   const discussed = discussedRevision && session.history?.snapshots[discussedRevision]
-  const collaboration = { session, busy: !!busy, dirty: dirty || stale, readOnly: readOnly || !!source.sourceBlock || !!version?.requestOnly }
+  const collaboration = { session, busy: !!busy, dirty: dirty || stale, readOnly: readOnly || !!source.sourceBlock ||
+    !!version?.requestOnly }
   return <>
+    {savedNotice && !dirty && <div className="ms-notice" role="status">
+      {savedNotice}{nextAfterSave ? '，' + nextAfterSave : ''}。
+    </div>}
     {version && !history && <EditorialAlerts {...collaboration} version={version} />}
     {history && <p className="ms-notice">这是只读历史版本。选择「另建平台版本」可从原稿制作图文或文字稿。</p>}
     {stale && !history && cache && <section className="ms-cache" role="alert">
-        服务器已有新版。本机暂存基于版本 {cache.revision}，请先核对差异。
-        <details><summary>查看本机暂存</summary>
-          <p>{cache.data.title}</p><p>{cache.data.body}</p><p>{cache.data.tags}</p>
-          <p>{cache.data.summary}</p><p>{cache.data.media.join('、')}</p>
-        </details>
-        <div className="ms-row">
-          {recoverable ? <button className={btn} disabled={readOnly || collabBusy || session.loading} onClick={() =>
-            session.submit(prepareEdit(draftFrom(source, platform, prior), cache.data), cache.revision)}>
-            合并本机暂存</button> : cache.data.accountId === version?.accountId && <button className={btn}
-            disabled={readOnly || collabBusy || session.locked || !!session.conflicts.length}
-            onClick={() => { if (window.confirm('将暂存内容载入编辑区？请逐项核对正文、素材和图片位置后再保存。')) recover() }}>恢复暂存</button>}
-          <button className={btn} disabled={!!session.pending} onClick={() => {
-            if (window.confirm('确认放弃本机暂存并保留服务器版本？')) clear()
-          }}>放弃暂存</button>
-        </div>
-      </section>}
-      {source.sourceBlock && <p className="ms-warning" role="alert">{source.sourceBlock}</p>}
-    <div className="ms-edit-layout" data-preview={preview} data-focus={focusMode} data-review={reviewTask} data-dirty={dirty}>
+      服务器已有新版。本机暂存基于版本 {cache.revision}，请先核对差异。
+      <details><summary>查看本机暂存</summary>
+        <p>{cache.data.title}</p><p>{cache.data.body}</p><p>{cache.data.tags}</p>
+        <p>{cache.data.summary}</p><div className="ms-row">{cache.data.media.map((path, i) =>
+          <a key={path} href={mediaUrl(path)} target="_blank" rel="noreferrer">查看素材 {i + 1}</a>)}</div>
+      </details>
+      <div className="ms-row">
+        {recoverable ? <button className={btn} disabled={readOnly || collabBusy || session.loading} onClick={() =>
+          session.submit(prepareEdit(draftFrom(source, platform, prior), cache.data), cache.revision)}>
+          合并本机暂存</button> : cache.data.accountId === version?.accountId && <button className={btn}
+          disabled={readOnly || collabBusy || session.locked || !!session.conflicts.length}
+          onClick={() => { if (window.confirm('将暂存内容载入编辑区？请逐项核对正文、素材和图片位置后再保存。')) recover() }}>恢复暂存</button>}
+        <button className={btn} disabled={!!session.pending} onClick={() => {
+          if (window.confirm('确认放弃本机暂存并保留服务器版本？')) clear()
+        }}>放弃暂存</button>
+      </div>
+    </section>}
+    {source.sourceBlock && <p className="ms-warning" role="alert">{source.sourceBlock}</p>}
+    <div className="ms-edit-layout" data-preview={preview} data-focus={focusMode} data-review={reviewTask || readingArticle || readback}
+      data-reading={readingArticle || readback} data-record={readback} data-dirty={dirty}>
       <div className="ms-tools ms-row" ref={toolsBar}>
-        <span className="ms-save-state">{stateLabel}</span>
+        <span className="ms-save-state">{readback ? recordLabel : stateLabel}</span>
         {dirty && !readOnly && <button className="sm-btn sm-btn--ghost" disabled={!canEdit || session.loading}
           onClick={() => {
             if (!window.confirm('放弃本机未保存的修改，恢复到编辑前的内容？')) return
             discard()
-            setSnapshot(undefined)
+            setEdits([])
             setUndo(undefined)
             lastEdit.current = ''
             setNotice('')
             setError('')
           }}>放弃修改</button>}
+        {readback ? <>
+          <button type="button" className="sm-btn sm-btn--ghost ms-narrow" onClick={openLibrary}>稿库</button>
+          <button type="button" className="sm-btn sm-btn--ghost ms-record-original" onClick={readOriginal}>阅读原稿</button>
+          {canRevise && <>
+            <button type="button" className={btn} onClick={() => inspectArticle('review')}>交付管理</button>
+            <button type="button" className={primary} onClick={() => {
+              if (!article) return editArticle()
+              setShowRecord(false)
+              setFirstRead(true)
+              requestAnimationFrame(() => {
+                const view = toolsBar.current?.parentElement?.querySelector<HTMLElement>('.ms-preview > article')
+                view?.focus({ preventScroll:true })
+              })
+            }}>改稿</button>
+          </>}
+        </> : readingArticle ? <>
+          <button type="button" className="sm-btn sm-btn--ghost ms-narrow" onClick={() => {
+            setPreview(false)
+            openLibrary()
+          }}>稿库</button>
+          <button type="button" className={btn} onClick={editArticle} disabled={!canEdit}>文本模式</button>
+          <button type="button" className="sm-btn sm-btn--ghost" onClick={() => inspectArticle('attributes')}>属性</button>
+          {dirty && <button type="button" className={btn} onClick={undoEdit}
+            disabled={!canEdit || !edits.length}>撤销操作</button>}
+          {(dirty || needsRevision) && <button data-save-variant className={btn} onClick={save} disabled={!valid || !canSave}>
+            {needsRevision ? '保存新修订' : '保存平台稿'}
+          </button>}
+          {!directTools && <button type="button" className={primary} onClick={() => inspectArticle('review')}>审校</button>}
+        </> : <>
         <button type="button" className="sm-btn sm-btn--ghost ms-focus" aria-pressed={focusMode}
           onClick={() => { setPreview(false); setFocusMode(!focusMode) }}>{focusMode ? '显示属性' : '专注写作'}</button>
-        {reviewTask && !preview && <button type="button" className="sm-btn sm-btn--ghost ms-narrow"
-          onClick={jumpReviewPane}>{bodyVisible ? '审校' : '正文'}</button>}
-        {!reviewTask && !preview && !dirty && <button className="sm-btn sm-btn--ghost ms-narrow" onClick={() => {
-          inspector.current?.focus({ preventScroll: true })
-          inspector.current?.scrollIntoView({ block: 'start' })
-        }}>属性</button>}
+        {!preview && <>
+          {draft.format !== 'text' && <button type="button" className="sm-btn sm-btn--ghost ms-wide"
+            onClick={() => jumpTo('body-images')}>配图</button>}
+          {version && <button type="button" className="sm-btn sm-btn--ghost ms-wide"
+            onClick={() => jumpTo('review')}>审校</button>}
+          <button type="button" className="sm-btn sm-btn--ghost ms-narrow"
+            onClick={jumpReviewPane}>{bodyVisible ? reviewTask ? '审校' : '属性' : '正文'}</button>
+        </>}
         <button type="button" className="sm-btn ms-preview-switch" ref={previewButton}
           aria-pressed={preview} onClick={togglePreview}>{preview ? (reviewTask ? '编辑正文' : '稿件属性') : '预览'}</button>
-        {!readOnly && <button className={primary} onClick={save} disabled={!valid || !canSave}>{needsRevision ? '保存新修订' : '保存平台稿'}</button>}
+        {!readOnly && (!directTools || dirty) && <button data-save-variant className={primary} onClick={save}
+          disabled={!valid || !canSave}>{needsRevision ? '保存新修订' : '保存平台稿'}</button>}
+        </>}
+        {!readback && directTools}
       </div>
-    <div className="ms-main" ref={writing} tabIndex={-1}>
-      {lockedTextChanged && <p role="alert">标题和正文已锁定，手改保留在本机。请刷新工作室后核对暂存内容</p>}
-      {dirty && hold && !collaborative && <p role="alert">素材或设置改动需要核对当前版本，请刷新工作室并对照本机暂存</p>}
-      {storageError && <p role="alert">本机暂存失败，请保存后再切换</p>}
-      <div className="ms-feedback" aria-live="polite">
-        {busy || notice}
-        {busy === '生成中…' && <button className={btn} onClick={() => abort.current?.abort()}>取消生成</button>}
-        {error && <div role="alert">{error}</div>}
+      <div className="ms-main" ref={writing} tabIndex={-1}>
+        {lockedTextChanged && <p role="alert">标题和正文已锁定，手改保留在本机。请刷新工作室后核对暂存内容</p>}
+        {dirty && hold && !collaborative && <p role="alert">素材或设置改动需要核对当前版本，请刷新工作室并对照本机暂存</p>}
+        {storageError && <p role="alert">本机暂存失败，请保存后再切换</p>}
+        <div className="ms-feedback" aria-live="polite">
+          {busy || notice}
+          {busy === '生成中…' && <button className={btn} onClick={() => abort.current?.abort()}>取消生成</button>}
+          {error && <div role="alert">{error}</div>}
+        </div>
+        <fieldset className="ms-editor ms-writing" disabled={!canEdit || readback}>
+          <textarea rows={1} aria-label="标题" placeholder="填写标题" className="ms-title" readOnly={session.locked}
+            value={draft.title} onChange={e => patch({ title: e.target.value.replace(/[\r\n]+/g, ' ') })} />
+          <textarea aria-label="正文" placeholder="在这里开始写作…" className="ms-body" readOnly={session.locked} value={draft.body} onChange={e => editBody(e.target.value)} />
+        </fieldset>
       </div>
-      <fieldset className="ms-editor ms-writing" disabled={!canEdit}>
-        <textarea rows={1} aria-label="标题" placeholder="填写标题" className="ms-title" readOnly={session.locked}
-          value={draft.title} onChange={e => patch({ title: e.target.value.replace(/[\r\n]+/g, ' ') })} />
-        <textarea aria-label="正文" placeholder="在这里开始写作…" className="ms-body" readOnly={session.locked} value={draft.body} onChange={e => editBody(e.target.value)} />
-      </fieldset>
-    </div>
-    <aside className="ms-inspector" ref={inspector} tabIndex={-1} aria-label="稿件属性">
-      <h3>稿件属性</h3>
-      {(creator || draft.accountId) && <section className="ms-creator" aria-label="创作账号">
-        <p>创作账号 · {accountName || '未指定账号'}</p>
-        {creator && needsCreator && !readOnly ? <>
-          <p>当前经营账号是「{creator.displayName}」。关联后保存，按该账号包重新检查。</p>
-          <button type="button" className={btn} disabled={!canEdit || hold} onClick={() => {
-            setSuggestion(undefined)
-            setUndo(undefined)
-            patch({ accountId: creator.accountId, sourceGenerationId: undefined })
-          }}>关联当前创作账号</button>
-        </> : <small>{!version?.accountId && draft.accountId ? '保存后按本账号包核对。' : ''}{deliveryLabel}</small>}
-      </section>}
-      {adopted?.generationOperationId && adopted.generationOperationId === draft.sourceGenerationId &&
+      {readback ? <aside className="ms-record" aria-label="版本与交付">
+        <div className="ms-record-state" role="status">
+          <strong>{receipt.label || (version.status === 'scheduled' ? '计划发布' : version.status === 'handed_off'
+            ? '已生成人工交接包' : version.status === 'published'
+              ? '已登记发布，平台结果待核实' : '本版已通过审核')}</strong>
+          {version.status === 'scheduled' && <span>{[version.date,version.time].filter(Boolean).join(' ')}</span>}
+          {version.status === 'published' && version.date && <span>登记日期 {version.date}</span>}
+          {superseded || session.ahead ? <span>已有新版，请打开最新稿件。</span>
+            : session.locked ? <span>正文已锁定</span> : null}
+          {version.status === 'published' && version.url && <a href={version.url} target="_blank" rel="noreferrer">查看作品</a>}
+        </div>
+        {version.summary && <details className="ms-fold"><summary>分享摘要</summary><p>{version.summary}</p></details>}
+        <ManuscriptVersions source={source.id} variant={version.id} revision={version.revision} />
+      </aside> : <aside className="ms-inspector" ref={inspector} tabIndex={-1} aria-label="稿件属性">
+        <div className="ms-row ms-between ms-inspector-head">
+          <h3>稿件属性</h3>
+          <nav className="ms-row" aria-label="跳转到稿件属性">
+            <button type="button" className="sm-btn sm-btn--ghost" onClick={() => jumpTo('summary')}>摘要</button>
+            {draft.format !== 'text' && <button type="button" className="sm-btn sm-btn--ghost"
+              onClick={() => jumpTo('body-images')}>配图</button>}
+            {version && <button type="button" className="sm-btn sm-btn--ghost" onClick={() => jumpTo('review')}>审校</button>}
+          </nav>
+        </div>
+        {(creator || draft.accountId) && <section className="ms-creator" aria-label="创作账号">
+          <p>创作账号 · {accountName || '未指定账号'}</p>
+          {creator && needsCreator && !readOnly ? <>
+            <p>当前经营账号是「{creator.displayName}」。关联后保存，按该账号包重新检查。</p>
+            <button type="button" className={btn} disabled={!canEdit || hold} onClick={() => {
+              setSuggestion(undefined)
+              setUndo(undefined)
+              patch({ accountId: creator.accountId, sourceGenerationId: undefined })
+            }}>关联当前创作账号</button>
+          </> : <small>{!version?.accountId && draft.accountId ? '保存后按本账号包核对。' : ''}{deliveryLabel}</small>}
+        </section>}
+        {adopted?.generationOperationId && adopted.generationOperationId === draft.sourceGenerationId &&
         <RequirementsCheck label="改写初检" generationContract={adopted.generationContract} generationReport={adopted.generationReport}
           stale={adopted.body !== draft.body || adopted.title !== draft.title || adopted.tags !== draft.tags ||
             JSON.stringify(adopted.media) !== JSON.stringify(draft.media)} />}
-      {version && !history && matchesTaskOwner(version, selectedAccount) &&
+        <h4 className="ms-group">协作与校对</h4>
+        {version && !history && matchesTaskOwner(version, selectedAccount) &&
         <DiscussManuscript source={source.id} version={version} account={selectedAccount}
           blocked={dirty || stale || !!busy || collabBusy || session.ahead || !!source.sourceBlock} />}
-      {version && discussedRevision && discussedRevision !== version.revision && <section className="ms-notice" role="status">
-        讨论时为 v{discussedRevision}，当前为 v{version.revision}。
-        {discussed ? <details><summary>查看讨论时的原文（只读）</summary>
-          <strong>{discussed.title}</strong><p style={{ whiteSpace: 'pre-wrap' }}>{discussed.body}</p>
-        </details> : !session.loading && '原版待查回。'}
-      </section>}
-      {version && !history && <EditorialPanel {...collaboration} open={collabOpen} onOpen={onCollab} />}
-      <details className="ms-fold">
-        <summary>复制与下载<small>{draft.body.length} 字 · {draft.media.length} 项素材</small></summary>
-      <div className="ms-row ms-copy-tools">
-        {article && <button className={btn} disabled={!!busy || !!source.sourceBlock || !draft.body} onClick={() => copy('rich')}><IconCopy size={14} />复制正文图文</button>}
-        <button className={btn} disabled={!!busy || !!source.sourceBlock} onClick={() => copy('title')}>复制标题</button>
-        <button className={btn} disabled={!!busy || !!source.sourceBlock} onClick={() => copy()}>复制正文</button>
-        {version && !version.requestOnly && !version.generationUnavailable &&
+        {version && discussedRevision && discussedRevision !== version.revision && <section className="ms-notice" role="status">
+          讨论时为 v{discussedRevision}，当前为 v{version.revision}。
+          {discussed ? <details><summary>查看讨论时的原文（只读）</summary>
+            <strong>{discussed.title}</strong><p style={{ whiteSpace: 'pre-wrap' }}>{discussed.body}</p>
+          </details> : !session.loading && '原版待查回。'}
+        </section>}
+        {version && !history && <EditorialPanel {...collaboration} open={collabOpen} onOpen={onCollab} />}
+        {!source.sourceBlock && <ManuscriptProof source={source} draft={draft} layout={layout} id={version?.id}/>}
+        {version && !source.sourceBlock && <ManuscriptVersions
+          key={[source.id, version.id, version.revision, version.status, scope].join('/')}
+          source={source.id} variant={version.id} revision={version.revision} />}
+        <details className="ms-fold">
+          <summary>复制与下载<small>{paragraphs(draft.body).length} 段 · {draft.media.length} 项素材</small></summary>
+          <div className="ms-row ms-copy-tools">
+            {article && <button className={btn} disabled={!!busy || !!source.sourceBlock || !draft.body} onClick={() => copy('rich')}><IconCopy size={14} />复制正文图文</button>}
+            {article && !source.sourceBlock && <button className={btn} disabled={!!busy || !draft.body || stale || session.ahead}
+              onClick={() => run('正在排版…',async()=>{
+                await downloadArticle(source,draft,layout,()=>active.current)
+              })}>下载排版预览 · HTML</button>}
+            <button className={btn} disabled={!!busy || !!source.sourceBlock} onClick={() => copy('title')}>复制标题</button>
+            <button className={btn} disabled={!!busy || !!source.sourceBlock} onClick={() => copy()}>复制正文</button>
+            {version && !version.requestOnly && !version.generationUnavailable &&
           (!version.accountId || version.accountId === selectedAccount?.accountId) &&
           <button className={btn} disabled={!!busy || dirty || stale || session.ahead || !!source.sourceBlock}
             onClick={() => run('正在下载正文…', () => downloadBody(version))}>下载正文 v{version.revision} · Markdown</button>}
-        {draft.media.some(p => !isVideo(p)) && <button className={btn} disabled={!!busy}
-          onClick={() => run('打包中…', () => downloadImages(source, draft, layout))}>下载全部图片 · {draft.media.filter(p => !isVideo(p)).length}</button>}
-      </div>
-      </details>
-      <fieldset className="ms-editor ms-options" disabled={!canEdit}>
-        <details className="ms-fold" open={draft.requestOnly || (!version && !article)}>
-          <summary>格式与改写<small>{formats[draft.format]} · {modes[draft.mode]}</small></summary>
-          <div className="ms-editor">
-            <div className="ms-pair">
-              <label>内容形式<select className="field" value={draft.format} onChange={e => switchFormat(e.target.value as Draft['format'])}>
-                {history && <option value={draft.format}>{formats[draft.format]}（历史）</option>}
-                {channel.formats.map(f => <option key={f} value={f}>{formats[f]}</option>)}
-              </select></label>
-            </div>
-            {!readOnly && !session.locked && <details className="ms-rewrite" open={draft.requestOnly}>
-              <summary>{article ? '改写公众号稿件' : '选择改写方式'}</summary>
-              <div className="ms-adapt">
-                {platform !== 'wechat-oa' && articles.length > 0 && <label>改写来源 · 已保存版本<select className="field" value={basisId} onChange={e => { setSuggestion(undefined); setBasisId(e.target.value) }}>
-                  {articles.map((v,i) => <option value={v.id} key={v.id}>公众号稿 {i+1} · {variantLabel(v)} · {v.title}</option>)}
-                  <option value="">最初原稿 · {source.title}</option>
-                </select></label>}
-                <div className="ms-modes">{(Object.keys(modes) as Draft['mode'][]).map(mode =>
-                  <button key={mode} aria-pressed={draft.mode === mode} onClick={() => patch({ mode })}>{modes[mode]}</button>)}</div>
-                {draft.mode === 'skill' && <label>写作技能<select className="field" value={draft.skill} onChange={e => patch({ skill: e.target.value })}>
-                  <option value="">选择已安装的技能</option>{skills.map(skill => <option key={skill}>{skill}</option>)}
-                </select></label>}
-                {draft.mode !== 'original' && <input aria-label="补充写作要求" className="field" value={style} onChange={e => setStyle(e.target.value)}
-                  placeholder={draft.mode === 'style' ? '保留作者风格，可补充语气、节奏等要求' : '补充写作要求（可选）'} />}
-                <div className="ms-row">
-                  <button className={btn} onClick={adapt} disabled={needsCreator || (draft.mode === 'skill' && !draft.skill)}><IconSkills size={14} />{draft.mode === 'original' ? '重新载入原文' : basis ? '从公众号稿改写为' + channel.label : '从原稿生成'}</button>
-                  {undo && <button className={btn} onClick={() => { patch(undo); setUndo(undefined); setNotice('已恢复生成前的内容') }}>撤销生成</button>}
-                  {draft.requestOnly && <span className="ms-warning">Agent 已请求改写，请生成后保存</span>}
-                </div>
-                {suggestion && <section aria-label="改写对照">
-                  <strong>{suggestion.copy.title}</strong>
-                  <p style={{ whiteSpace: 'pre-wrap' }}>{suggestion.copy.body}</p>
-                  <p>{suggestion.copy.tags}</p>
-                  {(suggestion.copy.generationContract || suggestion.copy.generationReport) &&
-                    <RequirementsCheck label="候选交稿检查" generationContract={suggestion.copy.generationContract}
-                      generationReport={suggestion.copy.generationReport} />}
-                  <button className={btn} disabled={hold || JSON.stringify(draft) !== JSON.stringify(suggestion.before)}
-                    onClick={() => adoptCopy(suggestion.copy)}>采用改写</button>
-                  <button className={btn} onClick={() => setSuggestion(undefined)}>保留现稿</button>
-                </section>}
-              </div></details>}
-            <label>话题<input className="field" value={draft.tags} placeholder="用逗号分隔" onChange={e => patch({ tags: e.target.value })} /></label>
-            <div className="ms-editorial-labels">
-              <span>内部标签</span>
-              <EditorialLabels source={source} />
-            </div>
-            {!readOnly && <div><button className={btn} disabled={!draft.body.trim()} onClick={()=>
-              void run('生成或查回话题…', async () => {
-                const tags = await generateTopics()
-                if (!active.current) return
-                if (draft.tags.trim() && draft.tags !== tags && !window.confirm('保留现有话题，还是改用「' + tags + '」？确定后替换现有话题。')) return
-                patch({ tags })
-              })}>生成话题</button></div>}
+            {draft.media.some(p => !isVideo(p)) && <button className={btn} disabled={!!busy}
+              onClick={() => run('打包中…', () => downloadImages(source, draft, layout))}>下载全部图片 · {draft.media.filter(p => !isVideo(p)).length}</button>}
           </div>
         </details>
-        <details className="ms-fold ms-summary-edit" open={checkResult?.generationReport?.checks.some(row => row.kind === 'summary' && row.status === 'blocked')}>
-          <summary>分享摘要<small>{draft.summary?.trim().length || 0} 字</small></summary>
-          <textarea aria-label="分享摘要" className="sm-field" rows={3} maxLength={2000} placeholder="用短文概括这篇稿件"
-            value={draft.summary ?? ''} onChange={e => patch({ summary: e.target.value })} />
-        </details>
-        {hint && <small>{hint}审核后可下载交接包，在官方平台手工发布。</small>}
-        {mediaIssue && <p className="ms-warning" role="status">{mediaIssue}</p>}
-        {needsCover && <p className="ms-warning" role="status">公众号文章待补封面。请制作新封面或导入一张新图并设为封面，保存后再审核。原稿正文图会保留。</p>}
-        {draft.format === 'text' ? platform === 'twitter-x' ? null : <small>文字稿仅保留标题、正文和话题。如果平台要求配图，请切换到图文。</small> :
-          <MediaEditor media={draft.media} canCover={article || draft.format === 'image'} layout={article ? { positions:layout,count:blockCount,place,captions,
-            evidence: path => imageEvidenceFor(source, draft, path),
-            setEvidence: (path, value) => patch({ imageEvidence: { ...draft.imageEvidence, [path]: value } }),
-            caption:(path,value)=>patch({ captions:{ ...draft.captions,[path]:value } }) } : undefined} missingCover={needsCover} imagesOnly={draft.format === 'image' || draft.format === 'article'} change={changeMedia} />}
-        {article && <details className="ms-fold ms-visual-review">
-          <summary>正文图用途核对<small>{Object.values(layout).filter(position => position > 0).length} 处已定位</small></summary>
-          {Object.values(layout).some(position => position > 0) ? <>
-            <small>本次说明对应以下正文图。更换图片或调整图位后需重新核对。</small>
-            {Object.entries(layout).filter(([, position]) => position > 0).map(([path, position]) =>
-              <p key={path}>第 {position} 段后 · {path.split('/').pop()}</p>)}
-            <label>图类<select className="sm-field" value={draft.visualReview?.kind ?? ''} onChange={event => {
-              const kind = event.target.value as VisualReview['kind'] | ''
-              patch({ visualReview: kind ? { kind, reason: draft.visualReview?.reason ?? '' } : null })
-            }}>
-              <option value="">尚未填写</option><option value="none">纯文字或无合适图片</option><option value="source">原始证据图</option>
-              <option value="chart">数据图表</option><option value="illustration">示意插图</option>
-            </select></label>
-            {draft.visualReview && <label>选图依据<textarea className="sm-field" rows={3} maxLength={2000}
-              value={draft.visualReview.reason} placeholder="至少 4 个文字，说明具体细节如何帮助读者理解正文"
-              onChange={event => draft.visualReview && patch({ visualReview: { ...draft.visualReview, reason: event.target.value } })} /></label>}
-          </> : <p>请在「封面与配图」添加正文图，并选定所在段落。封面单独保留。</p>}
-        </details>}
-        {article && !readOnly && <details className="ms-fold ms-origin-links">
-          <summary>稿末原链<small>{footer.links.size} 条</small></summary>
-          {session.locked ? <p>请在「协作改稿」解除正文锁定后补原链。</p> : <>
-            <label>来源清单<textarea className="sm-field" rows={4} aria-label="稿末原链"
-              value={footer.section} onChange={e => editBody(footer.replace(e.target.value))}/></label>
-            <small>每行填写材料名、空格、·、空格和公开原链。自动同步到正文的「## 来源」。</small>
-            {footer.malformed && <p className="ms-warning">有来源行缺少材料名、分隔符或有效网址。</p>}
-            {footer.followed && <p className="ms-warning">来源后还有其他章节，请在正文中把来源移至稿末。</p>}
-          </>}
-        </details>}
-        <PublicSources body={draft.body} />
-        <SourceDetails source={source} />
-        {!readOnly && !source.sourceBlock && draft.format !== 'text' && renderToolStage('production')}
-      {sourceField(source, 'ideaId') && <p className="ms-origin"><a href="#/ideas">返回选题库</a> · 选题 v{String(source.metadata?.ideaRevision)}
-        {sourceField(source, 'source') && ' · 来源 ' + sourceField(source, 'source')}</p>}
-      </fieldset>
-      {!version && (source.generationContract || source.generationUnavailable) && !draft.sourceGenerationId && <RequirementsCheck label="原稿交稿检查"
-        generationUnavailable={source.generationUnavailable}
-        generationContract={source.generationContract} generationReport={source.generationReport} stale={dirty} />}
-      {version && <RequirementsCheck key={version.id} generationContract={checkResult?.generationContract}
-        generationReport={checkResult?.generationReport} generationUnavailable={checkResult?.generationUnavailable}
-        generationReviewHistory={checkResult?.generationReviewHistory}
-        stale={dirty || stale || session.ahead || needsRecheck}
-        disabled={!!busy || hold || draft.requestOnly || targetChanged || needsCreator}
-        onEditBody={canEdit && !session.locked ? () => {
-          if (preview) setPreview(false)
-          requestAnimationFrame(() => { if (inspector.current) revealSection(inspector.current, 'body') })
-        } : undefined}
-        onCheck={checkResult?.generationContract && !needsRevision && !dirty && !stale && !readOnly && !source.sourceBlock ? checkGeneration : undefined} />}
-      {version && !history && (!source.sourceBlock || readOnly) && <fieldset className="ms-handoff" disabled={!!busy || dirty || stale || draft.requestOnly || hold}>
-        <h3 tabIndex={-1}>审稿与交付</h3>
-        {!readOnly && (ready || article || !!version.accountId) && <div className="ms-row">
-          <label>发布目标 <select aria-label="发布目标" className="field" value={target} onChange={e => setTarget(e.target.value)}>
-            {savedTarget === 'unselected' && <option value="unselected">暂未选择</option>}
-            <option value="">{version.accountId ? '无（仅人工交接）' : '无'}</option>
-            {namedUnavailable && <option value={version.accountId} disabled>{accountName}（当前不可用）</option>}
-            {platformTargets.map(account => <option key={account.accountId} value={account.accountId}>
-              {account.displayName || account.accountId} · {account.accountId.slice(0, 8)}{account.subject && account.subject !== account.displayName ? ' · ' + account.subject : ''}
-            </option>)}
-          </select></label>
-          <button className={btn} onClick={confirmTarget} disabled={needsCreator || !targetChanged || !targetValid}>确认发布目标</button>
-          <small>{bindingChanged ? '账号已重新绑定。请确认当前发布目标。'
-            : targetChanged ? '切换后按新账号核对，原排期和交接包需重新安排。'
-              : namedUnavailable ? '此账号当前不可作为发布目标，请改选其他账号或「无」。'
-                : manualOnly ? '可导出稿件，在官方后台发布后回本机标记。'
-                  : currentTarget ? '账号已绑定，发送能力及登录状态以各渠道核对结果为准。'
-                    : '可选「无」，也可指定本平台已授权账号。'}</small>
-        </div>}
-        {ready && article && !manualOnly && !canRelease && renderToolStage('release', true)}
-        {!readOnly && !checksPassed && !mediaIssue && !checkResult?.generationReport && <p role="status">先完成本版交稿检查，仍可编辑和保存草稿。</p>}
-        {readOnly ? <p>{version.receiptSource === 'calendar-manual' ? `${version.date} 已发 · 内容日历记录。` :
-          version.receiptSource === 'manual-note' ? '已在本机标记为已发布。' : '已人工回填，平台状态未自动核验。'}
-        {version.receiptSource === 'calendar-manual' && <a href={calendarManuscriptHref(source.id, version.id)}>查看日历登记</a>}
-        {version.url && <a href={version.url} target="_blank" rel="noreferrer">查看作品</a>}</p> :
-          !ready ? <>
-            <p>{mediaIssue || '请核对正文、素材授权和平台要求。保存内容修改后需重新审核。'}</p>
-            <button className={primary} disabled={!valid || !checksPassed || needsCover || targetChanged} onClick={confirmReview}>
-              <IconCheck size={14} />{finalizeAndStore ? '确认定稿' : article ? '仅确认审核' : '我已核对，确认审核'}
-            </button>
-            {finalizeAndStore && <small>确认后存入「{accountName}」的公众号草稿箱。重新定稿会另存一份。</small>}
-            {article && !finalizeAndStore && <small>选择并确认具备草稿权限的公众号后，可在定稿时一并存入草稿箱。</small>}
-          </> : savedTarget === 'unselected' && !canRelease
-            ? <p>请在上方选择并确认发布目标。仅人工交接可选「无」。</p> : canRelease && <>
-            <p>{channel.label} · v{version.revision} 已通过审核。正式发布后，在内容日历登记。</p>
-            {article && !manualOnly && renderToolStage('release')}
-            <div className="ms-row"><a className={btn} href={calendarManuscriptHref(source.id, version.id)}>在日历登记发布 ↗</a></div>
-            {!dirty && !stale && !hold && <PhoneHandoff source={source.id} variant={version} />}
-            <details className="ms-package"><summary>排期与人工交接</summary>
-            <small>发布时可按实际情况在官方页面勾选「含 AI 生成内容」。</small>
-            {version.status !== 'handed_off' && <div className="ms-row">
-              <input type="date" className="field" aria-label="排期日期" value={date} onChange={e => setDate(e.target.value)} />
-              <input type="time" className="field" aria-label="排期时间" value={time} onChange={e => setTime(e.target.value)} />
-              <button className={btn} disabled={!date || !time} onClick={() => action('schedule')}>{version.status === 'scheduled' ? '更新排期' : '加入日历'}</button>
-            </div>}
-            <div className="ms-row">
-
-              {version.packagePath ? version.generationContract
-                ? <button type="button" className={btn} onClick={downloadReviewedPackage}>下载交接包</button>
-                : <a className={btn} download href={mediaUrl(version.packagePath)}>下载交接包</a> :
-                <button className={btn} onClick={() => action('handoff')}>生成交接包并下载</button>}
-              <a className={btn} target="_blank" rel="noreferrer" href={channel.url}>打开{channel.label}后台 ↗</a>
+        <h4 className="ms-group">内容与素材</h4>
+        <fieldset className="ms-editor ms-options" disabled={!canEdit}>
+          {draft.format === 'image' && !source.sourceBlock && !readOnly && <ManuscriptCards key={JSON.stringify(draft.media)}
+            draft={draft} pictures={source.media} editBody={session.locked ? undefined : editBody} submit={job=>void run('正在生成图卡…',async()=>{
+              const media = await job()
+              if (active.current) changeMedia(media)
+            })}/>}
+          <details className="ms-fold" open={draft.requestOnly || (!version && !article)}>
+            <summary>格式与改写<small>{formats[draft.format]} · {modes[draft.mode]}</small></summary>
+            <div className="ms-editor">
+              <div className="ms-pair">
+                <label>内容形式<select className="field" value={draft.format} onChange={e => switchFormat(e.target.value as Draft['format'])}>
+                  {history && <option value={draft.format}>{formats[draft.format]}（历史）</option>}
+                  {channel.formats.map(f => <option key={f} value={f}>{formats[f]}</option>)}
+                </select></label>
+              </div>
+              {!readOnly && !session.locked && <details className="ms-rewrite" open={draft.requestOnly}>
+                <summary>{article ? '改写公众号稿件' : '选择改写方式'}</summary>
+                <div className="ms-adapt">
+                  {platform !== 'wechat-oa' && articles.length > 0 && <label>改写来源 · 已保存版本<select className="field" value={basisId} onChange={(e) => { setSuggestion(undefined); setBasisId(e.target.value) }}>
+                    {articles.map((v,i) => <option value={v.id} key={v.id}>公众号稿 {i+1} · {variantLabel(v)} · {v.title}</option>)}
+                    <option value="">最初原稿 · {source.title}</option>
+                  </select></label>}
+                  <div className="ms-modes">{(Object.keys(modes) as Draft['mode'][]).map(mode =>
+                    <button key={mode} aria-pressed={draft.mode === mode} onClick={() => patch({ mode })}>{modes[mode]}</button>)}</div>
+                  {draft.mode === 'skill' && <label>写作技能<select className="field" value={draft.skill} onChange={e => patch({ skill: e.target.value })}>
+                    <option value="">选择已安装的技能</option>{skills.map(skill => <option key={skill}>{skill}</option>)}
+                  </select></label>}
+                  {draft.mode !== 'original' && <input aria-label="补充写作要求" className="field" value={style} onChange={e => setStyle(e.target.value)}
+                    placeholder={draft.mode === 'style' ? '保留作者风格，可补充语气、节奏等要求' : '补充写作要求（可选）'} />}
+                  <div className="ms-row">
+                    <button className={btn} onClick={adapt} disabled={needsCreator || (draft.mode === 'skill' && !draft.skill)}><IconSkills size={14} />{draft.mode === 'original' ? '重新载入原文' : basis ? '从公众号稿改写为' + channel.label : '从原稿生成'}</button>
+                    {undo && <button className={btn} onClick={() => { patch(undo); setUndo(undefined); setNotice('已恢复生成前的内容') }}>撤销生成</button>}
+                    {draft.requestOnly && <span className="ms-warning">待改写，生成后请核对并保存</span>}
+                  </div>
+                  {suggestion && <section aria-label="改写对照">
+                    <strong>{suggestion.copy.title}</strong>
+                    <p style={{ whiteSpace: 'pre-wrap' }}>{suggestion.copy.body}</p>
+                    <p>{suggestion.copy.tags}</p>
+                    {(suggestion.copy.generationContract || suggestion.copy.generationReport) &&
+                    <RequirementsCheck label="候选交稿检查" generationContract={suggestion.copy.generationContract}
+                      generationReport={suggestion.copy.generationReport} />}
+                    <button className={btn} disabled={hold || JSON.stringify(draft) !== JSON.stringify(suggestion.before)}
+                      onClick={() => adoptCopy(suggestion.copy)}>采用改写</button>
+                    <button className={btn} onClick={() => setSuggestion(undefined)}>保留现稿</button>
+                  </section>}
+                </div></details>}
+              <label>话题<input className="field" value={draft.tags} placeholder="用逗号分隔" onChange={e => patch({ tags: e.target.value })} /></label>
+              <div className="ms-editorial-labels">
+                <span>内部标签</span>
+                <EditorialLabels source={source} />
+              </div>
+              {!readOnly && <div><button className={btn} disabled={!draft.body.trim()} onClick={()=>
+                void run('生成或查回话题…', async () => {
+                  const tags = await generateTopics()
+                  if (!active.current) return
+                  if (draft.tags.trim() && draft.tags !== tags && !window.confirm('保留现有话题，还是改用「' + tags + '」？确定后替换现有话题。')) return
+                  patch({ tags })
+                })}>生成话题</button></div>}
             </div>
-            {article && <>
-              <small>解压交接包后，保留 media 文件夹，打开 article.html 即可离线阅读。</small>
+          </details>
+          <details className="ms-fold ms-summary-edit" open={checkResult?.generationReport?.checks.some(row => row.kind === 'summary' && row.status === 'blocked')}>
+            <summary>分享摘要<small>{draft.summary?.trim().length || 0} 字</small></summary>
+            <textarea aria-label="分享摘要" className="sm-field" rows={3} maxLength={2000} placeholder="用短文概括这篇稿件"
+              value={draft.summary ?? ''} onChange={e => patch({ summary: e.target.value })} />
+          </details>
+          {hint && <small>{hint}审核后可下载交接包，在官方平台手工发布。</small>}
+          {mediaIssue && <p className="ms-warning" role="status">{mediaIssue}</p>}
+          {needsCover && <p className="ms-warning" role="status">公众号文章待补封面。请制作新封面或导入一张新图并设为封面，保存后请查看交稿检查。原稿正文图会保留。</p>}
+          {draft.format === 'text' ? platform === 'twitter-x' ? null : <small>文字稿仅保留标题、正文和话题。如果平台要求配图，请切换到图文。</small> :
+            <MediaEditor media={draft.media} canCover={article || draft.format === 'image'} layout={article ? { positions:layout,count:blockCount,place,captions,
+              evidence: path => imageEvidenceFor(source, draft, path),
+              setEvidence: (path, value) => patch({ imageEvidence: { ...draft.imageEvidence, [path]: value } }),
+              caption:(path,value)=>patch({ captions:{ ...draft.captions,[path]:value } }) } : undefined} missingCover={needsCover} imagesOnly={draft.format === 'image' || draft.format === 'article'} change={changeMedia} />}
+          {article && <details className="ms-fold ms-visual-review">
+            <summary>正文图用途核对<small>{Object.values(layout).filter(position => position > 0).length} 处已定位</small></summary>
+            {Object.values(layout).some(position => position > 0) ? <>
+              <small>本次说明对应以下正文图。更换图片或调整图位后需重新核对。</small>
+              {Object.entries(layout).filter(([, position]) => position > 0).map(([path, position]) =>
+                <figure key={path} className="ms-review-image">
+                  <img loading="lazy" src={mediaUrl(path)} alt="" />
+                  <figcaption>第 {position} 段后 · {captions[path] || '未填图注'}</figcaption>
+                </figure>)}
+              <label>图类<select className="sm-field" value={draft.visualReview?.kind ?? ''} onChange={(event) => {
+                const kind = event.target.value as VisualReview['kind'] | ''
+                patch({ visualReview: kind ? { kind, reason: draft.visualReview?.reason ?? '' } : null })
+              }}>
+                <option value="">尚未填写</option><option value="none">纯文字或无合适图片</option><option value="source">原始证据图</option>
+                <option value="chart">数据图表</option><option value="illustration">示意插图</option>
+              </select></label>
+              {draft.visualReview && <label>选图依据<textarea className="sm-field" rows={3} maxLength={2000}
+                value={draft.visualReview.reason} placeholder="至少 4 个文字，说明具体细节如何帮助读者理解正文"
+
+                onChange={event => draft.visualReview && patch({ visualReview: { ...draft.visualReview,
+                  reason: event.target.value } })} /></label>}
+            </> : <p>请在「封面与配图」添加正文图，并选定所在段落。封面单独保留。</p>}
+          </details>}
+        {article && !readOnly && <details className="ms-fold ms-origin-links">
+            <summary>稿末原链<small>{footer.links.size} 条</small></summary>
+            {session.locked ? <p>请在「协作改稿」解除正文锁定后补原链。</p> : <>
+              <label>来源清单<textarea className="sm-field" rows={4} aria-label="稿末原链"
+                value={footer.section} onChange={e => editBody(footer.replace(e.target.value))}/></label>
+              <small>每行填写材料名、空格、·、空格和公开原链。自动同步到正文的「## 来源」。</small>
+              {footer.malformed && <p className="ms-warning">有来源行缺少材料名、分隔符或有效网址。</p>}
+              {footer.followed && <p className="ms-warning">来源后还有其他章节，请在正文中把来源移至稿末。</p>}
             </>}
-            </details>
-            {article && version.media[0] && !missingCover && <details className="ms-handoff-crops">
-              <summary>另存封面横幅与分享方图</summary>
-              <CoverCrops key={version.media[0]} path={version.media[0]} label="已审核版本的封面" downloadBanner />
-            </details>}
-          </>}
-      </fieldset>}
-    </aside>
-    <ManuscriptLivePreview stateLabel={stateLabel} onBack={togglePreview}
-      returnLabel={reviewTask && !bodyVisible ? '返回审校' : '返回编辑'} draft={draft} source={source} placements={layout} sourcePlacements={positions(source,source)}
-      edit={article && canEdit && !session.locked ? { patch, checkpoint,
-        upload: work=>void run('导入图片中…',async()=>{
-          const update=await work()
-          if(active.current){checkpoint();patch(update)}
-        }) } : undefined}
-      dirty={dirty} uploadError={article ? error : undefined}
-      undo={snapshot && dirty && canEdit ? ()=>{updateDraft(snapshot);lastEdit.current = '';setSnapshot(undefined)} : undefined}
-      save={canSave && valid && (dirty || needsRevision) ? save : undefined}
-      author={accountName || eligible.find(a => a.accountId === draft.accountId)?.displayName} setCover={(draft.format === 'image' || article) && canEdit
-        ? index => patch({ media: moveToCover(draft.media, index) }) : undefined} />
+          </details>}
+          <PublicSources body={draft.body} />
+          <SourceDetails source={source} />
+          {article && version && <ReviewNotification key={source.id} id={source.id}/>}
+          {!readOnly && !source.sourceBlock && draft.format !== 'text' && renderToolStage('production')}
+          {sourceField(source, 'ideaId') && <p className="ms-origin"><a href="#/ideas">返回选题库</a> · 选题 v{String(source.metadata?.ideaRevision)}
+            {sourceField(source, 'source') && ' · 来源 ' + sourceField(source, 'source')}</p>}
+        </fieldset>
+        {!version && (source.generationContract || source.generationUnavailable) && !draft.sourceGenerationId && <RequirementsCheck label="原稿交稿检查"
+          generationUnavailable={source.generationUnavailable}
+          generationContract={source.generationContract} generationReport={source.generationReport} stale={dirty} />}
+        {version && <RequirementsCheck key={version.id} reviewForm={reviewForm} comparison={sourceReviewed}
+          inspectImages={article && canEdit && !dirty && !hold && !needsRecheck && !needsRevision}
+          generationContract={checkResult?.generationContract}
+          generationReport={checkResult?.generationReport} generationUnavailable={checkResult?.generationUnavailable}
+          generationReviewHistory={checkResult?.generationReviewHistory}
+          stale={dirty || stale || session.ahead || needsRecheck}
+          disabled={!!busy || hold || draft.requestOnly || targetChanged || needsCreator}
+          onEditBody={canEdit && !session.locked ? () => {
+            if (preview) setPreview(false)
+            requestAnimationFrame(() => { if (inspector.current) revealSection(inspector.current, 'body') })
+          } : undefined}
+          onCheck={checkResult?.generationContract && !needsRevision && !dirty && !stale && !readOnly &&
+            !source.sourceBlock ? checkGeneration : undefined} />}
+        {handoffLocked && guide}
+        {version && !history && (!source.sourceBlock || readOnly) && <fieldset className="ms-handoff" disabled={!!busy || handoffLocked}>
+          <h3 tabIndex={-1}>审稿与交付</h3>
+          {!readOnly && (ready || article || !!version.accountId) && <div className="ms-row">
+            <label>发布目标 <select aria-label="发布目标" className="field" value={target} onChange={e => setTarget(e.target.value)}>
+              {savedTarget === 'unselected' && <option value="unselected">暂未选择</option>}
+              <option value="">{version.accountId ? '无（仅人工交接）' : '无'}</option>
+              {namedUnavailable && <option value={version.accountId} disabled>{accountName}（当前不可用）</option>}
+              {accountChoices(platformTargets).map(({ account, label }) => <option key={account.accountId} value={account.accountId}>
+                {label}{account.subject && account.subject !== account.displayName ? ' · ' + account.subject : ''}
+              </option>)}
+            </select></label>
+            <button className={btn} onClick={confirmTarget}
+              disabled={unresolved || needsCreator || !targetChanged || !targetValid}>确认发布目标</button>
+            <small>{bindingChanged ? '账号已重新绑定。请确认当前发布目标。'
+              : targetChanged ? '切换后按新账号核对，原排期和交接包需重新安排。'
+                : namedUnavailable ? '此账号当前不可作为发布目标，请改选其他账号或「无」。'
+                  : manualOnly ? '可导出稿件，在官方后台发布后回本机标记。'
+                    : currentTarget ? '账号已绑定，发送能力及登录状态以各渠道核对结果为准。'
+                      : '可选「无」，也可指定本平台已授权账号。'}</small>
+          </div>}
+          {ready && article && !manualOnly && !canRelease && renderToolStage('release', true)}
+          {readOnly && version.status !== 'published' ? <p>{receipt.label || '本版只读'}</p>
+          : readOnly ? <p>{version.receiptSource === 'calendar-manual' ? `${version.date} 已发 · 内容日历记录。` :
+            version.receiptSource === 'manual-note' ? '已在本机标记为已发布。' : '已人工回填，平台状态未自动核验。'}
+          {version.receiptSource === 'calendar-manual' && <a href={calendarManuscriptHref(source.id, version.id)}>查看日历登记</a>}
+          {version.url && <a href={version.url} target="_blank" rel="noreferrer">查看作品</a>}</p> :
+            !ready ? <>
+              {!handoffLocked && guide}
+              {unresolved && <><p role="status">定稿结果待核对，请勿重复提交。</p>{recovery}</>}
+              {awaitingTarget ? <p>原稿已独审。{targetChanged ? '请确认所选目标，再核对本版状态。'
+                : '请选择发布目标，确认后按该账号的要求核对。'}</p>
+                : direct && targetNeeded && !targetChanged && <p>请先选择发布目标，人工交接可选「无」。</p>}
+              {!sourceReviewed && !unresolved && !approval &&
+                <p role="status">平台稿 v{version.revision} 可确认审核。修改后需重审。</p>}
+              <button className={primary} disabled={unresolved || targetNeeded || !valid || !checksPassed || needsCover || targetChanged}
+                onClick={confirmReview}>
+                <IconCheck size={14} />{finalizeAndStore ? '确认定稿' : article ? '仅确认审核' : '我已核对，确认审核'}
+              </button>
+              {finalizeAndStore && <small>确认定稿会存入「{accountName}」的公众号草稿箱，不会发布。重新定稿会另存一份。</small>}
+              {article && !finalizeAndStore && <small>仅确认审核不会存入公众号草稿箱。要同时存稿，请先确认有草稿权限的公众号。</small>}
+            </> : savedTarget === 'unselected' && !canRelease
+              ? <p>请在上方选择并确认发布目标。仅人工交接可选「无」。</p> : canRelease && <>
+                <p>{channel.label} · v{version.revision} 已通过审核。正式发布后，在内容日历登记。</p>
+                {article && !manualOnly && renderToolStage('release')}
+                <div className="ms-row"><a className={btn} href={calendarManuscriptHref(source.id, version.id)}>在日历登记发布 ↗</a></div>
+                {!dirty && !stale && !hold && <PhoneHandoff source={source.id} variant={version} />}
+                <details className="ms-package"><summary>排期与人工交接</summary>
+                  <small>发布时可按实际情况在官方页面勾选「含 AI 生成内容」。</small>
+                  {version.status !== 'handed_off' && <div className="ms-row">
+                    <input type="date" className="field" aria-label="排期日期" value={date} onChange={e => setDate(e.target.value)} />
+                    <input type="time" className="field" aria-label="排期时间" value={time} onChange={e => setTime(e.target.value)} />
+                    <button className={btn} disabled={!date || !time} onClick={() => action('schedule')}>{version.status === 'scheduled' ? '更新排期' : '加入日历'}</button>
+                  </div>}
+                  <div className="ms-row">
+
+                    {version.packagePath ? version.generationContract
+                      ? <button type="button" className={btn} onClick={downloadReviewedPackage}>下载交接包</button>
+                      : <a className={btn} download href={mediaUrl(version.packagePath)}>下载交接包</a> :
+                      <button className={btn} onClick={() => action('handoff')}>生成交接包并下载</button>}
+                    <a className={btn} target="_blank" rel="noreferrer" href={channel.url}>打开{channel.label}后台 ↗</a>
+                  </div>
+                  {article && <>
+                    <small>解压交接包后，保留 media 文件夹，打开 article.html 即可离线阅读。</small>
+                  </>}
+                </details>
+                {article && version.media[0] && !missingCover && <details className="ms-handoff-crops">
+                  <summary>另存封面横幅与分享方图</summary>
+                  <CoverCrops key={version.media[0]} path={version.media[0]} label="已审核版本的封面" downloadBanner />
+                </details>}
+              </>}
+        </fieldset>}
+      </aside>}
+      {readingArticle && storageError && <p role="alert">本机暂存失败，请保存后再切换</p>}
+      <ManuscriptLivePreview key={readback ? 'record' : 'editor'} readback={readback}
+        stateLabel={readback ? recordLabel : stateLabel} onBack={togglePreview}
+        readingInfo={readingArticle && delivered ? '改稿保存后需重新确认，已交付的内容保持不变'
+          : readingArticle || readback ? '来源 · ' + sourceName(source) + '　' + deliveryLabel : undefined}
+        returnLabel={reviewTask && !bodyVisible ? '返回审校' : '返回编辑'} draft={draft} source={source} placements={layout} sourcePlacements={positions(source,source)}
+        edit={!readback && article && canEdit && !session.locked ? { patch, checkpoint,
+          upload: work=>void run('导入图片中…',async()=>{
+            const update=await work()
+            if(active.current){checkpoint();patch(update)}
+          }) } : undefined}
+        dirty={dirty} uploadError={article ? error : undefined}
+        undo={edits.length && dirty && canEdit ? undoEdit : undefined}
+        save={canSave && valid && (dirty || needsRevision) ? save : undefined}
+        author={accountName || eligible.find(a => a.accountId === draft.accountId)?.displayName}
+        setCover={!readback && (draft.format === 'image' || article) && canEdit
+          ? index => patch({ media: moveToCover(draft.media, index) }) : undefined} />
     </div>
   </>
 }
@@ -1125,13 +1471,13 @@ function RecoverLink({ accounts, retry, unassigned }: { accounts: Account[]; ret
   return <section className="ms-source" aria-label="恢复原稿链接">
     <h2>当前账号无法打开这条稿件链接</h2>
     {unassigned ? <p>此稿没有指定经营账号。清除当前账号选择后，工作室会重新读取原链接。</p> : <>
-    <p>请选中稿件所属的经营账号，工作室会重新读取原链接。若仍无法打开，请核对版本和绑定状态。</p>
-    <label>经营账号<select className="sm-field" value={choice} disabled={busy} onChange={e => setChoice(e.target.value)}>
-      <option value="">请选择稿件所属账号</option>
-      {accountChoices(accounts).map(({account:row, label}) => <option key={row.accountId} value={row.accountId}>
-        {label}
-      </option>)}
-    </select></label>
+      <p>请选中稿件所属的经营账号，工作室会重新读取原链接。若仍无法打开，请核对版本和绑定状态。</p>
+      <label>经营账号<select className="sm-field" value={choice} disabled={busy} onChange={e => setChoice(e.target.value)}>
+        <option value="">请选择稿件所属账号</option>
+        {accountChoices(accounts).map(({ account:row, label }) => <option key={row.accountId} value={row.accountId}>
+          {label}
+        </option>)}
+      </select></label>
     </>}
     <div className="ms-row">
       <button className={primary} disabled={busy || (!choice && !unassigned)} onClick={switchAccount}>
@@ -1143,8 +1489,9 @@ function RecoverLink({ accounts, retry, unassigned }: { accounts: Account[]; ret
   </section>
 }
 
-function ScopedStudio({ persona, renderTools, children, seed, initialSourceId, initialVariantId, initialFocus, discussedRevision }: StudioProps) {
-  const [items, setItems] = useState<Manuscript[]>([])
+function ScopedStudio({ persona, renderTools, children, seed, initialSourceId, initialVariantId, initialFocus,
+  discussedRevision }: StudioProps) {
+  const [records, setItems] = useState<Manuscript[]>([])
   const [selection, setSelection] = useState<string>()
   const [newSeed, setNewSeed] = useState<Seed>()
   const [platform, setPlatform] = useState<Channel>('wechat-oa')
@@ -1166,12 +1513,13 @@ function ScopedStudio({ persona, renderTools, children, seed, initialSourceId, i
   const [error, setError] = useState('')
   const [warning, setWarning] = useState('')
   const [skillWarning, setSkillWarning] = useState('')
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState<string | { version: Variant; text: string }>('')
   const generation = useRef(0)
   const firstRead = useRef(true)
   const [seedSeen, setSeedSeen] = useState<number>()
   const panel = useRef<HTMLDivElement>(null)
   const selectedAccount = accounts.find(account => scope === account.accountId + ':' + account.bindingGeneration)
+  const items = records.map(item => ({ ...item, variants: item.variants.filter(row => belongsToAccount(row, selectedAccount)) }))
   const manualPlatform = selectedAccount && isChannel(selectedAccount.platform)
     ? selectedAccount.platform : undefined
   const focusConsumed = useRef(false)
@@ -1182,7 +1530,20 @@ function ScopedStudio({ persona, renderTools, children, seed, initialSourceId, i
   const wrongOwner = !!requestedFocus && !!linked && !matchesTaskOwner(linked, selectedAccount)
   const source = wrongOwner || (variantId && variantId !== 'new' && !linked) ? undefined : candidate
   const versions = source?.variants.filter(v => v.platform === platform) ?? []
-  const version = preferredVersion(versions, variantId)
+  const version = preferredVersion(versions, variantId, selectedAccount)
+  function articleChoice(row: Variant) {
+    if (row.requestOnly) return '待改写'
+    if (row.status !== 'draft') return variantLabel(row)
+    if (source && !requestedFocus && reviewedBeforeBinding(source, row, selectedAccount)) return '原稿已独审'
+    if (!row.generationNeedsRevision && matchesTaskOwner(row, selectedAccount) && directlyReviewed(row)) return '原稿已独审'
+    return row.summary?.trim() ? variantLabel(row) : '待补摘要'
+  }
+  function ownerLabel(row: Variant) {
+    const account = accounts.find(a => a.accountId === row.accountId)
+    if (!account) return row.accountId ? '账号待核对' : '未指定账号'
+    const same = accounts.filter(a => a.platform === account.platform && a.displayName === account.displayName)
+    return same.length > 1 ? account.displayName + ' · 账号 ' + (same.indexOf(account) + 1) : account.displayName
+  }
   const showOriginal = reading || source?.title !== version?.title || !!source?.latestId && source.latestId !== source.id
   const activeVersions = versions.filter(v => !isHistory(v))
   const history = versions.filter(isHistory)
@@ -1335,7 +1696,7 @@ function ScopedStudio({ persona, renderTools, children, seed, initialSourceId, i
     setVariantId(undefined)
     panel.current?.scrollIntoView({ block: 'nearest' })
   }
-  function done(item: Manuscript, id = '', text = '原稿已保存，可按需生成平台版本') {
+  function done(item: Manuscript, id = '', text = '原稿已保存，可按需生成平台版本', showNext = false) {
     generation.current++
     setItems(list => list.some(i => i.id === item.id)
       ? list.map(i => i.id === item.id ? { ...i, ...item } : i) : [item, ...list])
@@ -1343,7 +1704,8 @@ function ScopedStudio({ persona, renderTools, children, seed, initialSourceId, i
     if (!id) setPlatform(sourceChannel(item) ?? (item.source === 'manual' && manualPlatform ? manualPlatform : 'wechat-oa'))
     setNewSeed(undefined)
     setVariantId(id || undefined)
-    setNotice(text)
+    const saved = showNext && item.variants.find(row => row.id === id)
+    setNotice(saved ? { version: saved, text } : text)
   }
   const issue = error || skillWarning || warning
   const importScope = scope === 'unselected' ? 'local' : chatScope(selectedAccount?.accountId, selectedAccount?.bindingGeneration)
@@ -1395,7 +1757,7 @@ function ScopedStudio({ persona, renderTools, children, seed, initialSourceId, i
           </div>
         </aside>
         <div className="ms-panel" ref={panel}>
-          {notice && <div className="ms-notice" role="status">{notice}</div>}
+          {typeof notice === 'string' && notice && <div className="ms-notice" role="status">{notice}</div>}
           {source ? <>
             {showOriginal && <div className="ms-row ms-between ms-source-title">
               <h2><small className="ms-original-label">原稿</small>{source.title || '未命名原稿'}</h2>
@@ -1408,39 +1770,53 @@ function ScopedStudio({ persona, renderTools, children, seed, initialSourceId, i
             {reading && <Reader key={source.id} source={source} close={toggleReading} />}
             <div hidden={reading}>
               <div className="ms-tabs">
-                <select className="sm-field" aria-label="目标平台" value={platform} onChange={event => {
+                <select className="sm-field" aria-label="目标平台" value={platform} onChange={(event) => {
                   const key = event.target.value as Channel
                   if (platform === 'wechat-oa' && version?.format === 'article' && !version.requestOnly) setBasisVersion(version.id)
                   setPlatform(key)
                   setVariantId(key === 'wechat-oa' ? basisVersion : undefined)
                   setNotice('')
                 }}>
-                  {(Object.keys(channels) as Channel[]).map(key => {
+                  {(Object.keys(channels) as Channel[]).map((key) => {
                     const count = source.variants.filter(v => v.platform === key && !isHistory(v)).length
                     return <option key={key} value={key}>{channels[key].label}{count > 1 ? ' · ' + count : ''}</option>
                   })}
                 </select>
                 {versions.length > 0 && <div className="ms-version">
-                  <span aria-hidden="true">{version ? (accounts.find(a => a.accountId === version.accountId)?.displayName
-                    || (version.accountId ? '账号 ' + version.accountId.slice(0, 8) : '未指定账号')) : '另建平台版本'}
+                  <span aria-hidden="true">{version ? ownerLabel(version) : '另建平台版本'}
                     <IconChevron size={14} /></span>
                   <select aria-label="平台版本" className="sm-field" value={version?.id ?? 'new'} onChange={(e) => {
-                  setVariantId(e.target.value); setNotice('')
-                }}>
-                  {activeVersions.map((v, i) => <option value={v.id} key={v.id}>
-                    {formats[v.format]}{activeVersions.length > 1 ? ' ' + (i + 1) : ''} · {accounts.find(a => a.accountId === v.accountId)?.displayName || (v.accountId ? '账号 ' + v.accountId.slice(0, 8) : '未指定账号')}
-                    {v.id !== version?.id && ' · ' + (v.requestOnly ? '待改写' : variantLabel(v))}
-                  </option>)}
-                  <option value="new">＋ 另建平台版本</option>
-                  {history.length > 0 && <optgroup label="历史版本 · 只读">
-                    {history.map(v => <option value={v.id} key={v.id}>{formats[v.format]} · {v.title}</option>)}
-                  </optgroup>}
+                    setVariantId(e.target.value); setNotice('')
+                  }}>
+                    {activeVersions.map((v, i) => <option value={v.id} key={v.id}>
+                      {formats[v.format]}{activeVersions.length > 1 ? ' ' + (i + 1) : ''} · {ownerLabel(v)}
+                      {activeVersions.length > 1 && v.platform === 'wechat-oa' && v.format === 'article'
+                        ? ' · v' + v.revision + ' · ' + articleChoice(v)
+                        : v.id !== version?.id && ' · ' + (v.requestOnly ? '待改写' : variantLabel(v))}
+                    </option>)}
+                    <option value="new">＋ 另建平台版本</option>
+                    {history.length > 0 && <optgroup label="历史版本 · 只读">
+                      {history.map(v => <option value={v.id} key={v.id}>{formats[v.format]} · {v.title}</option>)}
+                    </optgroup>}
                   </select>
                 </div>}
                 {!showOriginal && <button className="sm-btn sm-btn--ghost" aria-expanded={false} onClick={toggleReading}>阅读原稿</button>}
               </div>
               <Editor scope={scope} key={[scope, source.id, platform, version?.id, version?.revision, version?.calendarStamp].join(':')} source={source}
+                savedNotice={typeof notice === 'object' && notice.version === version ? notice.text : undefined}
                 discussedRevision={requestedFocus === 'collaboration' && version?.id === initialVariantId ? discussedRevision : undefined}
+                openArticle={!!version && !initialFocus && directlyReviewed(version) ||
+                  !!linked && source.id === initialSourceId && linked.id === initialVariantId &&
+                  location.hash === '#/manuscripts/' + source.id + '/' + linked.id}
+                readOriginal={toggleReading}
+                openLibrary={() => {
+                  setLibraryOpen(true)
+                  requestAnimationFrame(() => {
+                    const library = panel.current?.parentElement?.querySelector('.ms-library')
+                    library?.scrollIntoView({ block: 'start' })
+                    library?.querySelector<HTMLElement>('button[aria-pressed=true]')?.focus({ preventScroll: true })
+                  })
+                }}
                 initialFocus={version?.id === initialVariantId ? requestedFocus : undefined} focusConsumed={focusConsumed}
                 collabOpen={!!version && collabId === version.id} onCollab={value => setCollabId(value ? version?.id : undefined)}
                 basisVersion={basisVersion} version={version} platform={platform} accounts={accounts}

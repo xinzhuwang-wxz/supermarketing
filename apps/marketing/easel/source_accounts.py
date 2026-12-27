@@ -111,6 +111,10 @@ def _account(directory, account, choice, check_live):
         "accountId": key,
         "platform": _platform(account["platform"]),
         "displayName": account["displayName"],
+        **({"labelHint": " · ".join(filter(None, (
+            account["overview"].get("positioning") or account["overview"].get("brand"),
+            account["overview"].get("group"),
+        )))} if account.get("overview") else {}),
         "subject": account["subject"],
         "generation": generation,
         "mode": state,
@@ -125,11 +129,11 @@ def _account(directory, account, choice, check_live):
     }
 
 
-def _candidates(directory, platform=None, check_live=None):
+def _candidates(directory, platform=None, check_live=None, *, captions=False):
     settings = _settings(directory)
     rows = [
         _account(directory, row, settings.get(row["accountId"], {}), check_live)
-        for row in directory.list_accounts()
+        for row in (directory.list_accounts(overview=True) if captions else directory.list_accounts())
         if platform is None or _platform(row["platform"]) == platform
     ]
     # Grant checks can run independently of preference edits. Do not mix
@@ -192,7 +196,7 @@ def select_source_account(directory, platform, check_live=None, *, radar=False):
 
 
 def source_overview(directory, check_live=None):
-    rows = _candidates(directory, check_live=check_live)
+    rows = _candidates(directory, check_live=check_live, captions=True)
     return {
         "accounts": rows,
         "choices": [

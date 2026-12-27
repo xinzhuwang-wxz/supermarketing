@@ -31,7 +31,35 @@
     <title>SuperMarketing</title>
   </head>
   <body>
+    <noscript>
+      <main style="max-width:34rem;margin:12vh auto;padding:1.5rem;font:16px/1.75 system-ui,sans-serif;overflow-wrap:anywhere">
+        <strong style="font-size:1.1rem">SuperMarketing</strong>
+        <h1 style="font-size:1.7rem;margin-top:2rem">启用脚本后打开工作台</h1>
+        <p>浏览器已停用 JavaScript。请在网站设置中允许此页面使用 JavaScript，然后刷新页面。</p>
+        <div style="display:flex;gap:1.4rem;align-items:center;flex-wrap:wrap;margin-top:1.8rem">
+          <a href="" style="background:#185c52;color:white;border-radius:9px;padding:10px 20px;text-decoration:none">刷新页面</a>
+          <a href="./onepage" style="color:inherit;text-underline-offset:4px">查看产品介绍</a>
+        </div>
+      </main>
+    </noscript>
     <div id="root"></div>
+    <script>
+      // Offer local recovery only if the main application has not mounted.
+      setTimeout(function () {
+        const root = document.getElementById('root');
+        if (!root || root.childElementCount) return;
+        const recovery = document.createElement('main');
+        recovery.style.cssText = 'max-width:34rem;margin:12vh auto;padding:1.5rem;line-height:1.75';
+        const note = document.createElement('p');
+        note.textContent = '工作台加载时间较长。可以刷新页面，或先用基础版查阅文件和对话。';
+        const link = document.createElement('a');
+        link.href = './static/index.html';
+        link.textContent = '打开基础工作台 →';
+        link.style.cssText = 'display:inline-block;padding-block:14px;color:inherit;text-decoration:underline';
+        recovery.append(note, link);
+        root.append(recovery);
+      }, 12000);
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

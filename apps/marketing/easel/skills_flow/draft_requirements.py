@@ -9,22 +9,27 @@ from ..manuscripts import Conflict
 from .graph import encode, require
 
 
-def _creates_draft(snapshot):
+def _commissions(snapshot):
     for pin in snapshot["nodes"].values():
-        if "subflow" in pin and _creates_draft(pin["subflow"]):
-            return True
+        if "subflow" in pin:
+            yield from _commissions(pin["subflow"])
         if "manuscript.create" in pin["permissions"] and pin["kind"] != "editorial.deliver":
-            return True
-    return False
+            config = pin["config"] if pin["kind"] == "manuscript.draft" else {}
+            yield config.get("primarySkill", "").strip(), config.get("instruction", "").strip()
 
 
 def pin(writer, db, run):
-    if run["trial"] or not _creates_draft(run["snapshot"]):
+    commissions = set(_commissions(run["snapshot"]))
+    if run["trial"] or not commissions:
         return
+    require(len(commissions) == 1, "同一轮待审稿共用一份要求，请统一主技能和委托或分开运行", 409)
+    skill, instruction = commissions.pop()
+    options = {k: v for k, v in (("skill", skill), ("instruction", instruction)) if v}
     account = run["accountId"]
     if not account:
         # An unassigned run can save to different platforms. There are no private
         # account inputs to capture and the draft destination is known at execution.
+        require(not options, "请先选择经营账号，再按主技能或单次委托写入待审稿", 409)
         run["draftContractDigest"] = "unassigned"
         return
     intake = writer()
@@ -32,6 +37,7 @@ def pin(writer, db, run):
     contract = intake.freeze(
         platform,
         account,
+        **options,
         draft_context={
             "kind": "ordinaryDraft",
             "origin": "flow",
@@ -41,6 +47,9 @@ def pin(writer, db, run):
             "flowDigest": run["snapshot"]["digest"],
         },
     )
+    require(not contract["conflicts"], "；".join(contract["conflicts"]), 409)
+    if skill:
+        require(not contract["gaps"], "；".join(contract["gaps"]), 409)
     require(contract["bindingGeneration"] == run["bindingGeneration"], "固定写作要求时账号已变化", 409)
     db.execute("""CREATE TABLE IF NOT EXISTS draft_contract(
                run TEXT PRIMARY KEY, account TEXT NOT NULL, body TEXT NOT NULL)""")

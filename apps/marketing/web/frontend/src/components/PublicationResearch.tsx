@@ -1,3 +1,4 @@
+import { formatFen } from '../lib/money'
 import { useRef, useState } from 'react'
 import { request } from '../lib/api'
 import { when, type Research, type ResearchSource, type View } from '../lib/improvementLab'
@@ -19,9 +20,10 @@ function Source({ source:s }:{ source:ResearchSource }) {
   const origin=s.origin
   return <div className="il-stack">
     <p>{s.basis==='simulation'?'演练':'作品观察'} · {s.actualTitle} · 报告 v{s.reportVersion}</p>
-    <p>{s.name} {s.value}{s.denominatorValue!=null?' / '+s.denominatorValue+' 曝光':s.unit} · {when(s.windowStart)} 至 {when(s.windowEnd)}</p>
+    <p>{s.name} {s.unit==='分'?formatFen(s.value):s.value+(s.denominatorValue!=null?' / '+s.denominatorValue+' 曝光':s.unit)}
+      {' · '}{when(s.windowStart)} 至 {when(s.windowEnd)}</p>
     <p>{s.source==='platform'?'平台本人采集':originLabels[s.source]??s.source} · {s.evidence} · {when(s.observedAt)} 观察</p>
-    <p>原事件 {s.eventId} · 第 {s.revision} 版{s.supersedes&&' · 更正 '+s.supersedes}</p>
+    <p>观察记录 · 第 {s.revision} 版{s.supersedes&&' · 已更正'}</p>
     {s.manuscriptId&&<p><a href={'#/manuscripts/'+s.manuscriptId+'/'+s.manuscriptVariantId}>定位原平台稿</a> · 登记 v{s.manuscriptRevision} · 审核 v{s.reviewedRevision}</p>}
     {origin?<p><a href={'#/flows/'+origin.flowId+'/'+origin.runId}>查看原运行 · 工作流 v{origin.version}</a> · {origin.method?stepLabels[origin.method]??origin.method:'原方法'}
       {origin.trialId&&<> · <a href={'#/improvements/'+origin.flowId+'/'+origin.version+'/'+origin.trialId}>原试验</a></>}</p>
@@ -29,10 +31,10 @@ function Source({ source:s }:{ source:ResearchSource }) {
     <details><summary>作品链接与凭据</summary>
       <p>{originLabels[s.publicationSource]??s.publicationSource} · {s.workLink}</p>
       {s.versionId&&<p>工作 {s.workId} · 作品版本 {s.versionId}</p>}
-      {s.operationId&&<p>原操作 {s.operationId}</p>}
-      <p>观察 {s.observationId}</p>
+      {s.operationId&&<p>发布编号 {s.operationId}</p>}
+      <p>观察 {s.observationId} · 事件 {s.eventId}{s.supersedes&&' · 更正 '+s.supersedes}</p>
       {origin&&<p>工作流摘要 {origin.flowDigest}{origin.methodDigest&&' · 试验摘要 '+origin.methodDigest}</p>}
-      <a href={'/api/feedback/reports/'+s.reportId+'/reproduce'} target="_blank" rel="noreferrer">按冻结输入复算报告</a>
+      <a href={'/api/feedback/reports/'+s.reportId+'/reproduce'} target="_blank" rel="noreferrer">用原始数据复算报告</a>
     </details>
   </div>
 }
@@ -91,7 +93,9 @@ export default function PublicationResearch({ account,generation,publicationId,r
     <fieldset disabled={busy} className="fw-stack">
       {!preview&&<>
         {inputs.length>1&&<label>选择作品观察<select className="sm-field" value={observationId} onChange={e=>setObservationId(e.target.value)}>
-          {inputs.map(i=><option key={i.observationId} value={i.observationId}>{originLabels[i.source]??i.source} · {i.eventId}</option>)}
+          {inputs.map((i,index)=><option key={i.observationId} value={i.observationId}>
+            第 {index+1} 条 · {originLabels[i.source]??'作品观察'}
+          </option>)}
         </select></label>}
         <button className="sm-btn" type="button" onClick={()=>void check()}>核对作品、窗口与原运行</button>
       </>}

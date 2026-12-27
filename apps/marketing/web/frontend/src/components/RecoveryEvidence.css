@@ -1,0 +1,41 @@
+.work-run-panel .work-effects .recovery-review {
+  & > article { border-top: 1px solid var(--border); margin-top: 6px; }
+  & > article > h4 { margin: 0; }
+  & > article > p, & > p { color: var(--text-secondary); font-size: 14px; margin: 4px 0; }
+  & .recovery-evidence { max-width: 680px; margin-top: 6px; }
+  & .recovery-evidence > summary { color: var(--accent-end); font-size: 14px; }
+  & .recovery-evidence form {
+    background: var(--surface-2); border-radius: var(--radius); padding: 16px; line-height: 1.65;
+  }
+  & .recovery-evidence :is(form,fieldset,.recovery-inputs,label,.recovery-source) {
+    display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; min-width: 0;
+  }
+  & .recovery-evidence fieldset { padding: 0; border: 0; margin: 0; }
+  & .recovery-evidence label { margin: 0; color: var(--text); font-size: 14px; gap: 6px; }
+  & .recovery-evidence .sm-field { width: 100%; background: var(--surface); color: var(--text); }
+  & .recovery-evidence textarea { resize: vertical; line-height: 1.6; }
+  & .recovery-evidence p { margin: 0; font-size: 14px; color: var(--text-secondary); }
+  & .recovery-evidence p[role] { color: var(--text); }
+  & .recovery-evidence p[role=status] { border-inline-start: 2px solid var(--accent-end); padding-inline-start: 12px; }
+  & .recovery-evidence button { margin: 0; justify-self: start; }
+  & .recovery-source { gap: 4px; }
+  & .recovery-source button { font-size: 13px; padding-inline: 0; color: var(--text-secondary); }
+  & .recovery-evidence select { appearance: auto; cursor: pointer; }
+  & .recovery-picker {
+    position: relative; display: flex; align-items: center; gap: 12px; min-width: 0; font-size: 14px;
+    border-radius: var(--radius-sm); color: var(--text-secondary);
+  }
+  & .recovery-picker > span:first-child {
+    flex: none; font-weight: 500; color: var(--text); background: var(--surface); border: 1px solid var(--border);
+    padding: 8px 12px; border-radius: var(--radius-sm);
+  }
+  & .recovery-picker:focus-within { outline: 2px solid var(--accent-end); outline-offset: 2px; }
+  & .recovery-picker:hover > span:first-child { border-color: var(--accent-end); }
+  & .recovery-picker input[type=file] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+  @container (max-width:580px) {
+    & .recovery-evidence form { padding: 12px; }
+    & .recovery-evidence .sm-field { font-size: 16px; }
+    & .recovery-evidence .sm-btn--primary { justify-self: stretch; }
+    & .recovery-picker > span:first-child { min-height: 44px; }
+  }
+}

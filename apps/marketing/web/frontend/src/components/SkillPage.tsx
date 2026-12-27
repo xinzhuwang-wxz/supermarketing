@@ -1,4 +1,5 @@
 // Modified by SuperMarketing contributors. See NOTICE for changes and upstream terms.
+import { mergeTasks, splitTask } from '../lib/skillMaterials'
 import type { GenerationSelection } from '../lib/api'
 import './SkillCatalog.css'
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
@@ -8,7 +9,8 @@ import type { SkillItem } from '../lib/api'
 import type { Page } from './Sidebar'
 import type { SettingsTarget } from './SettingsPanel'
 import SkillDrawer from './SkillDrawer'
-import { skillInput } from '../lib/store'
+import contracts from '../lib/skillContracts.json'
+import { saveSkillInput, skillInput } from '../lib/store'
 import { displayName } from '../lib/skillDisplayNames'
 import { skillPreparation } from '../lib/skillPreparation'
 import { skillDescription } from '../lib/skillPresentation'
@@ -29,8 +31,8 @@ interface SkillPageProps {
   apiDirect: boolean
   settingsOpen: boolean
   onSettings: (target: SettingsTarget) => void
-  onRun?: (skillName: string, input: string, generation?: GenerationSelection) => void
-  onPrepare: (skillName: string, input: string, generation?: GenerationSelection) => void
+  onRun?: (skillName: string, input: string, generation?: GenerationSelection, count?: number) => void
+  onPrepare: (skillName: string, input: string, generation?: GenerationSelection, count?: number) => void
   onNavigate: (page: Page) => void
 }
 
@@ -87,17 +89,18 @@ function iconFor(name: string, LayerIcon: IconC): IconC {
 }
 
 const LAYER_DESC: Record<string, string> = {
-  discover: '发现层技能', plan: '策划层技能', produce: '制作层技能',
-  publish: '发布层技能', attribute: '归因层技能', general: '通用技能', other: '技能',
+  discover: '找素材与选题', plan: '规划内容与活动', produce: '写稿、制图与剪辑',
+  publish: '检查与交付', attribute: '复盘作品表现', general: '整理日常工作', other: '更多工具',
 }
 
 const WORKFLOWS = [
   ['dashboard', '经营矩阵与效果反馈'], ['accounts', '经营账号与渠道授权'], ['profile', '画像与逐号账号包'],
-  ['outputs', '素材权利、拍摄与媒体任务'], ['trends', '热点雷达'], ['leadRadar', '潜在客户雷达'],
+  ['flows', '工作流与运行记录'], ['outputs', '素材权利、拍摄与媒体任务'], ['trends', '热点雷达'], ['leadRadar', '潜在客户雷达'],
   ['ideas', '选题、分配与作品审稿'], ['calendar', '内容日历与已审排期'], ['publish', '发布与原操作核查'],
 ] as const
 
-export default function SkillPage({ scope: owner, persona, apiDirect, onRun, onPrepare, onNavigate, settingsOpen, onSettings }: SkillPageProps) {
+export default function SkillPage({ scope: owner, persona, apiDirect, onRun, onPrepare, onNavigate, settingsOpen,
+  onSettings }: SkillPageProps) {
   const [skills, setSkills] = useState<SkillItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -105,7 +108,7 @@ export default function SkillPage({ scope: owner, persona, apiDirect, onRun, onP
   const [scope, setScope] = useState('all')
   const [query, setQuery] = useState('')
   const bookmarkKey=JSON.stringify(['sm-bookmarks',owner,persona])
-  const [bookmarks,setBookmarks]=useState<{key:string;items:string[]}>()
+  const [bookmarks,setBookmarks]=useState<{ key:string;items:string[] }>()
   const favorites=useMemo(()=>{
     if(bookmarks?.key===bookmarkKey)return bookmarks.items
     try{
@@ -115,7 +118,7 @@ export default function SkillPage({ scope: owner, persona, apiDirect, onRun, onP
   },[bookmarks,bookmarkKey])
   function favorite(name:string){
     const items=favorites.includes(name)?favorites.filter(key=>key!==name):[name,...favorites]
-    setBookmarks({key:bookmarkKey,items})
+    setBookmarks({ key:bookmarkKey,items })
     try{localStorage.setItem(bookmarkKey,JSON.stringify(items))}catch{ /* Keep in this view. */ }
   }
   const page=useRef<HTMLDivElement>(null)
@@ -144,7 +147,7 @@ export default function SkillPage({ scope: owner, persona, apiDirect, onRun, onP
   const load = useCallback(() => {
     const id = ++loadId.current
     return fetchSkills()
-      .then(next => { if (id === loadId.current) { setSkills(next); setError('') } })
+      .then((next) => { if (id === loadId.current) { setSkills(next); setError('') } })
       .catch(() => { if (id === loadId.current) setError('加载技能列表失败') })
       .finally(() => { if (id === loadId.current) setLoading(false) })
   }, [])
@@ -161,7 +164,7 @@ export default function SkillPage({ scope: owner, persona, apiDirect, onRun, onP
 
   const [draftUpdate, setDraftUpdate] = useState<{ owner: string; persona: string; name: string; exists: boolean }>()
   const draftNames = useMemo(() => {
-    return new Set(skills.filter(skill => {
+    return new Set(skills.filter((skill) => {
       if (draftUpdate?.owner === owner && draftUpdate.persona === persona && draftUpdate.name === skill.name) return draftUpdate.exists
       const draft = skillInput(persona, skill.name, owner)
       return draft.input || draft.existingFootageOnly
@@ -170,17 +173,17 @@ export default function SkillPage({ scope: owner, persona, apiDirect, onRun, onP
 
   const filtered = useMemo(() => {
     const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean)
-    return skills.filter(s => {
+    return skills.filter((s) => {
       if (scope === 'favorites' && !favorites.includes(s.name)) return false
       if (scope === 'ready' && s.needsApi && !s.apiConfigured) return false
       if (scope === 'draft' && !draftNames.has(s.name)) return false
       if (scope === 'config' && (!s.needsApi || s.apiConfigured)) return false
-      const terms = [s.name, s.description, displayName(s.name), skillDescription(s.description, s.name),
+      const terms = [Object.hasOwn(contracts, s.name) ? contracts[s.name as keyof typeof contracts] : '', s.name, s.description, displayName(s.name), skillDescription(s.description, s.name),
         skillPreparation(s.name)?.available,LAYER_META[s.layer]?.label].join(' ').toLowerCase()
       return words.every(word=>terms.includes(word))
     })
   }, [skills, query, scope, draftNames, favorites])
-  useEffect(()=>{ page.current?.scrollTo({top:0}) },[query,category,scope])
+  useEffect(()=>{ page.current?.scrollTo({ top:0 }) },[query,category,scope])
 
   const grouped = useMemo(() => {
     const g: Record<string, SkillItem[]> = {}
@@ -203,11 +206,11 @@ export default function SkillPage({ scope: owner, persona, apiDirect, onRun, onP
       <header className="skills-page-head">
         <div className="skill-heading">
           <h1 className="page-title sm-mobile-title">技能中心</h1>
-          <span>{persona ? '共享画像 · ' + persona : '通用模式'} · {skills.length} 项技能</span>
+          <span>{persona ? '画像 · ' + persona : '通用模式'} · {skills.length} 项技能</span>
         </div>
         <details className="skill-links">
-          <summary>业务入口</summary>
-          <nav aria-label="运营业务入口" className="skill-workflows">
+          <summary>相关页面</summary>
+          <nav aria-label="运营相关页面" className="skill-workflows">
             {WORKFLOWS.map(([page, label]) => <button className="sm-btn sm-btn--ghost" key={page} type="button"
               onClick={() => onNavigate(page)}>{label}</button>)}
           </nav>
@@ -217,8 +220,8 @@ export default function SkillPage({ scope: owner, persona, apiDirect, onRun, onP
         <label className="skill-search">
           <span className="skill-search-ic"><IconSearch size={16} /></span>
           <input ref={search} type="search" className="sm-field" aria-label="搜索工作规则或用途"
-            placeholder="搜索技能、用途或分类" value={query} onChange={e=>{setQuery(e.target.value);setCategory('')}}
-            onKeyDown={e=>{
+            placeholder="搜索用途，如选题、字幕、交接" value={query} onChange={(e)=>{setQuery(e.target.value);setCategory('')}}
+            onKeyDown={(e)=>{
               if(e.key==='Enter'&&!e.nativeEvent.isComposing&&visible===1){
                 const result=page.current?.querySelector<HTMLElement>('.skill-card')
                 if(result)selectSkill(grouped[orderedLayers[0].key][0].name,result)
@@ -227,7 +230,7 @@ export default function SkillPage({ scope: owner, persona, apiDirect, onRun, onP
             }} />
         </label>
         <select className="sm-field" aria-label="按技能状态筛选" value={scope}
-          onChange={e => { setScope(e.target.value); setCategory('') }}>
+          onChange={(e) => { setScope(e.target.value); setCategory('') }}>
           <option value="all">全部状态</option>
           <option value="favorites">收藏 · {favoriteCount}</option>
           <option value="ready">无需补配置 · {skills.length-needApiCount}</option>
@@ -247,9 +250,14 @@ export default function SkillPage({ scope: owner, persona, apiDirect, onRun, onP
 
       <div className="skills-body">
         <nav className="skill-categories" aria-label="按技能分类筛选">
-          <button type="button" className="skill-category" aria-pressed={!category&&scope!=='favorites'} onClick={() => {setCategory('');if(scope==='favorites')setScope('all')}}>
+          <button type="button" className="skill-category" aria-pressed={!category && scope==='all'}
+            onClick={() => { setCategory(''); setScope('all') }}>
             <IconLayers size={17} />全部分类<small>{filtered.length}</small>
           </button>
+          {draftNames.size > 0 && <button type="button" className="skill-category" aria-pressed={scope==='draft'}
+            onClick={() => { setScope(scope==='draft'?'all':'draft'); setCategory('') }}>
+            <IconText size={17}/>继续填写<small>{draftNames.size}</small>
+          </button>}
           <button type="button" className="skill-category skill-bookmarks" aria-pressed={scope==='favorites'}
             onClick={()=>{setScope(scope==='favorites'?'all':'favorites');setCategory('')}}>
             <IconBookmark size={17}/>我的收藏<small>{favoriteCount}</small>
@@ -260,61 +268,62 @@ export default function SkillPage({ scope: owner, persona, apiDirect, onRun, onP
           </button>)}
         </nav>
         <div className="skill-results">
-        {!loading&&!error&&(query||scope!=='all'||category)&&<div className="skill-filter-result">
-          <span role="status">{visible} 项匹配{visible===1&&query?' · 回车打开':''}</span>
-          {!!visible&&<button className="sm-btn sm-btn--ghost" type="button" onClick={reset}>清除筛选</button>}
-        </div>}
-        {loading && <div className="loading" role="status"><span className="spinner" />正在加载技能…</div>}
-        {orderedLayers.length === 0 && !loading && !error && (
-          <div className="empty-state" style={{ height: 240 }}>
-            <div className="empty-icon"><IconSearch size={40} /></div>
-            <p>{scope==='favorites'&&!favoriteCount?'点击技能右侧的书签，将常用技能加入收藏。':skills.length ? '没有符合筛选条件的技能' : '暂无可用技能'}</p>
-            {!!skills.length && <button className="sm-btn" onClick={reset}>清除筛选</button>}
-          </div>
-        )}
-
-        {orderedLayers.map(layer => (
-          <section key={layer.key}>
-            <h2 className="sm-section-title">{layer.label} <small>{grouped[layer.key].length}</small></h2>
-            <div className="skill-grid">
-              {grouped[layer.key].map((s) => {
-                const meta = Object.hasOwn(LAYER_META, s.layer) ? LAYER_META[s.layer] : OTHER
-                const Icon = iconFor(s.name, meta.Icon)
-                return (
-                  <div key={s.name} className="skill-choice">
-                  <div
-                    className="skill-card"
-                    role="button"
-                    aria-haspopup="dialog"
-                    tabIndex={0}
-                    onClick={event => selectSkill(s.name, event.currentTarget)}
-                    onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectSkill(s.name, event.currentTarget) } }}
-                  >
-                    <div className="skill-card-icon" aria-hidden="true"><Icon size={20} /></div>
-                    <div className="skill-card-content">
-                      <div className="skill-card-head">
-                        <div className="skill-card-name">{displayName(s.name)}</div>
-                        {s.needsApi && !s.apiConfigured && skillPreparation(s.name) &&
-                          <span className="skill-draft-label">{skillPreparation(s.name)?.available}</span>}
-                        {draftNames.has(s.name) && <span className="skill-draft-label">有草稿</span>}
-                        {s.needsApi && (s.apiConfigured
-                          ? <span className="badge badge-ok">已配置</span>
-                          : <span className="badge badge-warn" title="需要先配置服务">待配置</span>)}
-                      </div>
-                      <div className="skill-card-desc">{skillDescription(s.description, s.name) || LAYER_DESC[layer.key]}</div>
-                    </div>
-                    <IconChevron size={16} />
-                  </div>
-                  <button type="button" aria-pressed={favorites.includes(s.name)}
-                    aria-label={(favorites.includes(s.name)?'取消收藏':'收藏')+displayName(s.name)}
-                    title={favorites.includes(s.name)?'取消收藏':'加入收藏'}
-                    className="sm-btn sm-btn--ghost skill-favorite" onClick={()=>favorite(s.name)}><IconBookmark size={16}/></button>
-                  </div>
-                )
-              })}
+          {!loading&&!error&&(query||scope!=='all'||category)&&<div className="skill-filter-result">
+            <span role="status">{visible} 项匹配{visible===1&&query?' · 回车打开':''}</span>
+            {!!visible&&<button className="sm-btn sm-btn--ghost" type="button" onClick={reset}>清除筛选</button>}
+          </div>}
+          {loading && <div className="loading" role="status"><span className="spinner" />正在加载技能…</div>}
+          {orderedLayers.length === 0 && !loading && !error && (
+            <div className="empty-state" style={{ height: 240 }}>
+              <div className="empty-icon"><IconSearch size={40} /></div>
+              <p>{scope==='favorites'&&!favoriteCount?'点击技能右侧的书签，将常用技能加入收藏。':skills.length ? '没有符合筛选条件的技能' : '暂无可用技能'}</p>
+              {!!skills.length && <button className="sm-btn" onClick={reset}>清除筛选</button>}
             </div>
-          </section>
-        ))}
+          )}
+
+          {orderedLayers.map(layer => (
+            <section key={layer.key}>
+              <h2 className="sm-section-title">{layer.label} <small>{grouped[layer.key].length}</small>
+                <span>{LAYER_DESC[layer.key]}</span></h2>
+              <div className="skill-grid">
+                {grouped[layer.key].map((s) => {
+                  const meta = Object.hasOwn(LAYER_META, s.layer) ? LAYER_META[s.layer] : OTHER
+                  const Icon = iconFor(s.name, meta.Icon)
+                  return (
+                    <div key={s.name} className="skill-choice">
+                      <div
+                        className="skill-card"
+                        role="button"
+                        aria-haspopup="dialog"
+                        tabIndex={0}
+                        onClick={event => selectSkill(s.name, event.currentTarget)}
+                        onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectSkill(s.name, event.currentTarget) } }}
+                      >
+                        <div className="skill-card-icon" aria-hidden="true"><Icon size={20} /></div>
+                        <div className="skill-card-content">
+                          <div className="skill-card-head">
+                            <div className="skill-card-name">{displayName(s.name)}</div>
+                            {draftNames.has(s.name) && <span className="skill-draft-label">有草稿</span>}
+                            {s.needsApi && (s.apiConfigured
+                              ? <span className="badge badge-ok">已配置</span>
+                              : <span className="badge badge-warn" title="需要先配置服务">待配置</span>)}
+                          </div>
+                          <div className="skill-card-desc">{skillDescription(s.description, s.name)}</div>
+                          {s.needsApi && !s.apiConfigured && skillPreparation(s.name) &&
+                            <small className="skill-draft-label">{skillPreparation(s.name)?.available}</small>}
+                        </div>
+                        <IconChevron size={16} />
+                      </div>
+                      <button type="button" aria-pressed={favorites.includes(s.name)}
+                        aria-label={(favorites.includes(s.name)?'取消收藏':'收藏')+displayName(s.name)}
+                        title={favorites.includes(s.name)?'取消收藏':'加入收藏'}
+                        className="sm-btn sm-btn--ghost skill-favorite" onClick={()=>favorite(s.name)}><IconBookmark size={16}/></button>
+                    </div>
+                  )
+                })}
+              </div>
+            </section>
+          ))}
         </div>
       </div>
 
@@ -325,6 +334,17 @@ export default function SkillPage({ scope: owner, persona, apiDirect, onRun, onP
           draft={skillInput(persona, selected, owner)}
           settingsOpen={settingsOpen}
           onSettings={onSettings}
+          catalog={skills}
+          onTransfer={(target, material, count) => {
+            const old = skillInput(persona, target, owner)
+            const next = mergeTasks(splitTask(old.input, old.count), splitTask(material, count))
+            saveSkillInput(persona, target, next.input, old.existingFootageOnly, owner, next.count)
+            if (skillInput(persona, target, owner).input !== next.input) return false
+            const original = skillInput(persona, selected, owner)
+            setDraftUpdate({ owner, persona, name: selected, exists: !!original.input || original.existingFootageOnly })
+            setSelected(target)
+            return true
+          }}
           skillName={selected}
           persona={persona}
           apiDirect={apiDirect}

@@ -1,20 +1,20 @@
 import { useFlowDraft } from '../lib/useFlowDraft'
 import { scalarText } from '../lib/inputText'
-import {changeLabels,graphChanges,positionPatch,layoutBackup,recoverLayout} from '../lib/flowGraphDiff'
+import { sameDraftGraph,changeLabels,graphChanges,positionPatch,layoutBackup,recoverLayout } from '../lib/flowGraphDiff'
 import FlowGraphChanges from './FlowGraphChanges'
 import { GettingStarted, NodeIcon } from './SkillsFlowElements'
 import { IconCheck, IconEdit, IconPlus, IconRefresh, IconLayers } from './icons'
 import { focusInspector, locatorKey, type InspectorJump } from '../lib/skillsFlowViewport'
 import { inputIssue } from '../lib/skillsFlowInputs'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { append, edit, emptyGraph, flowTarget, localSkillFields, skillIssue, template, titleOf,
+import { stepNumber, caption, append, edit, emptyGraph, flowTarget, localSkillFields, skillIssue, template, titleOf,
   type Catalog, type Fields, type Flow, type Graph, type History, type Issue, type Reply } from '../lib/skillsFlow'
 import { FlowDraftScope } from '../lib/skillsFlowDraftScope'
 import { drafts, readWorkspace, removeDraft, workspaceKey, type WorkspaceCopy, type DraftOwner } from '../lib/skillsFlowDrafts'
 import { useFlowService } from '../lib/skillsFlowClient'
 import { FlowSchedule } from './FlowSchedule'
 import SkillsFlowProfile from './SkillsFlowProfile'
-import SkillsFlowCanvas from './SkillsFlowCanvas'
+import SkillsFlowCanvas, { NodePreview } from './SkillsFlowCanvas'
 import SkillsFlowFeeds from './SkillsFlowFeeds'
 import SkillsFlowDesk, { DeskCheck } from './SkillsFlowDesk'
 import { useEditorialDesk } from '../lib/useEditorialDesk'
@@ -26,7 +26,7 @@ import { Sharing, Versions } from './SkillsFlowManage'
 
 const modes = ['画布','运行','记录','接手已有稿件','栏目','公开来源','调度','版本与委托','数据共享'] as const
 type Mode = typeof modes[number]
-const reset = (graph = emptyGraph()):History => ({past:[],graph,future:[]})
+const reset = (graph = emptyGraph()):History => ({ past:[],graph,future:[] })
 const leave = '当前流程有未提交的改动，离开后可在本标签页找回。继续吗？'
 const receipts:Record<string,string> = {
   layout:'布局已保存，当前启用版本与委托不变', save:'草稿已保存', activate:'已启用新版本', rollback:'草稿及启用版本已回退', copy:'已打开副本',
@@ -34,26 +34,45 @@ const receipts:Record<string,string> = {
   delegate:'已授权 Agent 运行本版。', withdraw:'已撤销委托。',
 }
 
-export default function SkillsFlowWorkspace({label,initial,owner,platform}: {label:string; platform?:string; initial:Catalog; owner:DraftOwner}) {
+export default function SkillsFlowWorkspace({ label,initial,owner,platform }: {
+  label:string
+  platform?:string
+  initial:Catalog
+  owner:DraftOwner
+}) {
+  const bookmark='sm:flow-location:'+JSON.stringify([location.pathname,owner.accountId,owner.generation])
   const [start] = useState(() => {
-    const {wanted,wantedRun} = flowTarget(window.location.hash)
+    const { wanted,wantedRun } = flowTarget(window.location.hash)
     const last=[...drafts(owner,'workspace'),...drafts(owner,'article')]
       .filter(d=>!d.key.flowId || initial.flows.some(f=>f.id===d.key.flowId))
       .sort((a,b)=>b.updated-a.updated)[0]
-    const target = wanted ?? last?.key.flowId ?? initial.flows[0]?.id
+    let recent:{
+      flowId?:string
+      runId?:string
+      mode?:Mode
+    }={}
+    try {
+      const value=JSON.parse(localStorage.getItem(bookmark)||'null')
+      if(value && initial.flows.some(f=>f.id===value.flowId) && modes.includes(value.mode)) recent=value
+    } catch { /* A saved flow is still accessible through the picker. */ }
+    const target = wanted ?? last?.key.flowId ?? recent.flowId ?? initial.flows[0]?.id
     const flow = initial.flows.find(f=>f.id===target)
     const saved = readWorkspace(workspaceKey(owner,flow?.id,flow?.revision))
     const editRun=last?.key.kind==='article' && last.key.flowId===flow?.id ? last.key.runId : ''
-    const runId=wantedRun || editRun || saved?.runId || ''
+    const remembered=!wanted && recent.flowId===target && !saved ? recent.mode : undefined
+    const found=initial.runs.find(r=>r.flowId===target && r.id===recent.runId)
+    const runId=wantedRun || editRun || saved?.runId || (remembered && found?.id) || ''
     const records=!!(wantedRun || editRun)
-    return {flow,saved,runId,records,missing:!!wanted && !flow}
+    const collect=flow?.draft.nodes.find(n=>n.kind==='editorial.collect')
+    const resumable=remembered==='栏目' ? collect?.config?.method==='article' : remembered!=='公开来源' || !!collect
+    return { flow,saved,runId,records,remembered:resumable ? remembered : undefined,missing:!!wanted && !flow }
   })
   const [flow,setFlow] = useState(start.flow)
   const [name,setName] = useState(start.saved?.name ?? start.flow?.name ?? '')
   const [state,setState] = useState(() => reset(start.saved?.graph || start.flow?.draft))
   const [trace,setTrace] = useState('')
   const [runId,setRunId] = useState(start.runId)
-  const [mode,setMode] = useState<Mode>(start.records ? '记录' : start.saved?.mode ?? '画布')
+  const [mode,setMode] = useState<Mode>(start.records ? '记录' : start.saved?.mode ?? start.remembered ?? '画布')
   const [panel,setPanel] = useState('节点库')
   const [selection,setSelection] = useState('')
   const [issues,setIssues] = useState<Issue[]>([])
@@ -67,9 +86,9 @@ export default function SkillsFlowWorkspace({label,initial,owner,platform}: {lab
   const [feedback,announce] = useState('')
   const [collapsed,collapse] = useState(false)
   const [showMap,toggleMap] = useState(true)
-  const {graph,past,future} = state
-  const dirty = name !== (flow?.name || '') || JSON.stringify(graph) !== JSON.stringify(flow?.draft || emptyGraph())
-  const {catalog,refresh,submit,sending,cancelling,error,setError,pending,recover} = useFlowService(initial,reply)
+  const { graph,past,future } = state
+  const dirty = name !== (flow?.name || '') || !sameDraftGraph(graph, flow?.draft || emptyGraph())
+  const { catalog,refresh,submit,sending,cancelling,error,setError,pending,recover } = useFlowService(initial,reply)
   const plugins = useMemo(() => Object.fromEntries(catalog.plugins.map(p => [p.kind,p])),[catalog.plugins])
   const busy = !!sending || !!pending
   const duplicateNames = useMemo(() => {
@@ -90,6 +109,12 @@ export default function SkillsFlowWorkspace({label,initial,owner,platform}: {lab
   const runs = catalog.runs.filter(r => r.flowId === flow?.id)
   const live = sending && runs.find(r => r.requestId === sending.requestId)
   const run = live || (runId ? runs.find(r => r.id === runId) : runs[0])
+  useEffect(()=>{
+    if (!flow) return
+    try {
+      localStorage.setItem(bookmark,JSON.stringify({ flowId:flow.id,mode,runId:run?.id }))
+    } catch { /* Navigation is optional. Never persist run inputs here. */ }
+  },[bookmark,flow,mode,run?.id])
   const active = flow?.versions.find(v => v.version === flow.activeVersion)
   const editing = mode === '画布'
   const delta = useMemo(()=>active&&graphChanges(active.graph,graph),[active,graph])
@@ -105,11 +130,13 @@ export default function SkillsFlowWorkspace({label,initial,owner,platform}: {lab
   const selected = graph.nodes.find(n => n.id === selection)
   const latest = catalog.flows.find(f => f.id === flow?.id)
   const stale = !!latest && latest.revision !== flow?.revision
-  const params = flow ? {flowId:flow.id,revision:flow.revision} : {}
+  const params = flow ? { flowId:flow.id,revision:flow.revision } : {}
   const inspected = formal && active ? active.graph : graph
+  const textInputs=['title','body'].filter(field=>inspected.nodes.some(n=>
+    n.kind==='copy.text' && !n.config?.[field] && (!n.mapping?.[field] || n.mapping[field]==='input.'+field)))
   const collectors=graph.nodes.filter(n=>n.kind==='editorial.collect')
   const longForm=inspected.nodes.some(n=>n.kind==='editorial.collect' && n.config?.method==='article')
-  const deskOwner={...owner,flowId:flow?.id || ''}
+  const deskOwner={ ...owner,flowId:flow?.id || '' }
   const desk=useEditorialDesk(deskOwner,longForm && (mode==='栏目' || mode==='运行'))
   const dailyHot = longForm && inspected.nodes.some(n=>n.kind==='editorial.collect' && n.config.method==='article' &&
     (!n.config.mode || n.config.mode==='full'))
@@ -117,19 +144,19 @@ export default function SkillsFlowWorkspace({label,initial,owner,platform}: {lab
     desk.data.flowRevision===flow?.revision && Object.values(active.nodes || {}).some(n=>
       n.kind==='editorial.collect' && n.config.method==='article' && n.config.mode==='full' &&
       n.frozen.generationProfile && n.frozen.snapshot===desk.data?.snapshot)
-    ? {...desk.data.owner,flowRevision:desk.data.flowRevision,grantRevision:desk.data.grantRevision,
+    ? { ...desk.data.owner,flowRevision:desk.data.flowRevision,grantRevision:desk.data.grantRevision,
         snapshot:desk.data.snapshot,version:active.version,subscriptions:desk.data.subscriptions || []} : undefined
   const unavailable = inspected.nodes.find(n => skillIssue(n,plugins))
   const config = {plugins,graph,catalog,generation:owner.generation,flowId:flow?.id,selected,change,select,busy,announce,
-    issue:issues.find(i => i.nodeId === selected?.id)?.message}
+    issue:issues.find(i => i.nodeId === selected?.id)?.message }
   const localKey=useMemo(()=>workspaceKey(owner,flow?.id,flow?.revision),[owner,flow?.id,flow?.revision])
   const previous=useMemo(()=>drafts(owner,'workspace').find(d=>d.key.flowId===flow?.id && d.key.revision !== flow?.revision && d.updated!==removed),
     [owner,flow,removed])
   const recovery=useMemo(()=>recoverLayout(graph,previous?.data.layout),[graph,previous])
   const copy=useMemo<WorkspaceCopy|undefined>(()=> {
     if (!dirty && !Object.keys(inputs).length) return
-    return {name,graph,inputs,layout:flow&&layout?layoutBackup(flow.draft,layout):undefined,
-      mode:mode==='运行'||mode==='记录' ? mode : '画布',runId}
+    return { name,graph,inputs,layout:flow&&layout?layoutBackup(flow.draft,layout):undefined,
+      mode:mode==='运行'||mode==='记录' ? mode : '画布',runId }
   },[name,graph,inputs,dirty,mode,runId,flow,layout])
   const memoryOnly=useFlowDraft(localKey,copy)
 
@@ -162,20 +189,20 @@ export default function SkillsFlowWorkspace({label,initial,owner,platform}: {lab
     setSelection(id)
     setPanel(id ? '节点设置' : '节点库')
     announce('')
-    if (focus) requestJump({id,focus:id ? 'settings' : 'library'})
+    if (focus) requestJump({ id,focus:id ? 'settings' : 'library' })
     else side.current?.querySelector('.sf-inspector-body')?.scrollTo(0,0)
   }
   function locate(id:string, focus:'picker'|'issue') {
     select(id)
     collapse(false)
     if (focus === 'issue') toggleMap(true)
-    requestJump({id,focus:id ? focus : focus === 'issue' ? 'library' : 'picker'})
+    requestJump({ id,focus:id ? focus : focus === 'issue' ? 'library' : 'picker' })
   }
   function library() {
     collapse(false)
     setPanel('节点库')
     announce('')
-    requestJump({id:selection,focus:'library'})
+    requestJump({ id:selection,focus:'library' })
   }
   function load(next?:Flow) {
     requestJump(undefined)
@@ -213,7 +240,7 @@ export default function SkillsFlowWorkspace({label,initial,owner,platform}: {lab
       else {
         setFlow(data.flow)
         setName(data.flow.name)
-        setState(current => ({...current,graph:data.flow!.draft}))
+        setState(current => ({ ...current,graph:data.flow!.draft }))
       }
     }
     if (data.run) {
@@ -252,11 +279,12 @@ export default function SkillsFlowWorkspace({label,initial,owner,platform}: {lab
     if (!flow) return
     if (formal && !window.confirm((!sameGraph?'已保存的草稿尚未启用，本次不会使用这些修改。':'')+'在「'+label+'」正式运行「'+flow.name+'」v'+flow.activeVersion+'？将执行上方列出的写入。')) return
     setNotice('')
-    void submit(formal ? 'run' : 'trial',{...params,inputs})
+    void submit(formal ? 'run' : 'trial',{ ...params,inputs })
   }
   const sections = modes.filter(tab =>
     (tab !== '栏目' || longForm || mode === tab) && (tab !== '公开来源' || collectors.length || mode === tab))
   function navigate(tab:Mode) {
+    if(tab!==mode)setNotice('')
     setMode(tab)
     if (tab === '记录') {
       setTrace('')
@@ -271,13 +299,13 @@ export default function SkillsFlowWorkspace({label,initial,owner,platform}: {lab
       ? '执行逻辑与 v'+active.version+' 相同，保存布局无需重新启用。仍要重新固定当前技能、配置和子流程，创建并启用 v'+(flow.versions.length+1)+' 吗？'
       : '启用「'+name+'」的新版本？'+(delta?'变更影响 '+delta.affected.length+' 个步骤。':'')
     const inFlight=runs.filter(r=>!r.trial&&['waiting','running'].includes(r.status)).length
-    if (window.confirm(prompt+(inFlight?'已有 '+inFlight+' 个在途任务保留原快照。':'')+'原有 Agent 委托将失效，不会自动开始运行。')) void submit('activate',params)
+    if (window.confirm(prompt+(inFlight?'已有 '+inFlight+' 个进行中的任务仍按原版本执行。':'')+'原有 Agent 委托将失效，不会自动开始运行。')) void submit('activate',params)
   }
   const issueBar = issues.length > 0 && <div role="alert" className="sf-row">
     {issues.map((issue,i) => <button key={i} className="btn btn-sm btn-danger" onClick={() => {setMode('画布');locate(issue.nodeId,'issue')}}>
-      {issue.nodeId} {issue.message}{issue.nodeId && ' · 定位'}</button>)}
+      {issue.nodeId && stepNumber(graph,issue.nodeId)} {issue.message}{issue.nodeId && ' · 定位'}</button>)}
   </div>
-  return <div className="sf-shell" onKeyDown={e => {
+  return <div className="sf-shell" onKeyDown={(e) => {
     if (mode !== '画布' || !(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z' ||
       (e.target as HTMLElement).closest('input,textarea,select')) return
     e.preventDefault()
@@ -289,7 +317,8 @@ export default function SkillsFlowWorkspace({label,initial,owner,platform}: {lab
         <select className="sf-flow-switch" aria-label="打开工作流" value={flow?.id || ''} title={flow?.name || '新建流程'}
           disabled={busy} onChange={e => switchTo(catalog.flows.find(f => f.id === e.target.value))}>
           <option value="">新建流程</option>
-          {catalog.flows.map(f => <option key={f.id} value={f.id}>{f.name}{duplicateNames.has(f.name) ? ' · '+f.id.slice(0,6) : ''}</option>)}
+          {catalog.flows.map((f,i) => <option key={f.id} value={f.id}>
+            {f.name}{duplicateNames.has(f.name) ? ' · 第 '+(i+1)+' 项' : ''}</option>)}
         </select>
         {editing && <button className="btn btn-sm btn-ghost" disabled={busy} onClick={() => switchTo()}><IconPlus size={15}/>新建</button>}
         <span className="sf-spacer"/>
@@ -303,18 +332,19 @@ export default function SkillsFlowWorkspace({label,initial,owner,platform}: {lab
       {editing && <div className="sf-titlebar">
         <div className="sf-row sf-heading">
           <label className="sf-name"><input aria-label="流程名称" placeholder="输入流程名称" maxLength={120} value={name} disabled={busy}
-            onChange={e => {setName(e.target.value);setNotice('')}} /><IconEdit size={15}/></label>
+            onChange={(e) => {setName(e.target.value);setNotice('')}} /><IconEdit size={15}/></label>
           <span className="sf-status" data-state={dirty ? 'waiting' : active ? 'completed' : 'draft'}>
             {layout?'布局未保存':dirty ? '未保存' : flow ? '已保存' : '草稿'}{active ? ' · v'+active.version+' 已启用' : ' · 未启用'}
           </span>
         </div>
         <div className="sf-actions">
-          <button className="btn btn-sm btn-ghost" disabled={busy} onClick={() => void submit('validate',{graph,flowId:flow?.id})}><IconCheck size={15}/>校验</button>
+          <button className="btn btn-sm btn-ghost" disabled={busy} onClick={() => void submit('validate',{ graph,flowId:flow?.id })}><IconCheck size={15}/>校验</button>
           <button className={'btn btn-sm'+(dirty || !flow?' btn-primary':'')} disabled={busy || !name.trim() || !dirty || stale}
-            onClick={() => void (layout?submit('layout',{...params,positions:layout}):submit('save',{...params,name,graph}))}>
+            onClick={() => void (layout?submit('layout',{ ...params,positions:layout }):submit('save',{ ...params,name,graph }))}>
             {layout?'保存布局':'保存草稿'}</button>
-          <button className="sm-btn btn btn-sm" onClick={() => {setMode('运行');setFormal(false)}}>试运行</button>
-          <button className={'btn btn-sm'+(!dirty && flow && !sameGraph ? ' btn-primary':'')}
+          <button className={'sm-btn btn btn-sm'+(!dirty && flow?' btn-primary':'')} disabled={busy}
+            onClick={() => {navigate('运行');setFormal(false)}}>试运行</button>
+          <button className="btn btn-sm"
             disabled={busy || !flow || dirty || stale || graph.nodes.some(n => !!skillIssue(n,plugins))}
             title={sameGraph ? '重新固定当前配置并创建新版本，原有 Agent 委托将失效' : undefined}
             onClick={activate}>{sameGraph ? '新建版本' : active ? '启用新版' : '启用'}</button>
@@ -337,14 +367,14 @@ export default function SkillsFlowWorkspace({label,initial,owner,platform}: {lab
         <summary>本标签页还有早前版本的修改 · 对照暂存</summary>
         <p>服务器修订 {flow?.revision} · {flow?.name} · {flow?.draft.nodes.length} 个节点</p>
         <p>暂存基于修订 {previous.key.revision} · {previous.data.name} · {previous.data.graph.nodes.length} 个节点</p>
-        {flow&&<FlowGraphChanges delta={graphChanges(flow.draft,previous.data.graph)}
+        {flow&&<FlowGraphChanges graph={previous.data.graph} delta={graphChanges(flow.draft,previous.data.graph)}
           label="早前暂存与当前草稿" plugins={plugins}/>}
         {recovery.conflicts>0&&<p>{recovery.conflicts} 个节点在新版已移动、移除或更换能力，保留新版位置。</p>}
         {recovery.changed>0&&<button type="button" className="sm-btn" disabled={busy||stale||dirty} onClick={()=>{
           change(recovery.graph);setMode('画布');setFormal(false)
           setNotice('已找回未冲突的位置，保留当前节点配置。核对后可保存布局。')
         }}>仅找回 {recovery.changed} 个节点位置</button>}
-        <p>运行输入 · {Object.keys(previous.data.inputs).join('、') || '无'}</p>
+        <p>运行输入 · {Object.keys(previous.data.inputs).map(caption).join('、') || '无'}</p>
         <button type="button" className="btn btn-sm" disabled={busy} onClick={()=>{
           if (readWorkspace(workspaceKey(owner))) {setError('请先处理未命名的新流程暂存。');return}
           if (!window.confirm('以早前暂存创建未提交的独立草稿？当前服务器版本将保留。')) return
@@ -359,7 +389,7 @@ export default function SkillsFlowWorkspace({label,initial,owner,platform}: {lab
         }}>移除此条暂存</button>
       </details>}
       {error && <p role="alert">{error}</p>}
-      {pending && <button className="btn btn-sm" disabled={!!sending} onClick={recover}>查回原请求 {pending.requestId.slice(0,8)}</button>}
+      {pending && <button className="btn btn-sm" disabled={!!sending} onClick={recover}>查看本次操作结果</button>}
       {issueBar}
       <div role="status">{sending ? '正在处理，请稍候…' : !error && notice}</div>
     </header>
@@ -372,12 +402,12 @@ export default function SkillsFlowWorkspace({label,initial,owner,platform}: {lab
         <button className="btn btn-sm" onClick={library}><IconPlus size={15}/>添加节点</button>
       </div>
       <SkillsFlowCanvas key={flow?.id} marks={marks} viewKey={JSON.stringify([owner.accountId,owner.generation,flow?.id||''])} graph={graph} plugins={plugins} issues={issues} selection={selection} change={busy ? undefined : change} select={select}
-        jump={jump} report={message => {setError(message);setNotice('')}}>
+        jump={jump} report={(message) => {setError(message);setNotice('')}}>
         {(!!graph.nodes.length || !!future.length) && <div className="sf-tools sf-row">
           <button className="btn btn-sm" title="撤销上一步" disabled={!past.length || busy} onClick={() => change('undo')}>撤销</button>
           <button className="btn btn-sm" title="重做上一步" disabled={!future.length || busy} onClick={() => change('redo')}>重做</button>
           {!!graph.nodes.length && <select aria-label="定位节点" value={selected?.id ?? ''}
-            onKeyDown={event => {
+            onKeyDown={(event) => {
               if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing) return
               const id = locatorKey(graph.nodes,event.currentTarget.value,event.key)
               if (!id) return
@@ -387,13 +417,13 @@ export default function SkillsFlowWorkspace({label,initial,owner,platform}: {lab
             }}
             onChange={e => locate(e.currentTarget.value,'picker')}>
             <option value="">定位节点 · {graph.nodes.length}</option>
-            {graph.nodes.map(n => <option value={n.id} key={n.id}>{n.id} {titleOf(n,plugins)}</option>)}
+            {graph.nodes.map(n => <option value={n.id} key={n.id}>{stepNumber(graph,n.id)} · {titleOf(n,plugins)}</option>)}
           </select>}
           {!!graph.nodes.length && <button type="button" className="btn btn-sm" aria-label="进入节点设置"
             disabled={!selected} onClick={() => selected && select(selected.id,true)}>设置</button>}
         </div>}
         {collapsed && <button className="btn sf-reopen" onClick={() => collapse(false)}>展开属性栏</button>}
-        {!graph.nodes.length && <GettingStarted account={owner.accountId} plugins={plugins} busy={busy} start={kind => {
+        {!graph.nodes.length && <GettingStarted account={owner.accountId} plugins={plugins} busy={busy} start={(kind) => {
           const next = kind ? template(creationPlugins,kind) : append(graph,plugins.trigger)
           change(next)
           if (!name && kind) setName(kind)
@@ -405,10 +435,11 @@ export default function SkillsFlowWorkspace({label,initial,owner,platform}: {lab
         <div className="sf-inspector-head sm-inspector-head">
           <NodeIcon kind={selected?.kind || 'subflow'}/>
           <div className="sf-spacer">
-            <h3 data-sf-heading tabIndex={-1} aria-label={selected ? selected.id+' '+titleOf(selected,plugins) : '流程设置'}>
+            <h3 data-sf-heading tabIndex={-1} aria-label={selected ? stepNumber(graph,selected.id)+' '+titleOf(selected,plugins) : '流程设置'}>
               {selected ? titleOf(selected,plugins) : '流程设置'}
             </h3>
-            <span className="sf-node-id">{selected ? selected.id+' · '+(plugins[selected.kind]?.label||'未安装') : graph.nodes.length+' 个节点 · '+graph.edges.length+' 条连线'}</span>
+            <span className="sf-node-id">{selected ? stepNumber(graph,selected.id)+' / '+graph.nodes.length :
+              graph.nodes.length+' 个节点 · '+graph.edges.length+' 条连线'}</span>
           </div>
           <button className="btn btn-sm btn-ghost sf-collapse" onClick={() => collapse(true)}>收起</button>
         </div>
@@ -419,16 +450,23 @@ export default function SkillsFlowWorkspace({label,initial,owner,platform}: {lab
             side.current?.querySelector('.sf-inspector-body')?.scrollTo(0,0)
           }}>{item}</button>)}</div>
         <div className="sf-inspector-body sm-inspector-body">
-        <div role="status" className="sf-editor-feedback">{feedback}</div>
-        {active&&delta&&<FlowGraphChanges delta={delta} plugins={plugins} label={'对比启用版 v'+active.version}
-          locate={id=>{toggleMap(true);locate(id,'picker')}}/>}
-        {panel === '节点库' && <NodeLibrary {...config} plugins={creationPlugins} />}
-        {panel === '节点设置' && (selected ? <Inspector {...config} key={selected.id} selected={selected} /> : <p>请从画布或「定位节点」选择一个节点。</p>)}
-        {panel === '执行预算' && <>
-          <label>最多执行步数<input type="number" min={1} max={1024} value={graph.maxSteps ?? 256} onChange={e => change({...graph,maxSteps:Number(e.target.value)})}/></label>
-          <label>超时秒数<input type="number" min={1} max={1800} value={graph.timeoutSeconds ?? 60} onChange={e => change({...graph,timeoutSeconds:Number(e.target.value)})}/></label>
-          <Impact graph={graph} plugins={plugins} />
-        </>}
+          <div role="status" className="sf-editor-feedback">{feedback}</div>
+          {active&&delta&&<FlowGraphChanges graph={graph} delta={delta} plugins={plugins} label={'对比启用版 v'+active.version}
+            locate={(id)=>{toggleMap(true);locate(id,'picker')}}/>}
+          {panel === '节点设置' && selected && <NodePreview key={`preview-${selected.id}`}
+            block={selected} plugins={plugins} mark={marks?.[selected.id]} />}
+          {graph.nodes.length>0 && panel!=='执行预算' && <details className="sf-guide">
+            <summary>如何移动和连接节点</summary>
+            <p>拖动卡片自由布置。从右侧圆点拖到下一步左侧圆点即可连线。</p>
+            <p>也可在「节点设置」展开「节点连线」选目标或断开，用方向按钮微调位置。改动后记得保存。</p>
+          </details>}
+          {panel === '节点库' && <NodeLibrary {...config} plugins={creationPlugins} />}
+          {panel === '节点设置' && (selected ? <Inspector {...config} key={selected.id} selected={selected} /> : <p>请从画布或「定位节点」选择一个节点。</p>)}
+          {panel === '执行预算' && <>
+            <label>最多执行步数<input type="number" min={1} max={1024} value={graph.maxSteps ?? 256} onChange={e => change({ ...graph,maxSteps:Number(e.target.value) })}/></label>
+            <label>超时秒数<input type="number" min={1} max={1800} value={graph.timeoutSeconds ?? 60} onChange={e => change({ ...graph,timeoutSeconds:Number(e.target.value) })}/></label>
+            <Impact graph={graph} plugins={plugins} />
+          </>}
         </div>
         {selected && <div className="sf-inspector-foot sm-action-bar">
           {runs.some(item => item.snapshot.graph.nodes.some(n => n.id === selected.id && n.kind === selected.kind)) &&
@@ -444,7 +482,7 @@ export default function SkillsFlowWorkspace({label,initial,owner,platform}: {lab
     {mode === '公开来源' && <SkillsFlowFeeds key={JSON.stringify([flow?.id,flow?.revision])} owner={owner} flowId={flow?.id || ''} revision={flow?.revision || 0}
       nodes={collectors} inputs={inputs} busy={busy || stale}
       configure={(id,feed)=>{
-        change({...graph,nodes:graph.nodes.map(n=>n.id===id ? {...n,config:{...n.config,feed}} : n)})
+        change({ ...graph,nodes:graph.nodes.map(n=>n.id===id ? { ...n,config:{ ...n.config,feed } } : n) })
         setNotice('已更新采集节点草稿，请保存并启用新版本。')
       }}
       bringStories={(data,count)=>{
@@ -453,22 +491,27 @@ export default function SkillsFlowWorkspace({label,initial,owner,platform}: {lab
         setMode('运行')
         setNotice('已带回 '+count+' 条候选。原文不足的线索请另补来源，试跑不联网。')
       }}/>}
-    {mode === '栏目' && <SkillsFlowDesk key={flow?.id} state={desk} location={deskOwner}
-      prepare={()=>{setFormal(false);setMode('运行')}}
-      follow={topic=>{
-        const rows=Array.isArray(inputs.stories)?inputs.stories:[]
-        setInputs({...inputs,stories:[...rows,{topic:topic.title,follow:topic.id,sources:[{}]}]})
-        setFormal(false)
-        setMode('运行')
-        setNotice('已添加后续选题。补充新材料后，点“追后续”查看变化。')
-      }}/>}
+    {mode === '栏目' && <SkillsFlowDesk configure={()=>{
+      const node=collectors.find(n=>n.config.method==='article')
+      navigate('画布')
+      if(node)select(node.id,true)
+    }} key={flow?.id} state={desk} location={deskOwner}
+    prepare={()=>{setFormal(false);setMode('运行')}}
+    follow={(topic)=>{
+      const rows=Array.isArray(inputs.stories)?inputs.stories:[]
+      setInputs({ ...inputs,stories:[...rows,{ topic:topic.title,follow:topic.id,sources:[{}] }] })
+      setFormal(false)
+      setMode('运行')
+      setNotice('已添加后续选题。补充新材料后，点“追后续”查看变化。')
+    }}/>}
     {mode === '运行' && <div className="sf-columns sf-prepare">
       <section className="sf-side">
         <h3>本次运行输入</h3>
-        {!inspected.nodes.some(n => n.kind === 'editorial.collect') && <p>已在节点中填写的内容可留空。每次运行单独保存输入。</p>}
+        {!inspected.nodes.some(n => n.kind === 'editorial.collect') &&
+          <p>{textInputs.length ? '填写本次文案。固定在节点里的内容会直接沿用。' : '本轮沿用节点设置。如需补充输入，可展开下方选项。'}</p>}
         {longForm && desk.data && <DeskCheck key={flow?.id} location={deskOwner} inputs={inputs} issue={inputIssue(inputs)}/>}
         <InputFields key={JSON.stringify(localKey)} dailyHotKey={dailyHot ? JSON.stringify(localKey) : undefined} dailyScope={dailyScope} topics={desk.data?.topics} data={inputs} setData={setInputs} editorial={inspected.nodes.some(n => n.kind === 'editorial.collect')}
-          skillFields={localSkillFields(inspected, plugins)}/>
+          skillFields={[...new Set([...textInputs,...localSkillFields(inspected, plugins)])]}/>
       </section>
       <section className="sf-side">
         <div className="sf-row sf-segment">
@@ -477,26 +520,32 @@ export default function SkillsFlowWorkspace({label,initial,owner,platform}: {lab
         </div>
         <h3>{formal ? '运行前确认' : '预览影响'}</h3>
         <div className="sf-context"><span>{label}</span><span>{formal ? 'v'+active?.version : '草稿'} · {inspected.nodes.length} 个节点</span></div>
-        <p>{formal ? '按启用快照执行。请核对账号和以下影响。' : '仅预览草稿，模拟外部动作，不写入真实稿库。'}</p>
+        <p>{formal ? '按启用版本执行。请核对账号和以下影响。' : '只模拟外部动作，不写入稿库。试跑后在「记录」查看结果和每一步。'}</p>
         {inspected.nodes.filter(n => n.kind === 'editorial.collect' && n.config?.method && owner.accountId).map(n =>
           <SkillsFlowProfile key={JSON.stringify([owner.accountId, n.id, n.config.profileId || n.config.method, formal, active?.version])}
             accountId={owner.accountId} method={scalarText(n.config.profileId) || scalarText(n.config.method)} formal={formal}
             frozen={active?.nodes?.[n.id]?.frozen.generationProfile} />)}
         <Impact graph={inspected} plugins={plugins} snapshot={formal ? active : undefined} />
-        {active&&delta&&<FlowGraphChanges delta={delta} plugins={plugins}
+        {active&&delta&&<FlowGraphChanges graph={graph} delta={delta} plugins={plugins}
           label={formal?'本次不采用的草稿差异':'对比启用版 v'+active.version}/>}
         {(!flow || dirty) && <p>{layout?'请先保存布局。':'请先保存草稿。'}</p>}
         {!active && <p>启用后可正式运行。</p>}
-        {unavailable && <p role="alert">{unavailable.id} · {skillIssue(unavailable,plugins)}</p>}
+        {unavailable && <p role="alert">{stepNumber(inspected,unavailable.id)} · {skillIssue(unavailable,plugins)}</p>}
+        {(!flow || dirty) && <button className="sm-btn" onClick={()=>navigate('画布')}>回画布保存</button>}
         <button className="btn btn-sm btn-primary" disabled={busy || !flow || dirty || stale || !!unavailable || !!inputIssue(inputs)} onClick={launch}>{formal ? '开始正式运行' : '开始试运行'}</button>
         {live && <button className="btn btn-sm" onClick={() => open(live.id)}>查看进度</button>}
       </section>
     </div>}
-    {mode === '记录' && (flow && run ? <FlowDraftScope.Provider value={owner}><SkillsFlowRuns draftPending={dirty || stale} key={run.id} trace={trace} flow={latest||flow} {...{run,runs,plugins,open,busy,cancelling,submit,repair}} /></FlowDraftScope.Provider> :
-      <p className="sf-empty">{runId ? '当前流程中找不到该运行。' : '还没有运行记录。保存草稿后可试运行。'}</p>)}
+    {mode === '记录' && (flow && run ? <FlowDraftScope.Provider value={owner}><SkillsFlowRuns draftPending={dirty || stale} key={run.id} trace={trace} flow={latest||flow} {...{ run,runs,plugins,open,busy,cancelling,submit,repair }} /></FlowDraftScope.Provider> :
+      <div className="sf-empty">
+        <h3>{runId ? '当前流程中找不到该运行' : '还没有运行记录'}</h3>
+        <p>{runId?'请核对当前账号与流程，或重新读取记录。':'保存草稿后即可试运行，在这里查看结果和每一步。'}</p>
+        {runId?<button className="sm-btn" onClick={()=>navigate('记录')}>重新读取记录</button>:
+          <button className="sm-btn" onClick={()=>navigate(flow&&!dirty?'运行':'画布')}>{flow&&!dirty?'准备试运行':'回到画布'}</button>}
+      </div>)}
     {mode === '版本与委托' && (flow ? <Versions flow={latest || flow} plugins={plugins} submit={submit} busy={busy || stale} dirty={dirty}
       owner={owner} runs={runs} open={open} inspect={() => navigate('画布')}
-      stage={snapshot=>{
+      stage={(snapshot)=>{
         change(snapshot.graph)
         setMode('画布');select('');setFormal(false)
         setNotice('已载入 v'+snapshot.version+' 作为未提交草稿。原启用版与在途任务不变，可撤销。')
@@ -504,7 +553,11 @@ export default function SkillsFlowWorkspace({label,initial,owner,platform}: {lab
       <p className="sf-empty">请先保存流程。</p>)}
     {mode === '调度' && (flow && active && !stale ?
       <FlowSchedule accountId={catalog.accountId} workflowId={flow.id} version={active.version}
-        onOpenRun={id => {open(id); void refresh()}} /> : <p className="sf-empty">请先启用流程并确认当前版本。</p>)}
-    {mode === '数据共享' && <Sharing key={catalog.datasets.length} {...{catalog,flow,graph,change,submit,busy}}/>}
+        onOpenRun={(id) => {open(id); void refresh()}} /> : <div className="sf-empty">
+        <h3>先启用一个版本</h3>
+        <p>调度只使用启用版。保存草稿、试运行并确认无误后，在画布启用。</p>
+        <button className="sm-btn" onClick={()=>navigate('画布')}>回到画布</button>
+      </div>)}
+    {mode === '数据共享' && <Sharing key={catalog.datasets.length} {...{ catalog,flow,graph,change,submit,busy }}/>}
   </div>
 }

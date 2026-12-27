@@ -3,6 +3,7 @@ import { onAccountDirectoryChange, onAccountBindingChange, onAccountSelectionCha
 import { PLATFORMS } from '../lib/publicationPlatforms'
 import { IconChevron, IconSearch } from './icons'
 import { amount } from './insightMetrics'
+import AccountActivity from './AccountActivity'
 import { AccountFilters } from './AccountOverview'
 import { emptyFacets, type Facets, type Overview } from '../lib/accountOverview'
 import './Insights.css'
@@ -33,14 +34,33 @@ type Matrix = {
   backlog: Record<string, number>
 }
 const states: Record<string, string> = {
-  ready: '可执行', waiting: '缺素材', deferred: '延期', adopted: '已采用', expired: '已逾期',
+  ready: '可按计划进行', waiting: '缺素材', deferred: '延期', adopted: '已采用', expired: '已逾期',
   needs_reevaluation: '待重评', none: '尚无分配',
 }
 const queues = [
   ['unmatched', '待匹配机会'], ['unallocated', '待分配机会'], ['materialWait', '缺素材工作'],
-  ['pendingAdoption', '待采用工作'], ['localNodes', '待处理本地节点'], ['localFailures', '失败或停止节点'],
-  ['modelWait', '等待模型节点'], ['humanWait', '待人工节点'], ['externalWait', '待外部核查节点'],
+  ['pendingAdoption', '待采用工作'], ['localNodes', '本机待处理'], ['localFailures', '失败或已停止'],
+  ['modelWait', '等待模型结果'], ['humanWait', '等待人工交接'], ['externalWait', '待核对外部结果'],
 ]
+const allocationHelp = new Map([
+  ['命中账号禁区', '与本号禁用规则冲突，请核对选题'],
+  ['命中已登记反例', '与本号反例相似，请核对案例并调整'],
+  ['剩余预算不足', '请调整活动预算或减少本轮任务'],
+  ['剩余人工分钟不足', '审核时间不足，请增加可用审核时长'],
+  ['平台额度已满', '平台名额已用完，请调整分配上限'],
+  ['本号频次已满', '本号已达发布频次上限，请另选日期'],
+  ['本次复评仅覆盖选定账号', '本次未选中此账号，重新评估时可勾选'],
+  ['窗口已过或晚于活动截止', '可用时段已过，请核对活动截止日期'],
+  ['缺少可制作素材', '请补充获准用于制作的素材'],
+  ['输入素材没有本 SKU 可用于制作的权利', '请补充获准用于该商品的素材'],
+  ['已召回；本轮深评名额已满', '本轮详细评估名额已用完'],
+])
+
+function allocationNote(decision?: Decision) {
+  if (!decision || ['ready', 'adopted'].includes(decision.state)) return ''
+  return allocationHelp.get(decision.reason) ?? decision.reason
+}
+
 const size = 25
 const platformName = (key: string) => PLATFORMS.find(p => p.key === key)?.label ?? key
 
@@ -208,10 +228,10 @@ export default function AccountMatrix({ onDirectory, refreshSignal }: { onDirect
     {data && <>
       <div className="mx-summary">
         <dl aria-label="全部账号工作汇总">
-          <div><dt>全部信号</dt><dd>{amount(data.signals)}</dd></div>
+          <div><dt>全部线索</dt><dd>{amount(data.signals)}</dd></div>
           <div><dt>待执行</dt><dd>{amount(data.backlog.readyWork)}</dd></div>
           <div><dt>缺素材</dt><dd>{amount(data.backlog.materialWait)}</dd></div>
-          <div><dt>待人工</dt><dd>{amount(data.backlog.humanWait)}</dd></div>
+          <div><dt>待接手</dt><dd>{amount(data.backlog.humanWait)}</dd></div>
           <div><dt>已采用</dt><dd>{amount(data.adopted)}</dd></div>
         </dl>
         <button type="button" className="sm-btn" aria-expanded={queuesOpen} onClick={() => setQueuesOpen(!queuesOpen)}>
@@ -266,37 +286,44 @@ export default function AccountMatrix({ onDirectory, refreshSignal }: { onDirect
               <div>
                 <h3>{a.name}{selected && <span className="mx-current">当前</span>}</h3>
                 <p>{platformName(a.platform)}{a.bound !== undefined && (a.bound ? ' · 已绑定' : ' · 待绑定')}
-                  {a.duplicate && ' · ' + (a.prefix ?? a.id.slice(0,8))}</p>
+                  {a.duplicate && (!info?.positioning || data.accounts.some(b => b.id !== a.id && b.platform === a.platform &&
+                    b.name === a.name && b.overview?.positioning === info.positioning)) && ' · ' + (a.prefix ?? a.id.slice(0,8))}</p>
                 {info && <p className="mx-preview">{[info.brand, info.group, info.positioning].filter(Boolean).join(' · ')}</p>}
               </div>
               <div>
-                <span className="mx-state" data-state={state}>{states[state] || state}</span>
-                {a.decision && <p className="mx-preview">{a.decision.reason}</p>}
-                {a.decision?.next_review && <p>复评 · {a.decision.next_review}</p>}
+                <span className="mx-state" data-state={state}>{states[state] || '待核对'}</span>
+                {allocationNote(a.decision) && <p className="mx-preview">{allocationNote(a.decision)}</p>}
               </div>
               <div className="mx-actions">
                 <button type="button" className="sm-btn" disabled={busy || unavailable} onClick={() => openAccount(a)}>
                   {opening === a.id ? '切换中…' : selected ? '查看账号包' : '切换并查看账号包'}
                 </button>
-                <button type="button" className="sm-btn" aria-expanded={expanded} onClick={() => setDetail(expanded ? '' : a.id)}>
+                <button type="button" className="sm-btn sm-btn--ghost" aria-expanded={expanded}
+                  onClick={() => setDetail(expanded ? '' : a.id)}>
                   {expanded ? '收起' : '详情'}
                 </button>
                 {a.delivery && <button type="button" className="sm-btn" disabled={busy || unavailable}
                   onClick={() => openAccount(a, a.delivery)}>{selected ? '查看最近交付' : '切换账号并查看最近交付'}</button>}
               </div>
               {expanded && <div className="mx-detail">
-                <p>账号 ID · {a.id}</p>
+                <details><summary>查看账号编号</summary>{a.id}</details>
                 {!a.delivery && <p>暂无已采用的交付记录</p>}
                 <p>{info ? ['账号包 v' + info.version, info.brand, info.group, info.deliveryMode && '偏好' + info.deliveryMode].filter(Boolean).join(' · ') : '尚未启用账号包'}</p>
                 {info?.positioning && <p>定位 · {info.positioning}</p>}
                 {info?.goal && <p>目标 · {info.goal}</p>}
                 {info?.audience && <p>受众 · {info.audience}</p>}
+                {info?.skills && <p>启用技能 · {info.skills}</p>}
+                {info?.examples && <p>正例 · {info.examples}</p>}
+                {info?.counterexamples && <p>反例 · {info.counterexamples}</p>}
+                {info && !selected && <p>切换到此账号后可查看私有规则、案例和技能。</p>}
                 {info?.rules?.map((rule, i) => <p key={i}>规则 · {rule}</p>)}
-                {a.decision && <p>决定依据 · {a.decision.reason}</p>}
+                {a.decision && <p>分配依据 · {a.decision.reason}</p>}
+                {a.decision?.next_review && <p>下次评估 · {a.decision.next_review}</p>}
               </div>}
               {selected && delivery?.account === a.id && delivery.work === a.delivery?.work && delivery.run === a.delivery?.run &&
                 <div className="mx-detail" role="status">
-                  <p>采用工作 · {delivery.work}</p>
+                  <AccountActivity key={a.id + ':' + delivery.run} account={a.id} platform={a.platform}
+                    generation={a.generation} work={delivery.work} run={delivery.run} remember={() => remember(a.id)}/>
                   {(['body', 'cover'] as const).map(node => <a key={node} download
                     href={location.pathname.replace(/\/index\.html$|\/$/g, '') + '/api/operating-accounts/' + a.id +
                       '/works/' + delivery.work + '/runs/' + delivery.run + '/artifacts/' + node}>

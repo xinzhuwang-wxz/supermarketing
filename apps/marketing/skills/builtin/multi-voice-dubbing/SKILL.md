@@ -9,7 +9,7 @@ layer: produce
 
 # 多角色 / 对话配音（Multi-voice Dubbing）
 
-用户明确要求仅本机时，所有实际说话角色在选角表指定 `engine: "local"` 和不同的已安装系统音色名称，沿用共享 `multivoice.py dub` 输出 WAV 和 SRT。该模式走共享本机语音检查；任何角色或音色缺失时停止，不用旁白代替、不直接试合成其他声音、不转在线。按输入逐句保留台词，人物音色是否听感可区别需试听，不根据选角表直接宣称验证通过。
+用户明确要求仅本机时，所有角色（包括 cast init 自带的旁白）在选角表指定 `engine: "local"` 和不同的已安装系统音色名称，沿用共享 `multivoice.py dub` 输出 WAV 和 SRT。该模式走共享本机语音检查；任何角色或音色缺失时停止，不用旁白代替、不直接试合成其他声音、不转在线。按输入逐句保留台词，人物音色是否听感可区别需试听，不根据选角表直接宣称验证通过。
 
 把「多人对话 / 多角色脚本」合成为**多声线音轨**——每个角色一个符合其人设的声音，
 不再是「全程一个声音」。核心引擎 `skills/shared/scripts/multivoice.py`：
@@ -41,7 +41,7 @@ VOICE_INSTRUCT_MODE=inline
 cast 里角色：`--engine clone --provider openai-compatible --voice-id FunAudioLLM/CosyVoice2-0.5B:alex`（8 音色 alex/anna/benjamin/…）。
 
 - **逐行 emotion 自动驱动演绎**：`lines.json` 每行的 `emotion`（愤怒/崩溃大哭/冷笑/温柔…）→ 引擎按 provider 转成对应情感参数。写具体越贴戏越好。
-- 想要「像人」→ 至少给主角/关键角色配一个云 provider（`engine=clone`）；配了 key 才有情绪，没 key 自动回退 edge（平）并告警。
+- 想要「像人」→ 至少给主角/关键角色配一个云 provider（`engine=clone`）；配了 key 才有情绪，缺 key 时停止并核对配置。
 - provider 配置见 `voice_clone.py` 头部（各家 env）；`voice_clone.py check --provider <名>` 离线校验 key 是否齐。
 
 ## 谁会用到
@@ -77,7 +77,7 @@ python skills/shared/scripts/multivoice.py cast check --cast <路径>/cast.json 
 > python skills/shared/scripts/multivoice.py cast add --cast <路径>/cast.json \
 >     --name 霸总 --role male_lead --engine clone --provider minimax --voice-id <你的音色id> --note "克隆/表现力音色"
 > ```
-> 需在 `.env` 配对应 provider 的 key（`voice_clone.py check --provider minimax`）；缺 key 该角色**自动回退 edge**（平）并告警。
+> 需在 `.env` 配对应 provider 的 key（`voice_clone.py check --provider minimax`）；缺 key 时先补齐配置。
 
 ### 2. 逐行对白（lines.json）
 
@@ -89,15 +89,15 @@ python skills/shared/scripts/multivoice.py cast check --cast <路径>/cast.json 
   {"speaker":"主讲","text":"因为它们忽略了时序依赖。","emotion":"坚定"}
 ]}
 ```
-speaker 必须与 cast 里的名字一致（不一致会回退旁白音色并告警）；emotion 可选。
+speaker 必须与 cast 里的名字一致（不一致时先修正选角）；emotion 可选。
 
 ### 3. 合成多声线音轨 + 字幕
 
 ```bash
 python skills/shared/scripts/multivoice.py dub \
-    --cast <路径>/cast.json --lines <路径>/lines.json -o <路径>/voice.mp3
+    --cast <路径>/cast.json --lines <路径>/lines.json --with-speaker -o <路径>/voice.mp3
 ```
-产出 `voice.mp3`（每角色独立声线、情绪自动调韵律）+ `voice.srt`（带角色名，时序按逐行实测时长对齐）。
+产出 `voice.mp3`（每角色独立声线、情绪自动调韵律）+ `voice.srt`（时序按逐行实测时长对齐）。加上 `--with-speaker` 后，对白显示角色名，旁白只保留台词。省略该参数时只显示台词。
 `dub` 会打印**用了几种声线**——确认 ≥2 种（多人对话不该只有一个声音）。
 
 ### 4. 用到视频里
@@ -105,11 +105,11 @@ python skills/shared/scripts/multivoice.py dub \
 - `voice.mp3` 作 narration + `voice.srt` 作字幕，喂 `auto-short-video/scripts/assemble.py`（图/视频合成）。
 - 或与 BGM 混音（**audio-mix**）、加进已有视频（**video-editing**）。
 
-## 降级
+## 选角和合成失败
 
-- 缺外网/edge-tts 不通 → 无法合成，如实告知（多声线依赖 edge-tts）。
-- cast 指定克隆音色但缺 key/失败 → 该角色**自动回退 edge 免费音色**并告警，不阻断。
-- 说话人不在 cast → 回退旁白音色并告警（建议补进 cast）。
+- 本机配音时，用 `cast add --name 旁白 --role narrator --engine local --voice <已安装的独立音色> --cast <路径>/cast.json` 替换模板旁白，再执行 `cast check`。
+- 线上音色缺配置或合成失败时，保留原选角并核对服务商记录。结果未知时先查回原请求。
+- 说话人未登记时，先补齐选角或修正对白中的姓名。
 
 ## Profile 感知
 

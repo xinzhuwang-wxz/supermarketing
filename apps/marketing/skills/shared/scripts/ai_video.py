@@ -474,20 +474,20 @@ def _poll(task_url: str, headers: dict[str, str], interval: int, timeout: int,
             fields = ("id", "task_id", "video_id") if agnes else ("id", "task_id")
             if len(status_path) > 1:
                 fields = ("task_id",)
-                identity = result.get(status_path[0], {})
-            elif not any(k in result for k in fields) and isinstance(result.get("data"), dict):
-                identity = result["data"]
+                nested = result.get(status_path[0])
             else:
-                identity = result
-            if (not isinstance(identity, dict)
-                    or any(k in identity and str(identity[k]) != str(expected_id) for k in fields)
-                    or "task_id" in result and str(result["task_id"]) != str(expected_id)):
-                fail("状态响应与原视频任务 ID 不一致。")
+                nested = result.get("data")
+            identities = [str(row[key]) for row in (result, nested) if isinstance(row, dict)
+                          for key in fields if key in row]
+            if any(value != str(expected_id) for value in identities):
+                fail("状态响应与原视频任务 ID 不一致。", 71)
         node: Any = result
         for k in status_path:
             node = node.get(k, {}) if isinstance(node, dict) else {}
         status = str(node).upper() if isinstance(node, str) else ""
         if status in done:
+            if expected_id is not None and not identities:
+                fail("完成回执缺少原视频任务 ID，暂不下载。", 71)
             return result
         if status in bad:
             fail(f"任务失败：状态={status}，{json.dumps(result)[:300]}")
@@ -1027,7 +1027,7 @@ def cmd_resume(args: argparse.Namespace) -> int:
                 record_id, "video", task_id, args.output, provider, configuration,
                 {"kind": args.kind, "model": args.model or ""})
         except ValueError as exc:
-            fail(str(exc))
+            fail(str(exc), 72)
 
     headers = {"api-key": token} if direct else {"Authorization": f"Bearer {token}"}
     task = _poll(task_url, headers, args.poll_interval, args.timeout,

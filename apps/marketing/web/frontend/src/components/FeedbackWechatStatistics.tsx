@@ -4,23 +4,47 @@ import { amount } from './insightMetrics'
 import './FeedbackWechatStatistics.css'
 
 type Reading = {
-  workId:string; total_read_uv:number; ref_date:string; begin_timestamp:number; end_timestamp:number
-  source:string; pages:number; trendDate:string|null
+  workId:string
+  total_read_uv:number
+  ref_date:string
+  begin_timestamp:number
+  end_timestamp:number
+  source:string
+  pages:number
+  trendDate:string|null
 }
 type Result = {
-  requestId:string; start:string; end:string; requestedAt:string; observedAt:string|null
-  state:'observed'|'reused'|'failed'|'running'|'unknown'; error:string|null; observationId:string|null
-  revision:number|null; reading:Reading|null; responseDigest:string|null
+  requestId:string
+  start:string
+  end:string
+  requestedAt:string
+  observedAt:string|null
+  state:'observed'|'reused'|'failed'|'running'|'unknown'
+  error:string|null
+  observationId:string|null
+  revision:number|null
+  reading:Reading|null
+  responseDigest:string|null
 }
 type Report = {
-  accountId:string; bindingGeneration:number; publicationId:string; start:string; end:string; days:number
-  items:Result[]; blockedReason:string; maxPages:number; timeoutSeconds:number; policy:{reconcile?:string}; reuseSeconds:number
+  accountId:string
+  bindingGeneration:number
+  publicationId:string
+  start:string
+  end:string
+  days:number
+  items:Result[]
+  blockedReason:string
+  maxPages:number
+  timeoutSeconds:number
+  policy:{ reconcile?:string }
+  reuseSeconds:number
 }
-type Props = {account:string;generation:number;publication:string}
-const stamp=(instant:string|number)=>new Date(instant).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})
-const states={observed:'已读取',reused:'复用',failed:'未取得',running:'查询中',unknown:'待核对'}
+type Props = { account:string;generation:number;publication:string }
+const stamp=(instant:string|number)=>new Date(instant).toLocaleString('zh-CN',{ timeZone:'Asia/Shanghai',hour12:false })
+const states={ observed:'已读取',reused:'复用',failed:'未取得',running:'查询中',unknown:'待核对' }
 
-export default function FeedbackWechatStatistics({account,generation,publication}:Props){
+export default function FeedbackWechatStatistics({ account,generation,publication }:Props){
   const [days,setDays]=useState(7)
   const [view,setView]=useState<Report>()
   const [epoch,refresh]=useState(0)
@@ -36,13 +60,13 @@ export default function FeedbackWechatStatistics({account,generation,publication
   }
   useEffect(()=>{
     const controller=new AbortController()
-    const params=new URLSearchParams({accountId:account,bindingGeneration:String(generation),days:String(days)})
-    request<Report>(path+'?'+params,{signal:controller.signal}).then(result=>{
+    const params=new URLSearchParams({ accountId:account,bindingGeneration:String(generation),days:String(days) })
+    request<Report>(path+'?'+params,{ signal:controller.signal }).then((result)=>{
       if(controller.signal.aborted)return
       if(result.publicationId!==publication||result.accountId!==account||result.bindingGeneration!==generation||result.days!==days)
         throw Error('账号或作品已变化，请重新打开原作品')
       setView(result)
-    }).catch(cause=>{
+    }).catch((cause)=>{
       if(!controller.signal.aborted){setView(undefined);setError(cause instanceof Error?cause.message:'读取本地结果失败')}
     }).finally(()=>{if(!controller.signal.aborted)setLoading(false)})
     return ()=>controller.abort()
@@ -62,8 +86,8 @@ export default function FeedbackWechatStatistics({account,generation,publication
     const requestId=crypto.randomUUID()
     setBusy(true);setNotice('')
     try {
-      const result=await request<Result>(path,{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({accountId:account,bindingGeneration:generation,days,requestId,refresh:force})})
+      const result=await request<Result>(path,{ method:'POST',headers:{ 'Content-Type':'application/json' },
+        body:JSON.stringify({ accountId:account,bindingGeneration:generation,days,requestId,refresh:force }) })
       if(result.requestId!==requestId)throw Error('请求编号不一致')
       setNotice(result.error??(result.state==='reused'?'沿用一分钟内的查询，未访问平台。':result.state==='observed'?'本次报表已保存。':'请刷新本地结果查看查询进度。'))
     } catch(cause) {
@@ -82,9 +106,9 @@ export default function FeedbackWechatStatistics({account,generation,publication
         {recent?.observedAt&&<p>最近成功读取 {stamp(recent.observedAt)} · 数据覆盖待确认</p>}
       </div>
       <div className="sm-actions">
-        <label>已结束自然日<select className="sm-field" value={days} disabled={busy} onChange={e=>{
+        <label>已结束自然日<select className="sm-field" value={days} disabled={busy} onChange={(e)=>{
           setDays(Number(e.target.value));setNotice('');reload()
-        }}>{Array.from({length:31},(_,i)=><option key={i+1} value={i+1}>最近 {i+1} 天</option>)}</select></label>
+        }}>{Array.from({ length:31 },(_,i)=><option key={i+1} value={i+1}>最近 {i+1} 天</option>)}</select></label>
         <button type="button" className="sm-btn sm-btn--primary" disabled={!active||pending||!!active.blockedReason} onClick={()=>query(!!recent)}>
           {busy||running?'查询中…':recent?'重新读取平台报表':'读取本篇平台报表'}</button>
       </div>
@@ -101,12 +125,16 @@ export default function FeedbackWechatStatistics({account,generation,publication
       {rows.map(row=><article key={row.requestId}>
         <div className="fw-row"><span>{row.start} 至 {row.end}</span>
           <span>{row.reading?amount(row.reading.total_read_uv)+' 人 · v'+row.revision:states[row.state]}</span></div>
-        <p>请求 {stamp(row.requestedAt)} · {row.requestId}</p>
+        <p>请求 {stamp(row.requestedAt)}</p>
         {row.error&&<p>{row.error}</p>}
         {row.reading&&<>
           <p>平台实际范围 {stamp(row.reading.begin_timestamp*1000)} 至 {stamp(row.reading.end_timestamp*1000)}</p>
-          <p>平台参考日 {row.reading.ref_date} · 作品 {row.reading.workId} · {row.reading.pages} 页 · {row.reading.source} / total_read_uv</p>
-          <p>{row.requestId!==row.observationId?'沿用原读数':'读数凭据'} {row.observationId} · 读取于 {stamp(row.observedAt!)} · 摘要 {row.responseDigest}</p>
+          <p>平台参考日 {row.reading.ref_date} · 共 {row.reading.pages} 页</p>
+          <p>{row.requestId!==row.observationId?'沿用原读数':'读数凭据'} · 读取于 {stamp(row.observedAt!)}</p>
+          <details><summary>操作记录</summary>
+            <p>请求 {row.requestId} · 读数 {row.observationId}</p>
+            <p>校验值 {row.responseDigest}</p>
+          </details>
         </>}
       </article>)}
     </details>}

@@ -41,7 +41,7 @@ class Import(Scope):
 class Decision(Scope):
     revision: int = Field(ge=1, strict=True)
     action: Literal[
-        "classify", "draft", "review", "research", "correct", "withdraw", "receipt"
+        "classify", "draft", "review", "research", "correct", "withdraw", "receipt", "tutorial"
     ]
     reason: str = Field(min_length=1, max_length=500)
     body: str = Field(default="", max_length=4000)
@@ -127,6 +127,20 @@ def parse(req, pid, pub):
         yield item, topic
 
 
+def original_text(db, pub):
+    if pub.get("actualText"):
+        return pub["actualText"]
+    if not pub.get("sameAsDelivered") or not pub.get("versionId"):
+        return ""
+    row = db.execute(
+        """SELECT b.content FROM creative_file f JOIN creative_blob b ON b.digest=f.digest
+           JOIN creative_version v ON v.id=f.version
+           WHERE f.version=? AND f.key='body' AND f.digest=? AND v.account=? AND v.work=?""",
+        (pub["versionId"], pub["actualBodySha256"], pub["accountId"], pub["workId"]),
+    ).fetchone()
+    return bytes(row[0]).decode("utf-8", errors="replace") if row else ""
+
+
 def routes(directory, ideas=lambda: []):
     router = APIRouter(prefix="/api/community")
     store = Feedback(directory)
@@ -191,6 +205,7 @@ def routes(directory, ideas=lambda: []):
                 account=account,
                 generation=generation,
                 title=pub["actualTitle"],
+                original=original_text(db, pub) if pub.get("bindingGeneration") == generation else "",
                 simulation=pub.get("source") == "simulation",
                 historical=pub.get("bindingGeneration") not in (None, generation),
                 link=pub["workLink"],
@@ -322,6 +337,20 @@ def routes(directory, ideas=lambda: []):
                 if not req.topic:
                     raise HTTPException(422, "请填写话题")
                 item.update(topic=req.topic, counterexample=req.counterexample)
+            elif action == "tutorial":
+                original_text_value = original_text(db, pub)
+                if not original_text_value or pub.get("bindingGeneration") != req.bindingGeneration:
+                    raise HTTPException(409, "缺少可核对的原作品正文")
+                if len([line for line in req.body.splitlines() if line.strip()]) < 2:
+                    raise HTTPException(422, "请分行填写至少两步教程")
+                item["tutorial"] = dict(
+                    content=req.body, source=pub["publicationId"], versionId=pub.get("versionId"),
+                    manuscriptId=pub.get("manuscriptId"), manuscriptVariantId=pub.get("manuscriptVariantId"),
+                    manuscriptRevision=pub.get("manuscriptRevision"),
+                    commentId=sid, commentRevision=req.revision, comment=item["text"],
+                    textDigest=checksum(original_text_value), actor=req.actor, at=now(),
+                    revision=item.get("tutorial", {}).get("revision", 0) + 1,
+                )
             elif action == "draft":
                 item.update(
                     reply=req.body,
@@ -337,6 +366,8 @@ def routes(directory, ideas=lambda: []):
                     raise HTTPException(409, "须先核对拟答")
                 item.update(status="reported", receipt=req.body)
             elif action in ("correct", "withdraw"):
+                if item.get("tutorial"):
+                    item["tutorial"]["stale"] = True
                 item.update(
                     status="withdrawn" if action == "withdraw" else "new", reply=""
                 )
@@ -404,7 +435,7 @@ def routes(directory, ideas=lambda: []):
                 "at": now(),
                 "before": json.loads(row[0])["text"],
                 "body": req.body
-                if action in ("draft", "review", "correct", "receipt")
+                if action in ("draft", "review", "correct", "receipt", "tutorial")
                 else "",
                 "publicationId": pid,
                 "commentId": sid,

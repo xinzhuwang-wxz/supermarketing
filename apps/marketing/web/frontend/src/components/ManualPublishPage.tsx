@@ -1,4 +1,5 @@
 // Modified by SuperMarketing contributors. See NOTICE for changes and upstream terms.
+import ChatReceipt from './ChatReceipt'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { importMediaBatch } from '../lib/importMedia'
 import { chatScope } from '../lib/store'
@@ -64,7 +65,7 @@ function manualGeneration(draft: PublishDraft, key: string, accounts: Account[])
   }
 }
 
-type ManualProps = { persona: string; outputsUnavailable?: boolean; recoveredDraft?: ScheduleItem }
+type ManualProps = { draftScope?:string; persona: string; outputsUnavailable?: boolean; recoveredDraft?: ScheduleItem }
 
 export default function ManualPublishPage(props: ManualProps) {
   const [temporary, setTemporary] = useState(false)
@@ -73,18 +74,19 @@ export default function ManualPublishPage(props: ManualProps) {
     temporary={temporary} leave={() => setTemporary(true)} />
 }
 
-function ManualEditor({ persona, outputsUnavailable = false, recoveredDraft, temporary, leave }:
+function ManualEditor({ draftScope, persona, outputsUnavailable = false, recoveredDraft, temporary, leave }:
   ManualProps & { temporary: boolean; leave: () => void }) {
   const [initial] = useState<PublishDraft | undefined>(() => {
     const media = recoveredDraft?.manualDraft
     if (!recoveredDraft || !media || !recoveredDraft.manualDraftKey) return undefined
     const accountId = recoveredDraft.accountId || ''
+    if (draftScope && !accountId && draftScope !== 'local') return undefined
     return { title: recoveredDraft.title, body: recoveredDraft.note, platforms: [media.platform], overrides: {},
       tags: media.tags, manualMedia: media.media, manualAccounts: { [media.platform]: accountId },
       manualDraftSource: { id: recoveredDraft.id, revision: recoveredDraft.manualDraftKey, platform: media.platform, accountId,
         bindingGeneration: accountId ? recoveredDraft.bindingGeneration ?? 0 : undefined } }
   })
-  const editor = usePublishDraft(initial, temporary ? 'temporary' : 'manual')
+  const editor = usePublishDraft(initial, temporary ? 'temporary' : 'manual', draftScope)
   const { title, body, platforms, overrides, tags } = editor.draft
   const view = usePreviewTarget(PLATFORMS, platforms)
   const setTitle = editor.update('title')
@@ -125,7 +127,7 @@ function ManualEditor({ persona, outputsUnavailable = false, recoveredDraft, tem
     setEditing(null)
     setReviewed({})
     setReceiptAccounts(previous => ({ ...previous, [key]: account?.accountId || '' }))
-    setBindings(previous => {
+    setBindings((previous) => {
       const next = { ...previous }
       if (account) next[key] = { accountId: account.accountId, bindingGeneration: account.bindingGeneration }
       else delete next[key]
@@ -151,9 +153,9 @@ function ManualEditor({ persona, outputsUnavailable = false, recoveredDraft, tem
     'manual', persona, key, receiptAccounts[key], bindingFor(key), matchingOrigin(key)?.id, revision,
   ]) : key
   const accountKeys = Object.fromEntries(platforms.filter(key => receiptAccounts[key]).map(key => [key, slot(key)]))
-  const missingTarget = !importScope || platforms.some(key => !!receiptAccounts[key] &&
+  const missingTarget = !importScope || (!!draftScope && draftScope!==importScope) || platforms.some(key => !!receiptAccounts[key] &&
     (bindingFor(key) == null || receiptAccounts[key] !== activeAccount))
-  const adaptation = usePublishAdaptation('manual', persona, editor, PLATFORMS, accountKeys, !missingTarget)
+  const adaptation = usePublishAdaptation('manual', persona, editor, PLATFORMS, accountKeys, !missingTarget, importScope)
   const adapting = adaptation.running
   const [checking, setChecking] = useState(false)
   const [exporting, setExporting] = useState('')
@@ -162,7 +164,7 @@ function ManualEditor({ persona, outputsUnavailable = false, recoveredDraft, tem
   useEffect(() => {
     let current = true
     const epoch = scopeEpoch.current
-    fetchPublishMedia().then(files => {
+    fetchPublishMedia().then((files) => {
       if (current && epoch === scopeEpoch.current) setMediaFiles(files)
     }).catch(() => {
       if (current && epoch === scopeEpoch.current) setToast('内容库暂时无法读取，仍可编辑和复制文案')
@@ -202,7 +204,8 @@ function ManualEditor({ persona, outputsUnavailable = false, recoveredDraft, tem
   }, [])
 
   const versionFor = (key: string) => {
-    const copy = receiptAccounts[key] && receiptAccounts[key] === activeAccount && bindingFor(key) != null ? editor.draft.accountCopies?.[slot(key)] : undefined
+    const copy = receiptAccounts[key] && receiptAccounts[key] === activeAccount &&
+      bindingFor(key) != null ? editor.draft.accountCopies?.[slot(key)] : undefined
     return { title: copy?.title ?? title, tags: copy?.tags ?? tags, media: copy?.media ?? selectedMedia,
       body: copy?.body ?? (receiptAccounts[key] ? body : overrides[key] ?? body) }
   }
@@ -335,7 +338,7 @@ function ManualEditor({ persona, outputsUnavailable = false, recoveredDraft, tem
       const a = document.createElement('a')
       a.href = mediaUrl(result.path); a.download = result.filename
       document.body.appendChild(a); a.click(); a.remove()
-      showToast('已生成稿件包并发起下载；尚未上传或发布')
+      showToast('交接包开始下载，尚未发布')
     } catch (error) { showToast(error instanceof Error ? error.message : '导出失败') }
     finally { setExporting('') }
   }
@@ -414,11 +417,12 @@ function ManualEditor({ persona, outputsUnavailable = false, recoveredDraft, tem
       setRecorded(prev => ({ ...prev, [slot(key)]: version }))
       showToast(record.source === 'publish-page'
         ? '此作品已在日历中，已保留原发布记录'
-        : '已按你的确认记录到日历，未自动校验平台状态')
+        : '已登记到日历，平台未核验')
     } catch (error) { showToast(error instanceof Error ? error.message : '保存失败') }
     finally { setSaving(false) }
   }
 
+  if (draftScope && draftScope!==importScope) return <p role="status">请核对发布账号和绑定，原稿已保留。</p>
   if (draftSource?.accountId && (draftSource.accountId !== activeAccount ||
     bindingFor(draftSource.platform) !== (draftSource.bindingGeneration ?? 0))) {
     const origin = accounts.find(account => account.accountId === draftSource.accountId)
@@ -455,15 +459,15 @@ function ManualEditor({ persona, outputsUnavailable = false, recoveredDraft, tem
         <button type="button" className="btn btn-sm" onClick={() => editor.resolve(true)}>保留本页版本</button>
       </section>}
       <div className="pc-line"><h2>稿件内容</h2>
-        {!editor.error && !editor.conflict && <small>浏览器自动暂存</small>}
+        {!editor.error && !editor.conflict && <small>自动暂存于本机</small>}
       </div>
       <div className="pc-paper">
-      <label className="pc-hidden-label" htmlFor="manual-title">标题</label>
-      <input id="manual-title" className="field" value={title} placeholder="输入稿件标题" onChange={e => setTitle(e.target.value)} />
-      <label className="pc-hidden-label" htmlFor="manual-body">正文（母版）</label>
-      <textarea id="manual-body" className="field" rows={6} value={body} placeholder="在这里写正文，或粘贴已有文案…" onChange={e => setBody(e.target.value)} />
-      <label className="pc-hidden-label" htmlFor="manual-tags">话题标签（逗号分隔）</label>
-      <input id="manual-tags" className="field" value={tags} placeholder="添加话题，用逗号分隔" onChange={e => setTags(e.target.value)} />
+        <label className="pc-hidden-label" htmlFor="manual-title">标题</label>
+        <input id="manual-title" className="field" value={title} placeholder="输入稿件标题" onChange={e => setTitle(e.target.value)} />
+        <label className="pc-hidden-label" htmlFor="manual-body">正文（母版）</label>
+        <textarea id="manual-body" className="field" rows={6} value={body} placeholder="在这里写正文，或粘贴已有文案…" onChange={e => setBody(e.target.value)} />
+        <label className="pc-hidden-label" htmlFor="manual-tags">话题标签（逗号分隔）</label>
+        <input id="manual-tags" className="field" value={tags} placeholder="添加话题，用逗号分隔" onChange={e => setTags(e.target.value)} />
       </div>
       <div className="pc-assets">
         <div className="pc-line">
@@ -474,7 +478,7 @@ function ManualEditor({ persona, outputsUnavailable = false, recoveredDraft, tem
             </button>
             <label className="btn btn-sm pc-import"><IconPlus size={15} />本地导入
               <input key={importScope} type="file" aria-label="导入本地媒体" multiple accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,video/mp4,video/quicktime,video/webm,.m4v"
-                disabled={outputsUnavailable || importing || !importScope || directoryError} onChange={event => {
+                disabled={outputsUnavailable || importing || !importScope || directoryError} onChange={(event) => {
                   const files = Array.from(event.currentTarget.files ?? [])
                   event.currentTarget.value = ''
                   void importMedia(files)
@@ -482,37 +486,43 @@ function ManualEditor({ persona, outputsUnavailable = false, recoveredDraft, tem
             </label>
           </div>
         </div>
-      {importing && <p role="status">正在导入媒体…</p>}
-      {selectedMedia.length > 0 && <ul className="pc-file-list">{selectedMedia.map(path => <li key={path}>
-        <a href={mediaUrl(path)} target="_blank" rel="noreferrer">{path.split('/').pop()}</a>
-        <button type="button" className="pc-link" aria-label={'移除素材 ' + path.split('/').pop()} onClick={() => toggleMedia(path)}>移除</button>
-      </li>)}</ul>}
-      {showPicker && <PublishMediaPicker files={mediaFiles} selected={selectedMedia} onToggle={toggleMedia} />}
+        {importing && <p role="status">正在导入媒体…</p>}
+        {selectedMedia.length > 0 && <ul className="pc-file-list">{selectedMedia.map(path => <li key={path}>
+          <a href={mediaUrl(path)} target="_blank" rel="noreferrer">{path.split('/').pop()}</a>
+          <button type="button" className="pc-link" aria-label={'移除素材 ' + path.split('/').pop()} onClick={() => toggleMedia(path)}>移除</button>
+        </li>)}</ul>}
+        {showPicker && <PublishMediaPicker files={mediaFiles} selected={selectedMedia} onToggle={toggleMedia} />}
       </div>
-      <TargetPicker options={PLATFORMS} selected={platforms} toggle={key => {
+      <TargetPicker options={PLATFORMS} selected={platforms} toggle={(key) => {
         if (!platforms.includes(key)) view.choose(key)
         toggle(key)
       }} />
       <PreviewJump />
       <div className="publish-actions">
         {adapting ? <button className="btn btn-sm" onClick={adaptation.stop}><IconStop size={13} /> 停止排版</button>
-          : <button className="btn btn-sm" disabled={outputsUnavailable || missingTarget || empty || !platforms.length || !adaptation.ready || !!editor.error || !!editor.conflict} onClick={adapt}><IconSkills size={14} /> {adaptation.ticket ? '重新排版' : 'AI 排版 / 适配'}</button>}
+          : <button className="btn btn-sm" disabled={outputsUnavailable || missingTarget || empty || !platforms.length || !adaptation.ready || !!editor.error || !!editor.conflict} onClick={adapt}><IconSkills size={14} /> {adaptation.transferred ? '新稿单独排版' : adaptation.ticket ? '重新排版' : 'AI 排版 / 适配'}</button>}
         <button className="btn btn-sm" disabled={!canCheck || empty || checking || adapting} onClick={check} title="同一稿件和账号会查回原检查轮次"><IconCheck size={14} />{checking ? '检查中…' : checkResult ? '查回原检查' : 'AI 辅助检查'}</button>
         <button className="btn btn-sm" disabled={outputsUnavailable || !connectedHere || empty || saving || adapting || importing || !platforms.length} onClick={saveSelectedDrafts}><IconCalendar size={14} /> {missingTarget ? '存当前平台草稿' : '存草稿并排期'}</button>
         <button className="btn btn-sm btn-ghost" disabled={empty || adapting} onClick={() => { setTitle(''); setBody(''); setTags(''); setOverrides({}); setReviewed({}); setCheckResult('') }}><IconTrash size={13} /> 清空母版</button>
       </div>
       {adaptation.notice && <div className="panel" role="status">
         <p>{adaptation.notice}</p>
-        {adaptation.ticket && <small style={{ overflowWrap: 'anywhere' }}>排版轮次 {adaptation.ticket.turnId}</small>}
+        {adaptation.ticket && <details><summary>排版记录</summary><code>{adaptation.ticket.turnId}</code></details>}
         {(adapting || adaptation.phase === 'unknown') && <button className="btn btn-sm" type="button"
           onClick={adaptation.lookup}>查回原排版</button>}
+        {adaptation.review && adaptation.ticket && <ChatReceipt key={adaptation.ticket.turnId} review
+          session={adaptation.ticket.sessionId} turn={adaptation.ticket.turnId} onReviewed={adaptation.lookup}/>}
+        {adaptation.ticket?.reviews?.map((item, index)=><details key={item.turnId}>
+          <summary>第 {index + 1} 次交接 · 待确认是否停止</summary>
+          <ChatReceipt review session={item.sessionId} turn={item.turnId}/>
+        </details>)}
         {adaptation.text && <details>
           <summary>查看候选稿</summary>
           <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{adaptation.text}</p>
           <button type="button" className="btn btn-sm" onClick={adaptation.apply}>采用候选稿</button>
         </details>}
       </div>}
-      <p className="publish-saved-note">{!importScope ? '请先核对当前工作区和经营账号。' : missingTarget ? '请核对各平台的账号归属和绑定，再逐号处理。' : '刷新或修改稿件后需重新审核。AI 检查仅作参考。'}</p>
+      <p className="publish-saved-note">{!importScope ? '请先核对当前工作区和经营账号。' : missingTarget ? '请先核对每个平台的发布账号，再逐个处理。' : '刷新或修改稿件后需重新审核。AI 检查仅作参考。'}</p>
       {!sameMedia && reviewFiles.error && <p role="alert">{reviewFiles.error} <button type="button" className="pc-link" onClick={reviewFiles.refresh}>重新核对检查素材</button></p>}
       {checkResult && !missingTarget && <div className="panel"><div className="panel-title">AI 辅助检查</div><div className="skill-body-md" dangerouslySetInnerHTML={{ __html: renderMarkdown(linkifyOutputs(checkResult)) }} /></div>}
     </section>
@@ -554,7 +564,7 @@ function ManualEditor({ persona, outputsUnavailable = false, recoveredDraft, tem
             </label>}
             {(!!available.length || !!accountId) && <label className="field-label">{p.label}经营账号归属
               <select className="field" value={accountId} disabled={!!exporting || adapting || switching || saving || !!matchingOrigin(p.key)?.accountId}
-                onChange={event => {
+                onChange={(event) => {
                   const next = event.target.value
                   const account = confirmedAccount(accounts, next)
                   if (!next || account?.platform === p.key) assignAccount(p.key, account)
@@ -562,7 +572,8 @@ function ManualEditor({ persona, outputsUnavailable = false, recoveredDraft, tem
                 <option value="">不指定经营账号</option>
                 {accountId && !available.some(a => a.accountId === accountId) && <option value={accountId} disabled>原账号不可用，请核对</option>}
                 {matchingAccounts.map(account => (
-                  <option key={account.accountId} value={account.accountId} disabled={!confirmedAccount(accounts, account.accountId)}>{shortName(account)}</option>
+                  <option key={account.accountId} value={account.accountId}
+                    disabled={!confirmedAccount(accounts, account.accountId)}>{shortName(account)}</option>
                 ))}
               </select>
             </label>}
@@ -594,44 +605,44 @@ function ManualEditor({ persona, outputsUnavailable = false, recoveredDraft, tem
           </div>
           <div className="pv-body">
             {!connected ? <p className="pv-hint">{bindingFor(p.key) == null ? '无法确认原绑定，请核对账号和版本后再选择归属。' : '切换到此经营账号后，可核对该账号的独立稿件和素材。'}</p> : <>
-            {!!selectedMedia.length && (mediaReview.hashes ? <div className="pc-media-preview">{selectedMedia.map((path, index) => {
-              const src = publicationPreviewUrl(path, mediaReview.hashes![index])
-              return /\.(mp4|mov|webm|m4v|mkv|avi|flv|ts)$/i.test(path)
-                ? <video key={path} controls preload="metadata" src={src} />
-                : <a key={path} href={src} target="_blank" rel="noreferrer">
+              {!!selectedMedia.length && (mediaReview.hashes ? <div className="pc-media-preview">{selectedMedia.map((path, index) => {
+                const src = publicationPreviewUrl(path, mediaReview.hashes![index])
+                return /\.(mp4|mov|webm|m4v|mkv|avi|flv|ts)$/i.test(path)
+                  ? <video key={path} controls preload="metadata" src={src} />
+                  : <a key={path} href={src} target="_blank" rel="noreferrer">
                     <img src={src} alt={path.split('/').pop()} />
                   </a>
-            })}</div> : <p role="status">{outputsUnavailable ? '内容库暂不可用' : mediaReview.error || '正在核对素材…'}
-              {mediaReview.error && <button type="button" className="pc-link" onClick={mediaReview.refresh}>重新核对素材</button>}</p>)}
-            {!isEdit && !title && !text && !selectedMedia.length ? <EmptyPreview platform={p.label} limit={p.bodyLimit} /> :
-              <div className="pc-copy">
-                {isEdit && named ? <label className="field-label">本账号标题<input className="field" value={title}
-                  onChange={e => patchAccount(p.key, { title: e.target.value })} /></label> :
-                  title && <div className={`pv-title ${p.titleLimit && title.length > p.titleLimit ? 'over' : ''}`}>{title}</div>}
-                {isEdit ? <textarea className="field" aria-label={`${p.label}正文`} rows={6} value={text} onChange={e => {
-                  const value = e.target.value
-                  if (named) patchAccount(p.key, { body: value })
-                  else setOverrides(old => ({ ...old, [p.key]: value }))
-                }} />
-                  : p.key === 'wechat-oa' ? <div className="skill-body-md" dangerouslySetInnerHTML={{ __html: renderMarkdown(text) }} /> : <div className="pv-text">{text}</div>}
-                {isEdit && named && <>
-                  <label className="field-label">本账号话题<input className="field" value={tags} onChange={e => patchAccount(p.key, { tags: e.target.value })} /></label>
-                  <div className="pc-buttons">
-                    <button className="pc-link" onClick={() => patchAccount(p.key, { media: editor.draft.manualMedia ?? [] })}>使用母版当前素材</button>
-                    {editor.draft.accountCopies?.[id] && <button className="pc-link" onClick={() => {
-                      if (!window.confirm('改用最新母版并放弃此账号的独立稿件？已生成的交接包不变。')) return
-                      setAccountCopies(old => { const copies = { ...old }; delete copies[id]; return copies })
-                      setReviewed(old => { const decisions = { ...old }; delete decisions[id]; return decisions })
-                      setEditing(null)
-                    }}>改用最新母版</button>}
-                  </div>
-                </>}
-                {tags && <div className="pc-tags">{bodyWithTags(p.key).slice(text.length).trim()}</div>}
-              </div>}
-            <p className="pv-hint">{p.hint}</p></>}
+              })}</div> : <p role="status">{outputsUnavailable ? '内容库暂不可用' : mediaReview.error || '正在核对素材…'}
+                {mediaReview.error && <button type="button" className="pc-link" onClick={mediaReview.refresh}>重新核对素材</button>}</p>)}
+              {!isEdit && !title && !text && !selectedMedia.length ? <EmptyPreview platform={p.label} limit={p.bodyLimit} /> :
+                <div className="pc-copy">
+                  {isEdit && named ? <label className="field-label">本账号标题<input className="field" value={title}
+                    onChange={e => patchAccount(p.key, { title: e.target.value })} /></label> :
+                    title && <div className={`pv-title ${p.titleLimit && title.length > p.titleLimit ? 'over' : ''}`}>{title}</div>}
+                  {isEdit ? <textarea autoFocus className="field" aria-label={`${p.label}正文`} rows={6} value={text} onChange={(e) => {
+                    const value = e.target.value
+                    if (named) patchAccount(p.key, { body: value })
+                    else setOverrides(old => ({ ...old, [p.key]: value }))
+                  }} />
+                    : p.key === 'wechat-oa' ? <div className="skill-body-md" dangerouslySetInnerHTML={{ __html: renderMarkdown(text) }} /> : <div className="pv-text">{text}</div>}
+                  {isEdit && named && <>
+                    <label className="field-label">本账号话题<input className="field" value={tags} onChange={e => patchAccount(p.key, { tags: e.target.value })} /></label>
+                    <div className="pc-buttons">
+                      <button className="pc-link" onClick={() => patchAccount(p.key, { media: editor.draft.manualMedia ?? [] })}>使用母版当前素材</button>
+                      {editor.draft.accountCopies?.[id] && <button className="pc-link" onClick={() => {
+                        if (!window.confirm('改用最新母版并放弃此账号的独立稿件？已生成的交接包不变。')) return
+                        setAccountCopies((old) => { const copies = { ...old }; delete copies[id]; return copies })
+                        setReviewed((old) => { const decisions = { ...old }; delete decisions[id]; return decisions })
+                        setEditing(null)
+                      }}>改用最新母版</button>}
+                    </div>
+                  </>}
+                  {tags && <div className="pc-tags">{bodyWithTags(p.key).slice(text.length).trim()}</div>}
+                </div>}
+              <p className="pv-hint">{p.hint}</p></>}
           </div>
           <div className="pc-delivery" id="pc-handoff" tabIndex={-1}>
-            <div className="pc-line"><h2>人工交接</h2><small>{hasRecorded ? '已回填到日历' : hasPackage ? '已生成交接包' : '仅准备文件，不会代发'}</small></div>
+            <div className="pc-line"><h2>人工交接</h2><small>{hasRecorded ? '已人工登记 · 平台未核验' : hasPackage ? '已打包 · 待手动发布' : '由你到平台发布'}</small></div>
             {connected && <p className="pc-handoff-target">{selected ? accountLabel(shortName(selected), p.label) : p.label+' · '+(named?'请核对原账号':'未指定经营账号')} · 素材 {selectedMedia.length} 项</p>}
             {isEdit && <p role="status">完成编辑后可审核本版。</p>}
             {named && connected && editor.draft.accountCopies?.[id] && <p className="pv-hint">本账号采用独立稿。修改母版不会覆盖此版本。</p>}
@@ -651,10 +662,11 @@ function ManualEditor({ persona, outputsUnavailable = false, recoveredDraft, tem
             </details>}
             <label className="pc-confirm">
               <input type="checkbox" aria-label={`${p.label}人工审核`} disabled={adapting || importing || isEdit || !connected || !(title.trim() || text.trim()) || (!!selectedMedia.length && !mediaReview.hashes)}
-                checked={ready} onChange={e => {
+                checked={ready} onChange={(e) => {
                   if (e.target.checked && named) patchAccount(p.key, {})
-                  const choice = e.target.checked ? { snapshot: snapshot(p.key), operationId: crypto.randomUUID(), mediaHashes: mediaReview.hashes } : undefined
-                  setReviewed(old => {
+                  const choice = e.target.checked ? { snapshot: snapshot(p.key), operationId: crypto.randomUUID(),
+                    mediaHashes: mediaReview.hashes } : undefined
+                  setReviewed((old) => {
                     const next = { ...old }
                     if (choice) next[id] = choice
                     else delete next[id]
@@ -663,18 +675,19 @@ function ManualEditor({ persona, outputsUnavailable = false, recoveredDraft, tem
                 }} />
               我已核对当前版本的事实、标题正文、话题、素材及使用授权，准备到官方页面发布。
             </label>
-            <div className="pc-buttons">
+            <div className="pc-buttons pc-transfer">
               {(['all', 'title', 'body'] as const).filter(part => ready || part === 'all').map(part => <button key={part} className="btn btn-sm" disabled={!ready || !connected} onClick={() => copyFor(p.key, part)}><IconCopy size={13} />{copied === `${id}:${part}` ? '已复制' : part === 'title' ? '复制标题' : part === 'body' ? '复制正文' : '复制全文'}</button>)}
               {ready && connected && p.key === 'wechat-oa' && <button className="btn btn-sm" disabled={!ready || !connected} onClick={copyRichText}>复制公众号排版</button>}
               <button className="btn btn-sm btn-primary" disabled={outputsUnavailable || !ready || !connected || !!exporting} onClick={() => exportFor(p.key)}>{exporting === p.key ? '打包中…' : '导出稿件和素材 ZIP'}</button>
               {ready && connected && <a className="btn btn-sm" href={p.url} target="_blank" rel="noopener noreferrer">打开官方发布页 ↗</a>}
             </div>
-            {ready && connected && <><p className="pv-hint" style={{ margin: '14px 0' }}>解压 ZIP 后，到官方页面粘贴稿件、上传素材、检查预览，按平台要求标注 AI 辅助创作并发布。</p>
-            <details><summary style={{ cursor: 'pointer', fontSize: 13 }}>发布后，回填作品链接</summary>
-              <textarea className="field manual-link" rows={2} inputMode="url" spellCheck={false} aria-label={`${p.label}作品链接`} placeholder="粘贴已发布作品的 https:// 链接" value={links[id] || ''} onChange={e => setLinks(old => ({ ...old, [id]: e.target.value }))} style={{ margin: '10px 0' }} />
-              <button className="btn btn-sm" disabled={outputsUnavailable || !ready || !connected || saving || !links[id]?.trim() || hasRecorded} onClick={() => recordPublication(p.key)}>{hasRecorded ? '已记录作品链接' : '我已在官方平台发布，记录到日历'}</button>
-              <p className="pv-hint">按你的确认记录，不自动检查平台状态。</p>
-            </details></>}
+            {ready && connected && <><p className="pv-hint" style={{ margin: '14px 0' }}>发布前请在官方页面核对预览，并按平台要求标注 AI 辅助创作。</p>
+              <details className="pc-record"><summary>发布后，回填作品链接</summary>
+                <textarea className="field manual-link" rows={2} inputMode="url" spellCheck={false} aria-label={`${p.label}作品链接`} placeholder="粘贴已发布作品的 https:// 链接" value={links[id] || ''} onChange={e => setLinks(old => ({ ...old, [id]: e.target.value }))} style={{ margin: '10px 0' }} />
+                <button className="btn btn-sm btn-primary" disabled={outputsUnavailable || !ready || !connected || saving || !links[id]?.trim() || hasRecorded} onClick={() => recordPublication(p.key)}>{hasRecorded ? '已记录作品链接' : '我已在官方平台发布，记录到日历'}</button>
+                {hasRecorded ? <a className="pc-link" href="#/calendar">查看内容日历</a>
+                  : <p className="pv-hint">仅登记到日历，请自行核实平台状态。</p>}
+              </details></>}
           </div>
         </div>
       })}

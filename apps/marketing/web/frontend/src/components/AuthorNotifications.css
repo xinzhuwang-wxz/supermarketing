@@ -15,3 +15,16 @@
 .author-notices .an-item p { color:var(--text); }
 .author-notices .an-item .an-row { align-items:center; }
 .author-notices [role=alert] { color:var(--red); }
+.author-notices summary { font-weight:500; }
+.author-notices .an-grid { gap:14px; }
+.author-notices .an-grid .an-setup { border-block:1px solid var(--border); }
+.author-notices .an-setup > label { display:block; margin-bottom:14px; }
+.author-notices .an-grid .field { color:var(--text); background:var(--surface); box-sizing:border-box; min-height:38px; }
+.author-notices .an-item { padding-block:14px; }
+.author-notices .an-item .an-row { justify-content:space-between; }
+@media(max-width:640px){
+  .author-notices .an-wrap { padding:0 12px 14px; }
+  .author-notices .an-grid .field, .author-notices .an-row .btn { min-height:44px; white-space:normal; }
+  .author-notices .field { font-size:16px; }
+  .author-notices > summary span { display:block; margin:4px 0 0; }
+}

@@ -343,6 +343,8 @@ def routes(web) -> APIRouter:
     router.get("/ideas/{iid}/manuscripts")(api.receipts)
     router.post("/ideas/{iid}/manuscripts")(api.create)
     base = "/manuscripts/{key}/variants/{vid}/edits"
+    from web.manuscript_versions import register
+    register(router, api, base)
     router.get(base)(api.history)
     router.post(base)(api.edit)
     router.put(base + "/grant")(api.grant)

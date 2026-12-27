@@ -105,10 +105,20 @@ def version_for(job, history):
     return len(previous) + 1, parent
 
 
+def snapshot_parent(service, parent, name, temp):
+    source = service.admit(parent["project"] + "/" + name)
+    snapshot = temp / ("parent-" + name)
+    shutil.copyfile(source, snapshot)
+    if digest(snapshot) != parent["files"][name]:
+        raise HTTPException(409, "原版成品已变化，请重新打开核对")
+    return snapshot
+
+
 def render(record, parent, ready, temp, sources, service, receipt):
     job = Episode.model_validate(record["job"])
     clips, cues, timeline = [], [], []
     cursor = 0
+    same_picture = bool(parent and len(parent["timeline"]) == len(job.shots))
     for index, shot in enumerate(job.shots, 1):
         name = f"shot-{index}.mp4"
         output = ready / name
@@ -123,16 +133,34 @@ def render(record, parent, ready, temp, sources, service, receipt):
         ):
             shutil.copyfile(cached, output)
             reused = record["id"]
-        if not reused and parent:
-            for old, track in zip(parent["job"]["shots"], parent["timeline"]):
-                if old == shot.model_dump(mode="json") and track.get("bounds") == bounds:
-                    stored = service.admit(parent["project"] + "/" + track["file"])
-                    if digest(stored) == track["sha256"]:
+        picture = None
+        if parent:
+            current = shot.model_dump(mode="json")
+            previous = list(zip(parent["job"]["shots"], parent["timeline"]))
+            unchanged = index <= len(previous) and (
+                previous[index - 1][1].get("bounds") == bounds
+                and all(
+                    previous[index - 1][0].get(k) == value
+                    for k, value in current.items()
+                    if k not in ("voice", "sound")
+                )
+            )
+            same_picture = same_picture and unchanged
+            if not reused:
+                for old, track in previous:
+                    if old == current and track.get("bounds") == bounds:
+                        stored = snapshot_parent(service, parent, track["file"], temp)
                         shutil.copyfile(stored, output)
                         reused = parent["id"]
                         break
+                if not reused and unchanged:
+                    picture = snapshot_parent(
+                        service, parent, previous[index - 1][1]["file"], temp
+                    )
         if not reused:
-            render_shot(shot, sources, output, mask)
+            render_shot(
+                shot, sources, output, mask, record["inputs"][shot.path], picture
+            )
         if reused != record["id"]:
             stage = temp / "saved.mp4"
             shutil.copyfile(output, stage)
@@ -150,10 +178,18 @@ def render(record, parent, ready, temp, sources, service, receipt):
                 "file": name,
                 "sha256": digest(output),
                 "reused": reused,
+                "pictureReused": parent["id"] if picture else None,
             }
         )
         cursor = end
-    record["spec"] = assemble(clips, ready, cursor)
+    movie = None
+    if same_picture:
+        movie = snapshot_parent(service, parent, "episode.mp4", temp)
+        shutil.copyfile(
+            snapshot_parent(service, parent, "cover.jpg", temp), ready / "cover.jpg"
+        )
+    record["spec"] = assemble(clips, ready, cursor, movie)
+    record["spec"]["pictureReused"] = parent["id"] if movie else None
     record["timeline"] = timeline
     (ready / "captions.srt").write_text("\n".join(cues), encoding="utf8")
     write_json(

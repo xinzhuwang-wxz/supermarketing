@@ -144,12 +144,16 @@ def _venv_available() -> bool:
 
 
 def _chromium_available() -> bool:
-    try:
-        from playwright.sync_api import sync_playwright
-        with sync_playwright() as playwright:
-            return Path(playwright.chromium.executable_path).is_file()
-    except (ImportError, OSError, RuntimeError):
-        return False
+    from easel.browser_runtime import describe, discover
+
+    found = discover()
+    print("  空白会话实测：" + describe(found))
+    if "chromium" not in found:
+        if "chrome" in found:
+            print("  系统 Chrome 可供雷达独立会话和卡片渲染使用。已绑定的账号仍按原配置启动。")
+        elif "shell" in found:
+            print("  当前只能后台渲染卡片，雷达登录窗口需要完整浏览器。")
+    return "chromium" in found
 
 
 def _gateway_healthy() -> bool:
@@ -610,7 +614,9 @@ def _context_budget_policy() -> list[str]:
 
 
 def cmd_doctor(_args) -> int:
-    print(os.environ.get('SUPERMARKETING_PRODUCT_NAME', 'Easel') + " — 环境检查\n")
+    product = os.environ.get('SUPERMARKETING_PRODUCT_NAME', 'Easel')
+    ping = 'supermarketing ping' if product == 'SuperMarketing' else 'python -m easel ping'
+    print(product + " — 环境检查\n")
     if not _check(PYTHON_LABEL, _python_version_ok(), repair_hint(sys.version_info)):
         return 1
     all_ok = True
@@ -631,7 +637,7 @@ def cmd_doctor(_args) -> int:
         else:
             descriptor = harnesses.describe(runtime)
             all_ok &= _check(f"{runtime} CLI", descriptor["installed"], descriptor["install_hint"])
-        print("  原生认证和模型可用性请运行 easel ping 验证；不读取或迁移凭证")
+        print(f"  验证模型请运行 {ping}，会向当前主模型发送一次测试请求，可能产生费用。")
         direct = True
     if runtime == 'dsh':
         all_ok &= _check('DSH Node.js >= 24.9', _dsh_node_version_ok(),
@@ -688,7 +694,7 @@ def cmd_doctor(_args) -> int:
     frontend_ready = (PROJECT_ROOT / "web" / "frontend" / "dist" / "index.html").is_file()
     all_ok &= _check("Web frontend build", frontend_ready,
                       "运行 cd web/frontend && npm ci && npm run build")
-    all_ok &= _check("Playwright Chromium", _chromium_available(),
+    all_ok &= _check("Playwright Chromium（完整版）", _chromium_available(),
                       "运行 python3 -m playwright install chromium")
 
     if direct and not alternate:
@@ -778,7 +784,7 @@ def cmd_doctor(_args) -> int:
 
     print()
     if all_ok:
-        print(f"{GREEN}✓ 环境就绪{NC} — 运行 python -m easel ping 验证连通性")
+        print(f"{GREEN}✓ 环境就绪{NC} — 运行 {ping} 验证连通性")
     else:
         print(f"{YELLOW}⚠ 有未满足项{NC} — 请按上述提示修复后重试")
 

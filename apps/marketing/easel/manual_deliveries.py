@@ -48,6 +48,7 @@ class ManualDeclaration(BaseModel):
     on: date
     recipient: str = Field(default="", max_length=100)
     link: str = Field(default="", max_length=4096)
+    platformChanges: str = Field(default="", max_length=4000, exclude_if=lambda value: not value)
     simulation: bool = Field(default=False, strict=True)
 
 
@@ -172,6 +173,8 @@ class Deliveries:
         db.execute("""CREATE TABLE IF NOT EXISTS manual_delivery_event(
           seq INTEGER PRIMARY KEY, delivery TEXT NOT NULL REFERENCES manual_delivery, action TEXT NOT NULL,
           actor TEXT NOT NULL, recipient TEXT NOT NULL, declared_on TEXT NOT NULL, recorded_at TEXT NOT NULL, link TEXT NOT NULL)""")
+        db.execute("""CREATE TABLE IF NOT EXISTS manual_delivery_changes(
+          event INTEGER PRIMARY KEY REFERENCES manual_delivery_event(seq), description TEXT NOT NULL)""")
         db.execute("""CREATE TABLE IF NOT EXISTS manual_delivery_command(
           id TEXT PRIMARY KEY, payload TEXT NOT NULL, delivery TEXT NOT NULL REFERENCES manual_delivery)""")
         db.execute("""CREATE TABLE IF NOT EXISTS manual_delivery_simulation(
@@ -209,10 +212,20 @@ class Deliveries:
         events = [
             dict(e)
             for e in db.execute(
-                "SELECT action,actor,recipient,declared_on AS declaredOn,recorded_at AS recordedAt,link FROM manual_delivery_event WHERE delivery=? ORDER BY seq",
+                "SELECT seq,action,actor,recipient,declared_on AS declaredOn,recorded_at AS recordedAt,link FROM manual_delivery_event WHERE delivery=? ORDER BY seq",
                 (row["id"],),
             )
         ]
+        if has_table(db, "manual_delivery_changes"):
+            changes = dict(db.execute(
+                """SELECT e.seq,c.description FROM manual_delivery_event e
+                   JOIN manual_delivery_changes c ON c.event=e.seq WHERE e.delivery=?""", (row["id"],)
+            ))
+            for event in events:
+                if event["seq"] in changes:
+                    event["platformChanges"] = changes[event["seq"]]
+        for event in events:
+            event.pop("seq")
         confirmed = next(
             (e for e in reversed(events) if e["action"] == "confirm"), None
         )
@@ -441,7 +454,25 @@ class Deliveries:
             self.tables(db)
             return self.view(db, self.row(db, did, account))
 
+    def approved_text(self, account, did):
+        with self.creatives.db() as db:
+            self.tables(db)
+            row = self.row(db, did, account)
+            package = self.creatives.approved_package_in(
+                db, account, row["work"], row["version"], row["review"]
+            )
+            with manual_target(self.directory, account) as target:
+                _require_original_target(target, row)
+            match_manifest(json.loads(row["manifest"]), package)
+            body = next((item for item in package["files"] if item["key"] == "body"), None)
+            if not body or sha256(body["content"]).hexdigest() != body["sha256"]:
+                raise HTTPException(409, "正文与原交付清单不符，请核对交接包")
+            return {"body": body["content"].decode("utf-8"), "sha256": body["sha256"]}
+
     def declare(self, account, did, req):
+        changes = req.platformChanges.strip()
+        if req.platformChanges and (not changes or req.action != "confirm"):
+            raise HTTPException(422, "请在发表登记时填写实际平台改动")
         actor = req.actor.strip()
         if not actor:
             raise HTTPException(422, "请填写人工记录人")
@@ -490,8 +521,10 @@ class Deliveries:
             if req.action == "confirm" and state["workLink"] and not link:
                 raise HTTPException(409, "原交付已补作品链接，不能改为待补")
             same = db.execute(
-                """SELECT seq FROM manual_delivery_event WHERE delivery=? AND action=? AND actor=?
-                               AND recipient=? AND declared_on=? AND link=?""",
+                """SELECT e.seq FROM manual_delivery_event e
+                         LEFT JOIN manual_delivery_changes c ON e.seq=c.event
+                         WHERE delivery=? AND action=? AND actor=? AND recipient=? AND declared_on=?
+                           AND link=? AND COALESCE(c.description,'')=?""",
                 (
                     did,
                     req.action,
@@ -499,12 +532,13 @@ class Deliveries:
                     req.recipient.strip(),
                     req.on.isoformat(),
                     link,
+                    changes,
                 ),
             ).fetchone()
             if not same:
                 if req.action == "handoff" and not state["archiveServedAt"]:
                     raise HTTPException(409, "请先下载并核对完整 ZIP，再记录交接")
-                db.execute(
+                event = db.execute(
                     """INSERT INTO manual_delivery_event(delivery,action,actor,recipient,declared_on,recorded_at,link)
                               VALUES(?,?,?,?,?,?,?)""",
                     (
@@ -517,6 +551,8 @@ class Deliveries:
                         link,
                     ),
                 )
+                if changes:
+                    db.execute("INSERT INTO manual_delivery_changes VALUES(?,?)", (event.lastrowid, changes))
             db.execute(
                 "INSERT INTO manual_delivery_command VALUES(?,?,?)",
                 (str(req.commandId), payload, did),
@@ -604,6 +640,11 @@ def routes(directory):
     @router.get("/api/manual-deliveries/{delivery}")
     def detail(delivery: UUID, request: Request):
         return store.get(viewer(request), str(delivery))
+
+    @router.get("/api/manual-deliveries/{delivery}/approved-text")
+    def approved_text(delivery: UUID, request: Request, response: Response):
+        response.headers["Cache-Control"] = "no-store"
+        return store.approved_text(viewer(request), str(delivery))
 
     @router.get("/api/manual-deliveries/{delivery}/archive")
     @router.head("/api/manual-deliveries/{delivery}/archive", include_in_schema=False)

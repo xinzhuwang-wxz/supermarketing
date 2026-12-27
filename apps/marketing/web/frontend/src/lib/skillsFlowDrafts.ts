@@ -17,8 +17,9 @@ const prefix = 'sm:flow-edit:v1:'
 const memory = new Map<string,string>()
 const hidden = /password|passwd|secret|authorization|cookie|token|api.?key|private.?key|access.?key|credential|(?:^|_)key$|keyNew|keyMasked|grantId|headers|attachment|rawFile|mediaBytes|base64|binary|password|密钥|密码|口令|令牌|凭据|隐私|附件|身份证|手机号|邮箱|privateNote|privateData/i
 const sensitive = /(?:bearer\s+\S+|sk-[\w-]{12,}|-----BEGIN [\w ]*PRIVATE KEY|(?:password|passwd|token|api.?key|secret|signature|cookie|密码|密钥|令牌)\s*[=:：]\s*\S+|:\/\/[^/\s]+:[^/\s]+@|data:[^\s,]*,|blob:https?:|\/Users\/|\/home\/|[\w.+-]+@[\w.-]+\.\w+|(?:^|\D)1[3-9]\d{9}(?!\d)|[A-Za-z0-9+/]{160,}={0,2})/i
+export function canStoreDraftText(value: string) { return !sensitive.test(value) }
 function canStore(data:unknown):boolean {
-  if(typeof data === 'string') return !sensitive.test(data)
+  if(typeof data === 'string') return canStoreDraftText(data)
   if(data===null || typeof data!=='object') return true
   if(!Array.isArray(data) && Object.getPrototypeOf(data)!==Object.prototype) return false
   return Object.entries(data).every(([k,v])=>!hidden.test(k) && !['__proto__','constructor','prototype'].includes(k) && canStore(v))

@@ -57,8 +57,13 @@ type Settings = {
   span: number
 }
 type Run = {
-  day: string; subject: string; state: string; note: string; operationId: string
-  bindingGeneration: number | null; manuscriptId: string | null
+  day: string
+  subject: string
+  state: string
+  note: string
+  operationId: string
+  bindingGeneration: number | null
+  manuscriptId: string | null
 }
 type TrendMatch = {
   platform: string
@@ -77,7 +82,17 @@ type TrendMatch = {
 type Stats = { enabled: boolean; note: string; lastSuccess: number }
 type Profile = { stats: Stats; profile: Settings; runs: Run[]; busy: boolean; profilePaused: boolean }
 type Directory = { accounts: OperatingAccount[]; active: string | null }
-type Metrics = { accountId: string; generation: number; source: string; current: { followers?: number; likes?: number; posts?: number; observedAt: string } }
+type Metrics = {
+  accountId: string
+  generation: number
+  source: string
+  current: {
+    followers?: number
+    likes?: number
+    posts?: number
+    observedAt: string
+  }
+}
 const api = '/api/author-operations/'
 const directoryPath = '/api/operating-accounts'
 const jsonBody = (value: unknown, method = 'POST') => ({
@@ -134,7 +149,7 @@ function Operations(props: Props) {
       setReload(value => value + 1)
     }
     const stopSelection = onAccountSelectionChange(reloadSelection)
-    const stopBinding = onAccountBindingChange(id => { if (id === selected) reloadSelection() })
+    const stopBinding = onAccountBindingChange((id) => { if (id === selected) reloadSelection() })
     return () => {
       stopSelection()
       stopBinding()
@@ -160,7 +175,7 @@ function Operations(props: Props) {
       <label>经营账号
         <select className="field" value={selected} onChange={e => switchTo(e.target.value)}>
           {!account && <option value="">{directory ? '先添加创作账号' : '正在读取…'}</option>}
-          {accountChoices(directory?.accounts ?? []).map(({account:a, label}) => <option key={a.accountId} value={a.accountId}>
+          {accountChoices(directory?.accounts ?? []).map(({ account:a, label }) => <option key={a.accountId} value={a.accountId}>
             {label}
           </option>)}
         </select>
@@ -288,7 +303,7 @@ function AccountPanel({ account, directory, items, calendarReady, onSwitch, dirt
         }
         setSnapshot({ owner: directory, readiness, metrics, statsError: check.status === 'rejected'
           ? errorText(check.reason) : history.status === 'rejected' ? errorText(history.reason) : '' })
-      }).catch(error => {
+      }).catch((error) => {
         if (sequence === pending.current) setSnapshot({ owner: directory, statsError: errorText(error) })
       })
     return () => { pending.current++ }
@@ -355,7 +370,8 @@ function AccountPanel({ account, directory, items, calendarReady, onSwitch, dirt
       (config.poi || config.poiId) && '请在官方后台核对地点及挂载权限：' + [config.poi, config.poiId].filter(Boolean).join(' · '),
       config.product && '商品资料仅用于创作，尚未挂载商品。'].filter(Boolean)
     setDraft({ title: result.title, body: result.body, media: result.media, tags: result.tags, accountId: key, platform: account.platform,
-      sourceGenerationId: result.generationOperationId, generationContract: result.generationContract, generationReport: result.generationReport,
+      sourceGenerationId: result.generationOperationId, generationContract: result.generationContract,
+      generationReport: result.generationReport,
       metadata: { date, time, poi: config.poi, poiId: config.poiId,
         ...(tab === '热点选题' && selectedTrend ? {
           trend: { ...selectedTrend, source: selectedTrend.platform },
@@ -405,6 +421,16 @@ function AccountPanel({ account, directory, items, calendarReady, onSwitch, dirt
     <label>时间<input className="field" type="time" value={time} onChange={e => setTime(e.target.value)} /></label>
   </div>
   return <div className="ao-layout">
+    <label className="ao-compact">运营功能
+      <select className="field" value={tab} onChange={(e)=>{
+        setTab(e.target.value as typeof tab); setMessage(''); setError('')
+      }}>
+        {panels.map(label=><option key={label} value={label}>{label}
+          {((label==='日常托管'&&config.enabled)||(label==='热点选题'&&config.monitor)||
+            (label==='提醒加热'&&config.reminders))&&' · '+(dirty?'待保存':'已启用')}
+        </option>)}
+      </select>
+    </label>
     <nav aria-label="账号运营功能">{panels.map(label => <button key={label} aria-pressed={tab === label}
       onClick={() => { setTab(label); setMessage(''); setError('') }}>{label}
       {((label === '日常托管' && config.enabled) || (label === '热点选题' && config.monitor) || (label === '提醒加热' && config.reminders)) &&
@@ -413,21 +439,36 @@ function AccountPanel({ account, directory, items, calendarReady, onSwitch, dirt
     <div className="ao-detail">
       <fieldset disabled={!!busy}>
         {tab === '概览' && <>
-          <div className="ao-cards">{directory.accounts.map((a) => {
-            const rows = items.filter(i => i.accountId === a.accountId && i.kind !== 'event')
-            return <button key={a.accountId} aria-pressed={key === a.accountId} onClick={() => onSwitch(a.accountId)}>
-              <small>{labels[a.platform]} · {a.bound ? '已绑定' : '未绑定'}</small><strong>{a.displayName}</strong>
-              {calendarReady ? <span>草稿 {rows.filter(i => i.status === 'draft').length} · 待发 {rows.filter(i => i.status === 'scheduled').length} · 已发 {rows.filter(i => i.status === 'published').length}</span> : '日历不可用'}
-            </button>
-          })}</div>
+          <details className="ao-directory"><summary>各账号的日历进度 · {directory.accounts.length} 个账号</summary>
+            <div className="ao-cards">{directory.accounts.map((a) => {
+              const rows = items.filter(i => i.accountId === a.accountId && i.kind !== 'event')
+              return <button key={a.accountId} aria-pressed={key === a.accountId} onClick={() => onSwitch(a.accountId)}>
+                <small>{labels[a.platform]} · {a.bound ? '已绑定' : '未绑定'}</small><strong>{a.displayName}</strong>
+                {calendarReady ? <span>草稿 {rows.filter(i => i.status === 'draft').length} · 待发 {rows.filter(i => i.status === 'scheduled').length} · 已发 {rows.filter(i => i.status === 'published').length}</span> : '日历不可用'}
+              </button>
+            })}</div></details>
           <div className="ao-line">
             <strong>{account.displayName}</strong>
             <span>{config.accountType === 'business' ? '企业号' : config.accountType === 'personal' ? '个人号' : '未设置账号类型'} · 人工确认发布</span>
             {config.homepage && !dirty && /^https?:\/\//i.test(config.homepage) &&
               <a href={config.homepage} target="_blank" rel="noreferrer">查看账号主页 ↗</a>}
           </div>
-          <p>以上为内容日历记录。{!account.bound ? '未绑定账号，平台指标不可用。' : !isActive ? '请在账号管理中选中此账号后读取统计。' : snapshot?.owner !== directory ? '正在读取本号统计…' : statsError || (!metrics && '暂无统计记录。')}</p>
-          {isActive && account.bound && metrics && <p>{metrics.source} · {metrics.current.observedAt.slice(0, 10)}　粉丝 {metrics.current.followers ?? '—'}　获赞 {metrics.current.likes ?? '—'}　作品 {metrics.current.posts ?? '—'}</p>}
+          <dl className="ao-totals">
+            {([['draft','草稿'],['scheduled','待发'],['published','已发']] as const).map(([status,label])=>
+              <div key={status}><dt>{label}</dt>
+                <dd>{calendarReady?own.filter(i=>i.kind!=='event'&&i.status===status).length:'暂无数据'}</dd>
+              </div>)}
+          </dl>
+          <p>{!account.bound?'尚未连接平台账号，以上为日历记录。':!isActive?'请先选中该账号，再读取统计。':
+            snapshot?.owner!==directory?'正在读取本号统计…':statsError||(!metrics&&'暂无平台统计。')}</p>
+          {isActive&&account.bound&&metrics&&<>
+            <p>{readiness?.mode==='simulation'?'演练数据':'账号统计'} · {new Date(metrics.current.observedAt).toLocaleString('zh-CN')}</p>
+            <dl className="ao-totals">
+              <div><dt>粉丝</dt><dd>{metrics.current.followers??'暂无数据'}</dd></div>
+              <div><dt>获赞</dt><dd>{metrics.current.likes??'暂无数据'}</dd></div>
+              <div><dt>作品</dt><dd>{metrics.current.posts??'暂无数据'}</dd></div>
+            </dl>
+          </>}
           {account.bound && isActive && <button className="btn btn-sm" disabled={snapshot?.owner !== directory} onClick={() => action('采集统计', async () => {
             const sequence = ++metricRequest.current
             const result = await request<Metrics>(directoryPath + '/' + key + '/analytics?generation=' + account.bindingGeneration)
@@ -443,7 +484,7 @@ function AccountPanel({ account, directory, items, calendarReady, onSwitch, dirt
                 setStats(next); setMessage(enabled ? '已启用。服务将于下一次检查时采集，之后每隔 24 小时刷新。' : '已停止定时刷新。')
               }) }} />每 24 小时刷新账号统计</label>
             <p>{stats.note || (!isActive ? '先在账号管理中选中该账号。' : !account.bound ? '绑定真实授权后可开启。' :
-              readiness?.mode === 'simulation' ? '模拟账号仅支持手动读取快照。' : readiness?.reason)}
+              readiness?.mode === 'simulation' ? '演练账号仅支持手动读取。' : readiness?.reason)}
             {stats.lastSuccess > 0 && ' 上次自动更新 ' + new Date(stats.lastSuccess * 1000).toLocaleString('zh-CN')}</p>
           </>}
           {config.reminders && reminders.map(i => <div role="status" key={i.id} className="ao-result">
@@ -462,13 +503,16 @@ function AccountPanel({ account, directory, items, calendarReady, onSwitch, dirt
             <label>账号主页<input className="field" type="url" value={config.homepage ?? ''} placeholder="https://" maxLength={2048}
               onChange={e=>update({ homepage:e.target.value })} /></label>
           </div>
+          <h3>品牌与写作风格</h3>
           {field('facts', '品牌与店铺事实', '已确认的业务、服务区域和受众', 3, 4000)}
-          <AuthorVoice key={key} accountId={key} bindingGeneration={account.bindingGeneration} revision={config.revision} platform={account.platform} voice={config.voice}
+          <AuthorVoice key={key} accountId={key} bindingGeneration={account.bindingGeneration} revision={config.revision}
+            platform={account.platform} voice={config.voice}
             examples={config.examples} reference={config.reference} onChange={update} />
+          <h3>商品和门店</h3>
           {field('product', '商品资料', '每行一件商品，注明名称、已核实卖点及适用条件', 3, 4000)}
           <div className="ao-line">
             {field('poi', '门店或地点', '如静安店', 1, 150)}
-            <label>POI ID<input className="field" value={config.poiId ?? ''} placeholder="已认领的地点编号" maxLength={150}
+            <label>地点编号<input className="field" value={config.poiId ?? ''} placeholder="已认领的地点编号" maxLength={150}
               onChange={e=>update({ poiId:e.target.value })} /></label>
           </div>
           <p>地点和编号随稿交接，能否挂载请在官方发布页核对。</p>
@@ -492,14 +536,14 @@ function AccountPanel({ account, directory, items, calendarReady, onSwitch, dirt
               onClick={() => action('提交任务', () => generate(config.span))}>
               {dirty ? '保存并' : ''}{config.span === 1 ? '生成下一篇' : '生成未来七天'}
             </button>
-            {!canGenerate && <span>先填写创作要求、店铺事实或商品资料。</span>}
+            {!canGenerate && <span>先展开下方写作要求，或到创作配置填写店铺和商品资料。</span>}
           </div>
-          <strong>{running ? '正在生成…' : '最近生成记录'}</strong>
+          <h3>{running ? '正在生成…' : '最近生成记录'}</h3>
           {!runs.length && <p>暂无生成记录。已成功的日期会跳过，结果待核实的任务不会重复生成。</p>}
           {runs.map(run => <div key={run.day + run.subject} className="ao-row">
             {run.day} · {run.subject} · {run.state === 'done' ? '已入库' : run.state === 'running' ? '生成中' :
               run.state === 'unknown' ? '结果待核实，已暂停重试' : '失败'}　{run.state !== 'unknown' && run.note}
-            {run.operationId && <small> 操作编号 {run.operationId}</small>}
+            {run.operationId&&<details><summary>操作记录</summary><small>{run.operationId}</small></details>}
             {run.manuscriptId && <a href={'#/manuscripts/' + run.manuscriptId}>打开原稿</a>}
             {run.bindingGeneration !== account.bindingGeneration ? <small> 历史绑定，仅供查阅</small>
               : ['unknown', 'running'].includes(run.state) && <button className="btn btn-sm" onClick={() => action('查回结果', async () => {
@@ -572,12 +616,12 @@ function AccountPanel({ account, directory, items, calendarReady, onSwitch, dirt
           </div>
         </>}
         {['热点选题', '单篇创作', '活动策划'].includes(tab) && <>
-          {dates}
           <label>{tab === '活动策划' ? '活动主题与规则' : '选题与写作素材'}
             <textarea className="field" rows={3} placeholder="输入主题、事实或已有文字" value={topic} onChange={(e) => {
               setTopic(e.target.value); if (tab === '热点选题') setSelectedTrend(undefined)
             }} />
           </label>
+          {dates}
           <div className="ao-line">
             {!isActive && <span>请先选中当前经营账号，再使用其写作资料。</span>}
             <button className="btn btn-sm btn-primary" disabled={!topic.trim() || !isActive} onClick={() => action('生成稿件', compose)}>{dirty ? '保存配置并生成待审稿' : '生成待审稿'}</button>
@@ -589,31 +633,35 @@ function AccountPanel({ account, directory, items, calendarReady, onSwitch, dirt
           </div>
         </>}
         {['日常托管', '单篇创作', '活动策划', '热点选题', '创作配置'].includes(tab) && <>
-          <div className="ao-line">
-            <label>正文字数上限<input className="field" type="number" min={1} max={wordMax} step={1}
-              placeholder={'跟随平台，最多 ' + wordMax + ' 字'} value={config.wordLimit || ''}
-              onChange={e => update({ wordLimit:e.target.valueAsNumber || 0 })} /></label>
-            <span>{account.platform === 'twitter-x' ? '按纯文字生成，发布时标题、正文与话题合并计长。' :
-              format === 'video' ? '生成视频旁白，成片需在审核前另行添加。' : '留空时按平台与原稿长度调整，标题和话题另计。'}</span>
-          </div>
-          {field('instruction', '创作要求', '填写主题方向、语气和禁用词', 2)}
-          <AuthorProducts key={key} {...productProps} />
-          <details>
-            <summary>内容库素材 · 已选 {config.media.length} 个</summary>
-            {check('rotate', '按选题自动选图，最多三份')}
-            <p>自动选图先在本机检查画质与二维码，再按文件名、目录和标签匹配选题，同分按日期轮换。模型主体比对需另行确认。</p>
-            <AuthorImages key={key} {...productProps} topic={topic || config.instruction} />
-            {config.media.map(path => <div key={path} className="ao-row">{path}
-              <label>素材标签<input className="field" maxLength={200} placeholder="如咖啡、门店、产品" value={config.mediaTags[path] || ''}
-                onChange={e => update({ mediaTags: { ...config.mediaTags, [path]: e.target.value } })} /></label>
-              <button className="btn btn-sm" onClick={() => update({ media: config.media.filter(p => p !== path),
-                mediaTags: Object.fromEntries(Object.entries(config.mediaTags).filter(([name]) => name !== path)) })}>移除</button></div>)}
-            <button className="btn btn-sm" onClick={() => action('读取素材', async () => setFiles(await fetchPublishMedia()))}>浏览素材</button>
-            {files && <PublishMediaPicker files={files.filter(file => file.kind === 'image')} selected={config.media} onToggle={(path) => {
-              if (!config.media.includes(path) && config.media.length >= 32) { setError('一次最多选择 32 份素材'); return }
-              const media = config.media.includes(path) ? config.media.filter(p => p !== path) : [...config.media, path]
-              update({ media, mediaTags: Object.fromEntries(Object.entries(config.mediaTags).filter(([name]) => media.includes(name))) })
-            }} />}
+          <details className="ao-options" open={tab==='创作配置'}>
+            <summary>篇幅、写作要求与配图 · {config.media.length} 份素材</summary>
+            <div className="ao-line">
+              <label>正文字数上限<input className="field" type="number" min={1} max={wordMax} step={1}
+                placeholder={'跟随平台，最多 ' + wordMax + ' 字'} value={config.wordLimit || ''}
+                onChange={e => update({ wordLimit:e.target.valueAsNumber || 0 })} /></label>
+              <span>{account.platform === 'twitter-x' ? '按纯文字生成，发布时标题、正文与话题合并计长。' :
+                format === 'video' ? '生成视频旁白，成片需在审核前另行添加。' : '留空时按平台与原稿长度调整，标题和话题另计。'}</span>
+            </div>
+            {field('instruction', '创作要求', '填写主题方向、语气和禁用词', 2)}
+            <AuthorProducts key={key} {...productProps} />
+            <details>
+              <summary>内容库素材 · 已选 {config.media.length} 个</summary>
+              {check('rotate', '按选题自动选图，最多三份')}
+              <p>自动选图先在本机检查画质与二维码，再按文件名、目录和标签匹配选题，同分按日期轮换。模型主体比对需另行确认。</p>
+              <AuthorImages key={key} {...productProps} topic={topic || config.instruction} />
+              {config.media.map((path,i) => <div key={path} className="ao-row">
+                <span>{i+1}. {path.split('/').at(-1)}</span>
+                <label>素材标签<input className="field" maxLength={200} placeholder="如咖啡、门店、产品" value={config.mediaTags[path] || ''}
+                  onChange={e => update({ mediaTags: { ...config.mediaTags, [path]: e.target.value } })} /></label>
+                <button className="btn btn-sm" onClick={() => update({ media: config.media.filter(p => p !== path),
+                  mediaTags: Object.fromEntries(Object.entries(config.mediaTags).filter(([name]) => name !== path)) })}>移除</button></div>)}
+              <button className="btn btn-sm" onClick={() => action('读取素材', async () => setFiles(await fetchPublishMedia()))}>浏览素材</button>
+              {files && <PublishMediaPicker files={files.filter(file => file.kind === 'image')} selected={config.media} onToggle={(path) => {
+                if (!config.media.includes(path) && config.media.length >= 32) { setError('一次最多选择 32 份素材'); return }
+                const media = config.media.includes(path) ? config.media.filter(p => p !== path) : [...config.media, path]
+                update({ media, mediaTags: Object.fromEntries(Object.entries(config.mediaTags).filter(([name]) => media.includes(name))) })
+              }} />}
+            </details>
           </details>
         </>}
         {dirty && <div className="ao-line">

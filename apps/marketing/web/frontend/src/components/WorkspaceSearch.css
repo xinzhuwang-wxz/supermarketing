@@ -73,3 +73,7 @@
   .sm-search-bar { padding: max(8px,env(safe-area-inset-top)) 6px 8px 16px; }
   .sm-search footer > span:last-child { display: none; }
 }
+.sm-search .workspace-hit { height: auto; white-space: normal; line-height: 1.5; }
+.sm-search .workspace-hit small { white-space: normal; overflow-wrap: anywhere; }
+.sm-search .workspace-hit span { font-weight: 500; }
+.sm-search .workspace-hit + .workspace-hit { border-top: 1px solid var(--border); }

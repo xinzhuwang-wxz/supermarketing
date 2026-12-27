@@ -23,7 +23,7 @@ const tabs = ['试验与盲评','反馈与基线','授权与预算','系统与�
 type Tab = typeof tabs[number]
 const receipts: Record<string,string> = {
   configure: '已保存本版授权和预算', feedback: '已登记运行反馈', revoke: '已撤销反馈',
-  freeze: '已冻结条件并生成试验记录', grade: '已记录独立盲评', activate: '已启用限域试用',
+  freeze: '已锁定条件，等待独立评审', grade: '已记录独立盲评', activate: '本版新任务已开始试用',
   pause: '已暂停试用', rollback: '已回退至原方法', propose: '已提交隔离提案',
   approve: '已记录批准，未执行上线', reject: '已拒绝提案', withdraw: '已撤回提案',
 }
@@ -75,7 +75,7 @@ function LinkedExperiment({ account,catalog,target }: {
   },[accountId,bindingGeneration,flowId,version,flowDigest,experimentId])
   return <section className="il-main il-stack">
     <div className="il-row il-between">
-      <h2>{flow?.name ?? '关联试验'} · 工作流 v{version} · 只读</h2>
+      <h2>{flow?.name ?? '关联试验'} · 第 {version} 版 · 只读</h2>
       <a href="#/improvements" onClick={(event)=>{
         if (!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey) requestedTrial={ id:flowId,version,accountId,
           generation:bindingGeneration }
@@ -173,7 +173,7 @@ export default function ImprovementLab() {
       <header className="il-row il-between">
         <div>
           <h1 className="page-title sm-mobile-title">方法改进</h1>
-          {account && <a href="#/accounts" className="il-account" title={'切换经营账号 · 绑定代次 ' + account.bindingGeneration}>
+          {account && <a href="#/accounts" className="il-account" title="切换经营账号">
             {accountLabel(account.displayName, PLATFORMS.find(p => p.key === account.platform)?.label ?? account.platform)}
           </a>}
         </div>
@@ -209,7 +209,8 @@ export default function ImprovementLab() {
                     options={flows.map(f=>({ value:f.id,label:f.name }))}/></div>
                   <div><span>流程版本</span><SettingsSelect label="流程版本" disabled={busy} value={String(current)}
                     onChange={(value)=>{if(canSwitch())setVersion(Number(value))}}
-                    options={flow.versions.map(v=>({ value:String(v.version),label:'v'+v.version+(v.version===flow.activeVersion?' · 已启用':' · 历史只读') }))}/></div>
+                    options={flow.versions.map(v=>({ value:String(v.version),
+                      label:'第 '+v.version+' 版'+(v.version===flow.activeVersion?' · 已启用':' · 历史只读') }))}/></div>
                 </div>
                 <div className="il-main" ref={panel} onInput={(event) => {
                   const form = (event.target as HTMLElement).closest('form')
@@ -309,7 +310,7 @@ function LabSession({ scope, history, tab, select, busy, setBusy, runs, allRuns 
   const props = { view, save, runs, history }
   return <div className="il-stack">
     {history && <p className="il-note">历史版本只读。新试验和授权请切回已启用版本。</p>}
-    {view.active && <p className="il-note">本版正在限域试用 · <a href={'#/flows/' + flowId}>核查在途任务</a></p>}
+    {view.active && <p className="il-note">本版新任务正在使用试验方法 · <a href={'#/flows/' + flowId}>查看运行中的任务</a></p>}
     <p role="status" ref={message}>{busy ? '正在提交…' : tab === lastTab ? notice : ''}</p>
     <fieldset disabled={busy} aria-busy={busy}>
       {tab === tabs[0] && <Trials {...props} allRuns={allRuns} authorize={() => select('授权与预算')}/>}

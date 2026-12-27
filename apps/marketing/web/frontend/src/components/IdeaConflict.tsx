@@ -16,13 +16,16 @@ function describe(input: IdeaInput, field: MergeField, directory?: Directory) {
   const work = directory?.works.find(w => w.id === input.workId && w.campaign === input.campaignId &&
     (!w.account || w.account === input.accountId))
   return [
-    input.campaignId ? (campaign?.title || '待核对活动') + ' · ' + input.campaignId.slice(0, 8) : '未关联活动',
-    input.workId ? (work?.title || '待核对作品') + ' · ' + input.workId.slice(0, 8) : '未关联作品',
+    input.campaignId ? campaign?.title || '待核对活动' : '未关联活动',
+    input.workId ? work?.title || '待核对作品' : '未关联作品',
   ].join('\n')
 }
 
 export default function IdeaConflict({ initial, form, latest, apply }: {
-  initial: IdeaInput; form: IdeaInput; latest: IdeaInput; apply: (next: IdeaInput) => void
+  initial: IdeaInput
+  form: IdeaInput
+  latest: IdeaInput
+  apply: (next: IdeaInput) => void
 }) {
   const [choices, setChoices] = useState<Choices>({})
   const [directory, setDirectory] = useState<Directory>()
@@ -34,7 +37,7 @@ export default function IdeaConflict({ initial, form, latest, apply }: {
     if (!links) return
     const controller = new AbortController()
     request<Directory>('/api/marketing-signals', { signal: controller.signal })
-      .then(result => { if (!controller.signal.aborted) setDirectory(result) })
+      .then((result) => { if (!controller.signal.aborted) setDirectory(result) })
       .catch(() => { /* Keep the reference labels available without the directory. */ })
     return () => controller.abort()
   }, [links])
@@ -51,10 +54,14 @@ export default function IdeaConflict({ initial, form, latest, apply }: {
         <div className="idea-options">
           {(['mine', 'latest'] as const).map(side => <label key={side} data-selected={selected === side}>
             <span><input type="radio" name={'idea-' + field} value={side} checked={selected === side}
-              onChange={() => setChoices({ ...choices, [field]: side })} />{side === 'mine' ? '我的手改' : '最新版本'}</span>
+              onChange={() => setChoices({ ...choices, [field]: side })} />{side === 'mine' ? '我的修改' : '最新版本'}</span>
             {describe(side === 'mine' ? form : latest, field, directory)}
           </label>)}
         </div>
+        {field === 'links' && <details><summary>核对关联编号</summary>
+          <p>我的修改 · {form.campaignId || '无活动'} · {form.workId || '无作品'}</p>
+          <p>最新版本 · {latest.campaignId || '无活动'} · {latest.workId || '无作品'}</p>
+        </details>}
       </fieldset>
     })}
     {!rows.length && <p>可编辑的内容一致。请核对最新版本后继续。</p>}

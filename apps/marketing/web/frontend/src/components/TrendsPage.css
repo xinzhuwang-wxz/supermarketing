@@ -66,3 +66,62 @@
 .trend-error-head small {font-size:13px;font-weight:400;color:var(--text-secondary)}
 .trend-issue .content-panel-body {display:flex;flex-wrap:wrap;gap:10px;max-height:240px;overflow:auto;align-items:start}
 .trend-issue .content-panel-body>.sm-actions {position:sticky;top:0;background:var(--surface)}
+
+.trends-page .trend-workspace[data-compare=true] .trend-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+}
+.trends-page .trend-workspace[data-compare=true] .trend-item {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 5px;
+}
+.trends-page .trend-workspace[data-compare=true] .trend-item-actions {
+  grid-column: 2;
+  max-width: 100%;
+  gap: 12px;
+}
+
+.trends-page .trend-facts {
+  display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 13px;
+  color: var(--text-secondary); font-variant-numeric: tabular-nums;
+}
+.trends-page .trend-workspace .trend-item { align-items: start; padding: 12px 6px; }
+.trends-page .trend-workspace .trend-rank { min-width: 20px; line-height: 22px; text-align: center; }
+.trends-page .trend-item .trend-title[href]::after { content: " ↗"; font-size: 13px; color: var(--text-secondary); }
+.trends-page .trend-item .trend-title:hover { text-decoration: underline; text-underline-offset: 3px; }
+.trends-page .trend-workspace .trend-item-actions { flex-wrap: wrap; gap: 4px 8px; align-self: center; }
+.trends-page .trend-workspace .trend-item-actions :is(.trend-save,.trend-use) {
+  gap: 4px; padding-inline: 6px; color: var(--text-secondary); width: auto; white-space: nowrap;
+}
+.trends-page .trend-workspace .trend-item-actions .trend-save:first-child { color: var(--accent-end); }
+.trends-page .trend-workspace .trend-item-actions .trend-save:disabled { color: var(--text-secondary); }
+.trends-page .trend-index { position: sticky; top: 8px; align-self: start; }
+.trends-page .trend-workspace[data-compare=true] .trend-item-actions { gap: 0 5px; }
+.trends-page .trend-workspace[data-compare=true] .trend-item-actions button { padding-inline: 4px; }
+.trends-page .trend-manager .trend-manager-list {
+  max-height: none; overflow: visible; border: 0; padding-bottom: 16px;
+}
+.trends-page .trend-manager .trend-manager-row { padding: 12px 0; gap: 8px; }
+.trends-page .trend-manager .trend-manager-row strong { font-size: 15px; }
+.trends-page .trend-manager .trend-manager-row span { font-size: 13px; line-height: 1.65; }
+.trends-page .trend-manager .trend-manager-row .sm-btn--ghost { color: var(--text-secondary); }
+.trends-page .trend-manager .trend-manager-row .sm-btn--danger { color: var(--red); }
+.trends-page .trend-manager .trend-manager-form { margin-top: 0; padding-top: 0; border: none; }
+.trends-page .trend-manager .trend-manager-footer { gap: 8px; flex-wrap: wrap; }
+.trends-page .trend-manager-footer span { margin-left: auto; }
+.trends-page .trend-manager .trend-manager-error {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; scroll-margin-block-start: 84px;
+}
+.trends-page .trend-manager :is(input,textarea) { scroll-margin-block: 96px; }
+@media(max-width:768px) {
+  .trends-page .trend-index { position: static; }
+  .trends-page .trend-manager .trend-manager-row { gap: 4px; }
+  .trends-page .trend-manager .trend-manager-row .sm-btn { padding-inline: 8px; }
+  .trends-page .trend-manager .trend-manager-row > div { flex-basis: 110px; }
+  .trends-page .trend-workspace .trend-item-actions { justify-content: start; width: 100%; }
+  .trends-page .trend-workspace .trend-item-actions:has(a,[role=alert]) { max-width: 100%; }
+}
+
+.trends-page .trend-workspace .content-panel-body:focus-visible {
+  outline: 2px solid var(--accent-start); outline-offset: 4px; border-radius: var(--radius-sm);
+}

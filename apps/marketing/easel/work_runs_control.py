@@ -32,6 +32,9 @@ def fingerprint(db, run, node):
         pending.extend(item["dependsOn"])
     basis = [run["id"], run["account"], run["work"], run["compile"], run["reservation"],
              plan.effective_manifest(db, run), run["branch"], run["package"], run["method"], seen]
+    spec = plan.settings(db, run["id"]).get(node["key"], {}).get("cover")
+    if spec:
+        basis.append(spec)
     return sha256(json.dumps(basis, sort_keys=True).encode()).hexdigest()
 
 
@@ -89,7 +92,8 @@ def require_claim(db, run, node, attempt):
 
 
 def handoff(db, run, node, attempt, stage, limit, command_id, model):
-    return {**claim_terms(db, run, node), "commandId": command_id,
+    return {**claim_terms(db, run, node), "cover": plan.settings(db, run["id"]).get(node["key"], {}).get("cover"),
+            "commandId": command_id,
             "requestId": attempt["request"], "generation": attempt["generation"],
             "stageManifestId": stage, "modelFeeLimit": limit, "model": model,
             "budgetCents": run["budget"], "mode": attempt["mode"], "fault": attempt["fault"]}
@@ -107,7 +111,7 @@ def context(db, run, node, attempt, action):
         "packageVersion": run["package"], "mode": attempt["mode"], "fault": attempt["fault"],
         "modelFeeLimit": terms.get("modelFeeLimit"), "stageManifestId": terms.get("stageManifestId"),
         "planRevision": terms.get("revision"), "controlEpoch": terms.get("controlEpoch", 0),
-        "effectPossible": possible, "action": action,
+        "cover": terms.get("cover"), "effectPossible": possible, "action": action,
     }
 
 
@@ -137,7 +141,7 @@ def replay(db, run, data):
 def require_intent(db, run, node, ctx):
     require_plan(db, run, node)
     terms = event(db, ctx["attemptId"])
-    if (not terms or obsolete(db, run, node, terms) or terms.get("revision") != ctx["planRevision"]
+    if (not terms or terms.get("cover") != ctx.get("cover") or obsolete(db, run, node, terms) or terms.get("revision") != ctx["planRevision"]
             or terms.get("stageManifestId") != ctx.get("stageManifestId")
             or terms.get("requestId") != ctx["requestId"] or terms.get("generation") != int(ctx["generation"])
             or terms.get("mode") != ctx["mode"] or terms.get("fault") != ctx["fault"]

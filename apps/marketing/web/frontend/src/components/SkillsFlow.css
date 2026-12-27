@@ -147,9 +147,9 @@
 .sf-tile { width: 216px; padding: 13px 16px; color: var(--text); border-radius: var(--radius-lg); background: var(--surface); border: 1px solid var(--border-strong); box-shadow: var(--shadow-sm); }
 .sf-tile-header, .sf-tile-meta { display: flex; gap: 8px; align-items: center; }
 .sf-tile-meta { margin-top: 9px; }
-.sf-tile-name, .sf-tile-meta small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sf-tile-name, .sf-tile-meta small:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sf-tile-name { font-size: 15px; font-weight: 500; }
-.sf-tile-meta small:first-child { color: var(--text); }
+.sf-tile-meta small:first-child { flex: none; white-space: nowrap; color: var(--text); }
 .sf-tile-meta small:last-child { margin-left: auto; }
 .sf .react-flow__node.selected .sf-tile { border-color: var(--accent-end); box-shadow: 0 0 0 3px var(--accent-soft); }
 .sf .sf-tile[data-state=failed] { border-color: var(--red); }
@@ -422,3 +422,32 @@
   .sf .sf-record .sf-run-heading .sf-run-summary button { min-height: 36px; }
   .sf .sf-side :is(textarea,input:not([type=checkbox]),select) { font-size: 16px; }
 }
+
+.sf .sf-guide { border:0; background:var(--sf-tinted); border-radius:var(--radius-sm); padding-inline:12px; }
+.sf .sf-guide summary { font-size:13px; font-weight:400; }
+.sf .sf-extra > .btn { margin-right:8px; }
+.sf .sf-extra > .sf-field { padding-block:8px; }
+.sf .sf-trial-note { padding:10px 12px; border-radius:var(--radius-sm); background:var(--sf-tinted); }
+.sf .sf-feeds > section + section { border-inline-start:1px solid var(--border); }
+.sf .sf-columns:has(> .sf-side:only-child) { grid-template-columns:minmax(0,1fr); }
+.sf .sf-columns > .sf-side:only-child { padding:clamp(20px,4cqw,52px); }
+.sf .sf-feeds > section + section:not(:has(.sf-feed-item)) { gap:10px; }
+.sf .sf-feeds > section + section > p { max-width:42em; line-height:1.8; }
+.sf .sf-record-pane .sf-output-body { padding-block:8px; font-size:15px; line-height:1.8; }
+.sf .sf-empty { max-width:36em; }
+.sf .sf-empty > p { margin-block:10px 18px; }
+.sf .sf-input-actions .sf-event > button { margin-inline-end:8px; }
+.sf .sf-fields .sf-extra > button { margin-block:6px; }
+.sf .sf-welcome { width:min(96%,464px); }
+.sf .sf-recipes button { padding:16px; }
+.sf .sf-recipes button:hover:not(:disabled) { background:var(--sf-tinted); }
+.sf .sf-fields .sf-extra summary { color:var(--sf-muted); font-size:13px; }
+.sf .sf-guide + label { margin-top:2px; }
+.sf .sf-guide p { line-height:1.75; }
+@container (max-width:768px) {
+  .sf .sf-head { grid-template-columns:minmax(0,1fr); }
+  .sf .sf-feeds > section + section { border-inline-start:0; border-top:1px solid var(--border); }
+  .sf .sf-guide summary { padding-block:12px; }
+  .sf .sf-extra > .sf-row input { flex-basis:140px; }
+}
+.sf .sf-node-preview p { overflow-wrap: anywhere; white-space: pre-wrap; }

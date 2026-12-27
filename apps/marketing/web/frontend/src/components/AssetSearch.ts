@@ -5,7 +5,7 @@ type Scope<T> = { viewer?: string | null; generation?: number | null; assets: T[
 
 export function useAssetSearch<T>(ledger: Scope<T>, term: string, enabled: boolean) {
   const [attempt, retry] = useState(0)
-  const search = useMemo(() => enabled && term ? {ledger, term, attempt} : null, [enabled, ledger, term, attempt])
+  const search = useMemo(() => enabled && term ? { ledger, term, attempt } : null, [enabled, ledger, term, attempt])
   const [reply, setReply] = useState<{ search: NonNullable<typeof search>; assets: T[]; error?: string }>()
   useEffect(() => {
     if (!search) return

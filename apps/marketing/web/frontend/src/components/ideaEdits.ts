@@ -22,11 +22,11 @@ function value(input: IdeaInput, field: MergeField) {
 export function compatible(initial: IdeaInput, form: IdeaInput, latest: IdeaInput) {
   return !!initial.revision && !!latest.revision && latest.revision > initial.revision &&
     initial.revision === form.revision && [latest, form].every(item =>
-      (item.accountId || '') === (initial.accountId || '') && item.bindingGeneration === initial.bindingGeneration)
+    (item.accountId || '') === (initial.accountId || '') && item.bindingGeneration === initial.bindingGeneration)
 }
 
 export function differences(initial: IdeaInput, form: IdeaInput, latest: IdeaInput) {
-  return mergeFields.map(field => {
+  return mergeFields.map((field) => {
     const base = value(initial, field)
     const mine = value(form, field)
     const remote = value(latest, field)

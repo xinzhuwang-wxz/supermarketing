@@ -1,6 +1,6 @@
 // Modified by SuperMarketing contributors. See NOTICE for changes and upstream terms.
 import { useState, type ComponentType } from 'react'
-import type { EnvTool } from '../lib/api'
+import { serviceMessage, type EnvTool } from '../lib/api'
 import {
   IconHexagon, IconFilm, IconFileCode, IconAudioWaveform, IconDatabase,
   IconPackage, IconMonitor, IconTv, IconGlobe, IconCompass, IconLibrary,
@@ -30,10 +30,17 @@ const ICONS: Record<string, ComponentType<{ size?: number }>> = {
   pw: IconGlobe, cft: IconCompass, pylibs: IconLibrary,
 }
 
+const uses: Record<string, string> = {
+  node: '运行视频制作工具', ffmpeg: '剪辑、字幕、调色与降噪', python: '运行本机内容处理工具',
+  fw: '将录音或视频转为文字', model: '本机语音识别模型，下载约 3.1 GB',
+  rmdeps: '渲染视频模板', shell: '将动画和字幕渲染成视频', biliup: '向哔哩哔哩投稿',
+  pw: '打开发布平台并完成账号登录', cft: '独立浏览和采集潜客线索', pylibs: '处理图片、文档和语音',
+}
+
 const GROUPS: { id: string; title: string; en: string }[] = [
-  { id: 'rm', title: '视频产线套件', en: 'Remotion' },
-  { id: 'pub', title: '发布链', en: '发布与读回' },
-  { id: 'common', title: '常用库', en: '按需' },
+  { id: 'rm', title: '视频制作', en: 'Remotion' },
+  { id: 'pub', title: '账号与发布', en: '发布与读回' },
+  { id: 'common', title: '通用工具', en: '按需' },
 ]
 
 /** 环境安装页：引擎（install_tool）的真实体检 + 后台安装 + 进度轮询。 */
@@ -73,13 +80,13 @@ export default function EnvBoard({ tools, python, loading, error, jobs, anyRunni
   }
 
   const matches = (tool: EnvTool) => (!pendingOnly||view(tool).state!=='ok') &&
-    [tool.id,tool.name,tool.desc].some(v=>v?.toLocaleLowerCase().includes(term))
+    [tool.id,tool.name,tool.desc,uses[tool.id]].some(v=>v?.toLocaleLowerCase().includes(term))
   return (
     <section className="st-env">
       <div className="panel-top">
         <span className="pill sum" aria-live="polite">{loading ? '检测中' : !total ? '暂无检测结果' : allDone ? '全就绪' : `就绪 ${okCount} / ${total}`}</span>
         <span className="desc">
-          装完自动校验{pid ? ` · 目标解释器 ${pid}` : ''}
+          按需安装，完成后自动检查
         </span>
         <span className="spacer" />
         <button className="btn btn-sm" onClick={onRefresh} disabled={loading || anyRunning}>
@@ -129,11 +136,11 @@ export default function EnvBoard({ tools, python, loading, error, jobs, anyRunni
                       <span className={`badge pill ${v.cls}`}><span className="dot" />{v.badge}</span>
                     </div>
                     <div className="card-name">{t.name}</div>
-                    <div className="card-desc">{t.desc}</div>
+                    <div className="card-desc">{uses[t.id] || serviceMessage(t.desc, t.name)}</div>
                     <div className="card-foot">
                       {job?.state === 'unknown' ? <span className="foot-status">请查回原安装任务</span> : v.state === 'busy' ? (
                         <>
-                          <span className="foot-status busy" title={job?.line || ''}>{job?.line || '启动中…'}</span>
+                          <span className="foot-status busy" >{job?.line?.match(/\d{1,3}%/)?.[0] || '正在准备…'}</span>
                           <div className="prog">
                             <div className="bar"><i /></div>
                             <span className="spin" />
@@ -142,20 +149,13 @@ export default function EnvBoard({ tools, python, loading, error, jobs, anyRunni
                         </>
                       ) : (
                         <>
-                          <span
-                            className="foot-status"
-                            title={v.state === 'fail' ? (job?.detail || t.detail || '') : (t.version || '')}
-                          >
-                            {v.state === 'ok'
-                              ? (t.version || '已就绪')
-                              : v.state === 'fail'
-                                ? (job?.detail || t.detail || '查看原因')
-                                : v.state === 'nodir'
-                                  ? '需要指定工程目录'
-                                  : ''}
+                          <span className="foot-status">
+                            {v.state === 'ok' ? t.version?.match(/\b\d+(?:\.\d+){1,3}\b/)?.[0] || '已就绪'
+                              : v.state === 'fail' ? serviceMessage(job?.detail || t.detail, '请重新检测，再尝试安装')
+                                : v.state === 'nodir' ? '请联系管理员确认视频工程目录' : ''}
                           </span>
                           {v.state === 'nodir' ? (
-                            <button className="btn btn-sm" disabled title="需要 --dir 工程目录（随独立版内置）">需目录</button>
+                            <button className="btn btn-sm" disabled title="请联系管理员确认视频工程目录">需目录</button>
                           ) : v.state === 'fail' ? (
                             <button className="btn btn-sm btn-fill" onClick={() => void onInstall(t.id)} disabled={anyRunning}>重试</button>
                           ) : (
@@ -178,7 +178,7 @@ export default function EnvBoard({ tools, python, loading, error, jobs, anyRunni
         )
       })}
 
-      <div className="foot-note">装到哪：本机用户环境（Python 用户级 · PATH 自动接好）；给其他机器＝把独立版整个目录拷过去，双击即开。</div>
+      <div className="foot-note">安装到运行工作台的这台电脑。{pid && <details><summary>查看安装环境</summary>解释器 · {pid}</details>}</div>
     </section>
   )
 }

@@ -57,6 +57,16 @@ def snapshot(directory, offset=0, limit=25, *, viewer=None, platform="", brand="
             if has_ledger
             else set()
         )
+        # Preserve the allocation decision, but show its work's later adoption in both the
+        # filter and card. Older ledgers without work links retain their recorded state.
+        state = "json_extract(d.detail,'$.state')"
+        if "allocation_work" in tables and "work" in {
+            row[1] for row in db.execute("PRAGMA ledger.table_info(allocation_decision)")
+        }:
+            state = f"""CASE WHEN {state}='ready' AND EXISTS (
+                SELECT 1 FROM ledger.allocation_work w
+                WHERE w.id=d.work AND w.account=d.account AND w.state='adopted'
+            ) THEN 'adopted' ELSE {state} END"""
         accounts = result["accounts"]
         if db.execute("SELECT 1 FROM main.sqlite_master LIMIT 1").fetchone():
             columns = {row[1] for row in db.execute("PRAGMA main.table_info(account)")}
@@ -83,8 +93,8 @@ def snapshot(directory, offset=0, limit=25, *, viewer=None, platform="", brand="
             where += search_clause(db, query, {key: value[0] for key, value in PLATFORMS.items()}, viewer)
             if decision:
                 if {"allocation_decision", "allocation"} <= tables:
-                    where += """ AND coalesce((
-                        SELECT json_extract(d.detail,'$.state') FROM ledger.allocation_decision d
+                    where += f""" AND coalesce((
+                        SELECT {state} FROM ledger.allocation_decision d
                         JOIN ledger.allocation l ON l.id=d.allocation WHERE d.account=directory.id
                         ORDER BY d.rowid DESC LIMIT 1
                     ),'none')=?"""
@@ -179,7 +189,7 @@ def snapshot(directory, offset=0, limit=25, *, viewer=None, platform="", brand="
             ).fetchone()[0]
         for a in accounts:
             latest = db.execute(
-                """SELECT d.detail,l.created FROM ledger.allocation_decision d
+                f"""SELECT d.detail,l.created,{state} AS current_state FROM ledger.allocation_decision d
                 JOIN ledger.allocation l ON l.id=d.allocation WHERE d.account=? ORDER BY d.rowid DESC LIMIT 1""",
                 (a["id"],),
             ).fetchone()
@@ -196,6 +206,8 @@ def snapshot(directory, offset=0, limit=25, *, viewer=None, platform="", brand="
                         "cold_start",
                     )
                 }
+                if latest["current_state"] == "adopted" and a["decision"]["state"] == "ready":
+                    a["decision"].update(state="adopted", next_review=None)
                 a["updated"] = latest["created"]
             if "work_run" in tables:
                 delivery = db.execute(

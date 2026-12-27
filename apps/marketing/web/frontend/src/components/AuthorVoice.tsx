@@ -3,7 +3,13 @@ import { request } from '../lib/api'
 import './AuthorVoice.css'
 
 type Fields = { voice: string; examples: string; reference: string }
-type Props = Fields & { accountId: string; bindingGeneration: number; revision: number; platform: string; onChange: (patch: Partial<Fields>) => void }
+type Props = Fields & {
+  accountId: string
+  bindingGeneration: number
+  revision: number
+  platform: string
+  onChange: (patch: Partial<Fields>) => void
+}
 const separator = '\n\n---\n\n'
 const btn = 'btn btn-sm'
 const samplesOf = (text: string) => text.split(/^---[ \t]*\r?$/m).map(s => s.trim()).filter(Boolean)
@@ -17,7 +23,7 @@ export default function AuthorVoice(props: Props) {
 }
 
 function VoiceEditor({ voice, examples, reference, platform, accountId, bindingGeneration, revision, onChange }: Props) {
-  const [pool, setPool] = useState<{id:string;title:string}[]>()
+  const [pool, setPool] = useState<{ id:string;title:string }[]>()
   const source = '/api/author-operations/' + accountId + '/voice-samples?bindingGeneration=' + bindingGeneration + '&revision=' + revision
   const [link, setLink] = useState('')
   const [works, setWorks] = useState<{ url:string;title:string }[]>([])
@@ -83,7 +89,7 @@ function VoiceEditor({ voice, examples, reference, platform, accountId, bindingG
   return <div className="author-voice">
     <label>账号口吻<textarea className="field" maxLength={2000} rows={3} value={voice}
       placeholder="例如用第一人称记录亲历，以具体细节开头" onChange={e=>onChange({ voice:e.target.value })} /></label>
-    <label>对标账号与借鉴点<textarea className="field" maxLength={2000} rows={2} value={reference}
+    <label>参考账号与借鉴点<textarea className="field" maxLength={2000} rows={2} value={reference}
       placeholder="每行填写账号名称、主页链接和借鉴点" onChange={(e)=>{setWorks([]);onChange({ reference:e.target.value })}}/></label>
     {profiles.length>0 && <div className="av-pool">
       <small>支持读取小红书和抖音的前 5 个不同主页，每个最多 10 篇。抖音优先展示近 90 天作品，小红书按主页顺序展示。</small>
@@ -95,7 +101,7 @@ function VoiceEditor({ voice, examples, reference, platform, accountId, bindingG
             const data=await post<{ posts:{ url:string;title:string }[] }>('profile',{ url },signal)
             if (!signal.aborted) setWorks(data.posts)
           })
-        }}>查看主页 {index+1} 的公开作品 · {url.includes('douyin.com')?'抖音':'小红书'} …{url.slice(-6)}</button>)}
+        }}>查看主页 {index+1} 的公开作品 · {url.includes('douyin.com')?'抖音':'小红书'}</button>)}
     </div>}
     <details ref={refs}>
       <summary>参考范文与口吻学习 · {samples.length} 篇</summary>
@@ -107,7 +113,7 @@ function VoiceEditor({ voice, examples, reference, platform, accountId, bindingG
         <small>每篇用单独一行 --- 分开，最多 50 篇。已用 {examples.length} / 16000 字。</small>
         <div className="ms-row">
           <button className={btn} onClick={()=>pool ? setPool(undefined) : run('读取稿库中…',async (signal)=>{
-            const result=await request<{items:{id:string;title:string}[]}>(source, {signal})
+            const result=await request<{ items:{ id:string;title:string }[] }>(source, { signal })
             if (!signal.aborted) setPool(result.items)
           })}>{pool?'收起稿库':'从稿库选范文'}</button>
           <label className="av-file">导入文本文件<input type="file" multiple accept=".txt,.md,.markdown,text/plain,text/markdown" onChange={(e)=>{
@@ -125,8 +131,8 @@ function VoiceEditor({ voice, examples, reference, platform, accountId, bindingG
         {pool && <div className="av-pool">
           {!pool.length && <small>稿库暂无可选原稿。</small>}
           {pool.map(item=><button className={btn} key={item.id} onClick={()=>run('添加中…',async(signal)=>{
-            const result=await request<{items:{id:string;title:string;body:string}[]}>(
-              source+'&manuscriptId='+encodeURIComponent(item.id), {signal})
+            const result=await request<{ items:{ id:string;title:string;body:string }[] }>(
+              source+'&manuscriptId='+encodeURIComponent(item.id), { signal })
             const sample = result.items.find(row => row.id === item.id)
             if (!signal.aborted && sample) add([sample.title+'\n'+sample.body])
           })}>＋ {item.title}</button>)}

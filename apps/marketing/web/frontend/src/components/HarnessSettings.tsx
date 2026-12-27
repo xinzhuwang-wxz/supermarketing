@@ -54,6 +54,10 @@ export default function HarnessSettings({ onChange, onSelect, onDirty, onBusy, o
   }, [onChange, onSelect, onError, refresh])
 
   const selected = settings?.agents.find(agent => agent.id === runtime)
+  const labelFor = (agent: { id: string; label: string }) => agent.label ||
+    ({ dsh:'本机对话服务', api:'仅聊天', openclaw:'OpenClaw', codex:'Codex', opencode:'OpenCode' } as Record<string,string>)[agent.id] ||
+    '其他运行环境'
+  const managedDsh = settings?.locked && runtime === 'dsh'
   const nativeModels = catalogs[runtime] || []
   const pullModels = async () => {
     const requested = runtime
@@ -64,7 +68,10 @@ export default function HarnessSettings({ onChange, onSelect, onDirty, onBusy, o
       const result = await fetchHarnessModels(requested)
       if (modelRequest.current !== sequence) return
       setCatalogs(previous => ({ ...previous, [requested]: result.models }))
-      if (!result.models.length) setModelNote('原生 CLI 没有返回模型，可使用默认模型或手动填写。')
+      if (managedDsh) setModelNote(result.models.length
+        ? `已读取 ${result.models.length} 个原生模型：${result.models.slice(0, 5).map(item => item.label).join('、')}${result.models.length > 5 ? '…' : ''}`
+        : '未读取到原生模型，请检查「对话与写作」中的主模型。')
+      else if (!result.models.length) setModelNote('原生 CLI 没有返回模型，可使用默认模型或手动填写。')
     } catch (error) {
       if (modelRequest.current === sequence) {
         setModelNote(`读取失败：${error instanceof Error ? error.message : String(error)}`)
@@ -91,8 +98,9 @@ export default function HarnessSettings({ onChange, onSelect, onDirty, onBusy, o
   return (
     <section className="harness-settings">
       <div className="runtime-actions">
-        <button className="sm-btn sm-btn--primary" disabled={!settings || settingsLoading || busy || settings.locked || !selected?.installed || !!blockSwitch}
-          onClick={() => void save()}>{busy ? '保存中…' : '保存运行环境'}</button>
+        {!managedDsh && <button className="sm-btn sm-btn--primary"
+          disabled={!settings || settingsLoading || busy || settings.locked || !selected?.installed || !!blockSwitch}
+          onClick={() => void save()}>{busy ? '保存中…' : '保存运行环境'}</button>}
         <button className="btn btn-sm" disabled={settingsLoading || busy || !!blockSwitch}
           onClick={() => {
             if (dirty && !window.confirm('放弃运行环境的修改并重新读取？')) return
@@ -114,7 +122,7 @@ export default function HarnessSettings({ onChange, onSelect, onDirty, onBusy, o
               options={(settings?.agents || [{ id: 'api', label: '仅聊天模式', installed: true }])
                 .map(agent => ({
                   value: agent.id,
-                  label: `${agent.label}${agent.installed ? '' : '（未安装 / 未配置）'}`,
+                  label: `${labelFor(agent)}${agent.installed ? '' : '（未安装 / 未配置）'}`,
                 }))}
               onChange={(value) => {
                 setRuntime(value)
@@ -125,31 +133,31 @@ export default function HarnessSettings({ onChange, onSelect, onDirty, onBusy, o
                 setNote('')
                 onSelect(value)
               }} />
-            <span className="settings-help">
+            {!managedDsh && <span className="settings-help">
               <button type="button" className="settings-help-trigger" aria-label="仅聊天模式说明"
                 aria-describedby="chat-only-help">ⓘ</button>
               <span id="chat-only-help" className="settings-help-tooltip" role="tooltip">
                 仅聊天模式直接调用模型 API，适合问答、写作和内容分析，不启动 Agent，
                 不能操作本机文件、运行命令、使用浏览器或执行技能。请在「对话与写作」填写模型、服务地址和访问密钥；
-                需要工具时可切换到 OpenClaw、OpenCode、Codex 或其它 Agent。切换后请新建对话，旧历史保留。
+                需要工具时，请选择当前安装支持的 Agent。切换后请新建对话，旧历史保留。
               </span>
-            </span>
+            </span>}
           </div>
           <p className="desc">{runtime === 'api' ? '直接连接模型服务，无需安装工具；请在「对话与写作」填写服务信息'
             : runtime === 'openclaw' ? '请在「对话与写作」填写 OpenClaw 使用的模型、服务地址和访问密钥，保存后同步到服务'
-              : `${selected?.protocol || ''} · 连接方式由运行环境管理，无需另选`}</p>
+              : '连接方式由运行环境管理，无需另选'}</p>
 
           {selected && !selected.installed && (
-            <p className="desc" role="status">未检测到 {selected.label}。请确认 CLI 已安装在运行 Web 的服务器账户下，并检查启动 PATH；
-              安装或调整路径后重启 Web。原有配置未删除，安装前不能保存为运行环境。</p>
+            <p className="desc" role="status">未检测到 {labelFor(selected)}。请让管理员在运行工作台的电脑上安装并重启服务。原有配置未删除。</p>
           )}
           {runtime !== settings?.runtime && <p className="desc">当前为配置预览；请先「保存运行环境」，再保存服务连接配置。旧对话不迁移。</p>}
         </div>
       </div>
       {runtime !== 'openclaw' && runtime !== 'api' && (
-        <>
+        <details className="settings-advanced" open={runtime === 'codex'}>
+          <summary>模型与文件权限</summary>
           <div className="settings-field">
-            <label className="settings-field-label" htmlFor="harness-model">模型覆盖</label>
+            <label className="settings-field-label" htmlFor="harness-model">指定模型</label>
             <div className="settings-field-body">
               {(runtime === 'dsh' || runtime === 'codex' || runtime === 'opencode') && (
                 <div className="settings-native-models">
@@ -167,10 +175,10 @@ export default function HarnessSettings({ onChange, onSelect, onDirty, onBusy, o
               )}
               <input id="harness-model" className="mock" value={model} disabled={settingsLoading || busy || settings?.locked} maxLength={240}
                 onChange={event => setModel(event.target.value)}
-                placeholder={runtime === 'codex' ? '留空使用 Codex 原生配置' : 'provider/model；留空使用原生配置'} />
-              <p className="desc">可从原生 CLI 列表选择，也可手动填写；留空沿用原生默认模型，不修改其它运行环境的供应商配置。
-                模型是否可用仍取决于当前账号、供应商和原生 CLI 支持。</p>
-              {modelNote && <p className="desc" role="status">{modelNote}</p>}
+                placeholder={runtime === 'codex' ? '留空使用 Codex 原生配置' : '服务商/模型，留空使用默认配置'} />
+              {managedDsh ? <p className="desc">请在「对话与写作」配置主模型，或接入本机对话工具。</p>
+                : <p className="desc">可选择或手填模型。留空时使用该工具的默认模型。</p>}
+              {modelNote && <p className="desc" role="status" style={{ overflowWrap: 'anywhere' }}>{modelNote}</p>}
             </div>
           </div>
           {(runtime === 'dsh' || runtime === 'codex') && (
@@ -184,7 +192,7 @@ export default function HarnessSettings({ onChange, onSelect, onDirty, onBusy, o
                     { value: 'read-only', label: '只读' },
                   ]}
                   onChange={setSandbox} />
-                <p className="desc">保留所选沙箱边界，不授予系统完全访问权限。</p>
+                <p className="desc">只读模式可查看文件，写入模式允许修改项目内的文件。</p>
               </div>
             </div>
           )}
@@ -201,17 +209,17 @@ export default function HarnessSettings({ onChange, onSelect, onDirty, onBusy, o
                 </button>
                 <p id="codex-auto-approve-help" className="desc">保存后持续生效，仅影响 SuperMarketing 的 Codex：
                   自动批准普通文件读取、搜索、Git 查看/拉取，以及项目工作区内的文件修改授权。
-                  sudo、删除、系统修改、执行脚本及无法判断安全性的操作仍需确认；不是无限权限，可随时关闭。</p>
+                  sudo、删除、系统修改、执行脚本及无法判断安全性的操作仍需确认。可随时关闭。</p>
               </div>
             </div>
           )}
-          <p className="desc">认证由原生 CLI 管理，SuperMarketing 不迁移密钥。未自动批准的额外权限需在对话中确认；
-            OpenCode / 通用 ACP 使用其原生权限策略，不是 Codex 沙箱。</p>
-          <p className="desc"><code>{selected?.install_hint}</code></p>
-          <p className="desc">“已安装”仅表示找到 CLI，不代表模型已登录；保存后请发送消息验证。</p>
-        </>
+          {managedDsh ? <p className="desc">网页版使用本机对话服务，权限由管理员管理。</p> : <>
+            <p className="desc">请在所选工具中登录。对话中如需额外权限，请按提示确认。</p>
+            <p className="desc">找到本机工具不代表模型已登录，请在新对话中发送一条消息验证。</p>
+          </>}
+        </details>
       )}
-      {settings?.locked && <p className="desc">当前运行环境由安装配置管理。需要切换时，请联系部署负责人。</p>}
+      {settings?.locked && !managedDsh && <p className="desc">当前运行环境由安装配置管理。需要切换时，请联系部署负责人。</p>}
       {note && <div className={`save-note${note.includes('失败') ? ' err' : ''}`} role="status">{note}</div>}
     </section>
   )

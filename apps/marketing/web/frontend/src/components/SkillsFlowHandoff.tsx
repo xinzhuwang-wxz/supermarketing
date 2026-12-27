@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ApiError, request } from '../lib/api'
+import { onEditorialRevocation } from '../lib/editorial'
 import type { DraftOwner } from '../lib/skillsFlowDrafts'
 
 type Copy = { title:string; body:string }
@@ -30,6 +31,18 @@ export default function SkillsFlowHandoff({ owner }:{ owner:DraftOwner }) {
   const [busy,setBusy]=useState(false)
   const [pending,setPending]=useState('')
   const [revision,reload]=useState(0)
+  const active = useRef('')
+  const epoch = useRef(0)
+  useEffect(() => onEditorialRevocation((id) => {
+    if (active.current !== id) {
+      setChoices(rows => rows?.filter(row => row.variantId !== id))
+      if (!active.current) reload(n => n + 1)
+      return
+    }
+    reset()
+    tell('')
+    warn('此稿授权已撤销，已清除本次接手内容。')
+  }), [])
   useEffect(()=>{
     const controller=new AbortController()
     request<Choice[]>(base+query,{ signal:controller.signal }).then((rows)=>{
@@ -39,41 +52,52 @@ export default function SkillsFlowHandoff({ owner }:{ owner:DraftOwner }) {
   },[query,revision])
   const target=selected && { manuscriptId:selected.manuscriptId,variantId:selected.variantId,selection:selected.selection }
   function reset(){
+    epoch.current++
+    active.current = ''
+    setBusy(false)
     select(undefined);setCurrent(undefined);preview(undefined);setPending('');setSource('');setBody('');setTitle('')
     setChoices(undefined);reload(n=>n+1)
   }
   async function act(task:()=>Promise<void>){
     if(busy)return
+    const sequence = epoch.current
     setBusy(true);warn('');tell('')
     try { await task() }
     catch(e){
+      if(sequence !== epoch.current)return
       if(e instanceof ApiError && [403,404,409].includes(e.status))reset()
       warn((e as Error).message)
-    } finally {setBusy(false)}
+    } finally {if(sequence === epoch.current)setBusy(false)}
   }
   async function read(row:Choice){
+    const sequence = epoch.current
+    active.current = row.variantId
     const { manuscriptId,variantId,selection }=row
     const data=await post<Current>(base+'/read'+query,{ manuscriptId,variantId,selection })
-    select(row);setCurrent(data);setTitle(data.title);setBody(data.body);setSource('')
+    if(sequence !== epoch.current)return
     if(pending){
       const found=data.receipts.find(r=>r.requestId===pending)
       if(!found){tell('暂未查到回执。可继续查回或按原编号重试。');return}
       tell('已查回原操作 · '+outcome(found));setPending('')
     }
+    select(row);setCurrent(data);setTitle(data.title);setBody(data.body);setSource('')
     preview(undefined)
   }
   async function rehearse(){
     if(!current)return
+    const sequence = epoch.current
     const change={ requestId:'canvas-'+crypto.randomUUID(),baseRevision:current.revision,
       ...(editing?{ title,body }:{ source:source.trim() }) }
     const data=await post<Omit<Sample,'change'>>(base+'/change'+query,{ ...target,change })
-    preview({ ...data,change })
+    if(sequence === epoch.current)preview({ ...data,change })
   }
   async function save(){
     if(!sample || !selected)return
+    const sequence = epoch.current
     const id=String(sample.change.requestId)
     setPending(id)
     const data=await post<{ receipt:Receipt }>(base+'/change'+query,{ ...target,change:sample.change,preview:sample.preview })
+    if(sequence !== epoch.current)return
     setPending('');preview(undefined)
     tell(outcome(data.receipt))
     await read(selected)
@@ -95,7 +119,8 @@ export default function SkillsFlowHandoff({ owner }:{ owner:DraftOwner }) {
           if(row){setCurrent(undefined);select(undefined);preview(undefined);void act(()=>read(row))}
         }}>
         <option value="" disabled>选择要接手的平台稿</option>
-        {choices.map(c=><option key={c.selection} value={c.selection}>{c.title||'未命名'} · v{selected===c&&current?current.revision:c.revision} · {c.variantId.slice(0,6)}</option>)}
+        {choices.map((c,i)=><option key={c.selection} value={c.selection}>
+          {i+1}. {c.title||'未命名'} · v{selected===c&&current?current.revision:c.revision}</option>)}
       </select></label>}
       {selected && current && <>
         <a href={'#/manuscripts/'+selected.manuscriptId+'/'+selected.variantId}>回工作室审核或处理冲突</a>
@@ -118,13 +143,13 @@ export default function SkillsFlowHandoff({ owner }:{ owner:DraftOwner }) {
           onChange={(e)=>{setBody(e.target.value);preview(undefined)}}/></label>
       </> : <label>首段后补出处<input type="url" placeholder="https://" value={source} maxLength={4096} disabled={blocked}
         onChange={(e)=>{setSource(e.target.value);preview(undefined)}}/></label>}
-      <button className="btn btn-sm" disabled={blocked || (editing?title===current.title&&body===current.body:!source.trim())}
+      <button className="btn btn-sm btn-primary" disabled={blocked || (editing?title===current.title&&body===current.body:!source.trim())}
         onClick={()=>void act(rehearse)}>试运行改稿</button>
       {sample && <>
         <h3>试运行 · 尚未写入</h3>
         {sample.conflict && <p>当前存在锁定或冲突。提交后请回工作室裁决。</p>}
         <strong>{sample.title}</strong><p style={{ whiteSpace:'pre-wrap' }}>{sample.body}</p>
-        {pending && <><p role="status">请先查回原操作 · {pending}</p>
+        {pending && <><p role="status">提交结果待确认，请先查回原操作</p>
           <button className="btn btn-sm" disabled={busy} onClick={()=>void act(()=>read(selected))}>查回改稿结果</button></>}
         <button className="btn btn-sm btn-primary" disabled={busy} onClick={()=>void act(save)}>
           {pending?'按原操作重试':'提交改稿，交由人工复审'}</button>

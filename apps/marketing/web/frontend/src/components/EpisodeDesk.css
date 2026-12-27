@@ -7,3 +7,7 @@
 .episode-desk .episode-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .episode-desk label { min-width: 0; }
 .episode-desk strong, .episode-desk legend { color: var(--text); }
+@media (max-width: 768px) {
+  /* The mobile inspector shares the viewport with the original clip. */
+  .episode-desk video { max-height: max(100px, calc(50dvh - 88px)); }
+}

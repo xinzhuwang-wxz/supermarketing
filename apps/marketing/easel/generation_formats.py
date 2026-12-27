@@ -539,9 +539,18 @@ def _check(form, body, request, records, docs):
         )
         total = _subtitles(docs["transcript.json"], ".json")
         return f"文章与转录文件齐备，含 {total} 个转录时段"
-    if form == "graphic" and re.search("动图|GIF|会动", request, re.I):
-        _need(any(i["imageFormat"] == "GIF" and i["animated"] for i in images), "请交付多帧 GIF 实物")
-        return "已读取多帧 GIF"
+    if form == "graphic":
+        from .infographic_evidence import check_graphic
+
+        try:
+            result = check_graphic(request, images, docs)
+        except ValueError as exc:
+            raise _Missing(str(exc)) from exc
+        if re.search("动图|GIF|会动", request, re.I):
+            _need(any(i["imageFormat"] == "GIF" and i["animated"] for i in images), "请交付多帧 GIF 实物")
+            return (result + "，" if result else "") + "已读取多帧 GIF"
+        if result:
+            return result
     if form == "conversion":
         target = re.findall(r"(?:转成|转换为|转为|转|输出|导出|生成)\s*(HTML|PDF|PNG)", request, re.I)
         if target and target[-1].lower() == "pdf":

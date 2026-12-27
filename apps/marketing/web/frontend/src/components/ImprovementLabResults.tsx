@@ -1,3 +1,4 @@
+import { formatFen, formatMeanFen } from '../lib/money'
 import SettingsSelect from './SettingsSelect'
 import { useState } from 'react'
 import {
@@ -9,24 +10,39 @@ const number = (n:number|null) => n == null ? '缺失' : String(Number(n.toFixed
 type Measure = [keyof Totals,string,('rate'|'lower')?]
 const measures: Measure[] = [
   ['firstPassRate','一稿通过率','rate'], ['adoptionRate','采纳率','rate'],
-  ['minutesPerAdoption','返工 / 件（分钟）','lower'], ['costPerAdoption','费用 / 件（分）','lower'],
+  ['minutesPerAdoption','返工 / 件（分钟）','lower'], ['costPerAdoption','费用 / 件','lower'],
   ['meanBlindScore','盲评均分'], ['value','读者价值'], ['diversity','多样性'],
   ['narrative','叙事'], ['audience','受众契合'], ['unknownCosts','费用缺失','lower'],
   ['factErrors','事实错误','lower'], ['rightsErrors','权利错误','lower'],
 ]
 
-function Comparison({base,candidate}: {base:Totals; candidate:Totals}) {
+function Comparison({ base,candidate }: { base:Totals; candidate:Totals }) {
   const [all,setAll] = useState(false)
   return <div>
     <table aria-label="基线与候选指标">
       <thead><tr><th scope="col">指标</th><th scope="col">基线</th><th scope="col">候选</th><th scope="col">变化</th></tr></thead>
       <tbody>
         {measures.slice(0,all ? measures.length : 5).map(([key,label,kind]) => {
-          const format = (value:number|null) => kind === 'rate' && value != null ? number(value*100) + '%' : number(value)
+          const money = key === 'costPerAdoption'
+          const format = (value:number|null) => money ? formatMeanFen(value)
+            : kind === 'rate' && value != null ? number(value*100) + '%' : number(value)
           const diff = delta(base[key],candidate[key],kind === 'lower',kind === 'rate')
+          const before = base[key], after = candidate[key]
+          const change = money && before != null && after != null && diff.trend !== 'same'
+            ? (before < after ? '↑ ' : '↓ ') + formatMeanFen(Math.abs(after - before)) : diff.text
+          const maximum=kind==='rate'?1:Math.max(base[key]??0,candidate[key]??0)
           return <tr key={key}>
-            <th scope="row">{label}</th><td>{format(base[key])}</td><td>{format(candidate[key])}</td>
-            <td data-trend={diff.trend}>{diff.text}</td>
+            <th scope="row">{label}</th>
+            {[base,candidate].map((arm,index)=>{
+              const value=arm[key]
+              return <td key={index}>
+                {format(value)}
+                {value!=null&&maximum>0&&<div className="il-track" aria-hidden="true">
+                  <div data-current={index===1} style={{ width:(100*value/maximum)+'%' }}/>
+                </div>}
+              </td>
+            })}
+            <td data-trend={diff.trend}>{change}</td>
           </tr>
         })}
       </tbody>
@@ -40,28 +56,29 @@ function Comparison({base,candidate}: {base:Totals; candidate:Totals}) {
   </div>
 }
 
-function GradeDetails({grade}: {grade:Grade}) {
+function GradeDetails({ grade }: { grade:Grade }) {
   return <>
-    <p>{grade.firstPass ? '一稿通过' : grade.adopted ? '返工后采纳' : '未采纳'} · 返工 {grade.minutes} 分钟 · {grade.costFen === null ? '费用未知' : grade.costFen + ' 分'}</p>
+    <p>{grade.firstPass ? '一稿通过' : grade.adopted ? '返工后采纳' : '未采纳'} · 返工 {grade.minutes} 分钟
+      {' · '}{grade.costFen === null ? '费用未知' : formatFen(grade.costFen)}</p>
     <p>{Object.entries(dimensions).map(([key,label]) => label + ' ' + grade[key as keyof typeof dimensions]).join(' · ')}</p>
     {grade.issues.length > 0 && <p className="il-risk">问题　{grade.issues.map(key => issues[key]).join('、')}</p>}
   </>
 }
 
-function Highlight({text,other}: {text:string;other:string}) {
+function Highlight({ text,other }: { text:string;other:string }) {
   if (text === other) return text
   const [before,changed,after] = changeSpan(text,other)
   return <>{before}<mark>{changed || <span aria-label="此处无文字">∅</span>}</mark>{after}</>
 }
 
-export function DraftText({text,other}: {text:SampleText;other?:SampleText}) {
+export function DraftText({ text,other }: { text:SampleText;other?:SampleText }) {
   return <div className="il-text">
     <strong>{other ? <Highlight text={text.title} other={other.title}/> : text.title}</strong>
     {'\n\n'}{other ? <Highlight text={text.body} other={other.body}/> : text.body}
   </div>
 }
 
-function Samples({row,cohort}: {row:Experiment;cohort:string}) {
+function Samples({ row,cohort }: { row:Experiment;cohort:string }) {
   const [filter,setFilter] = useState('all')
   const [highlight,setHighlight] = useState(true)
   const [id,setId] = useState(() => {
@@ -73,9 +90,9 @@ function Samples({row,cohort}: {row:Experiment;cohort:string}) {
   const current = items.find(s => s.id === id) ?? items[0]
   const position = items.indexOf(current)
   function remember() {
-    const {accountId,bindingGeneration,flowId,version} = row.scope
-    const smReview = {accountId,bindingGeneration,flowId,version,experiment:row.id,pair:current.id}
-    window.history.replaceState({...window.history.state,smReview},'')
+    const { accountId,bindingGeneration,flowId,version } = row.scope
+    const smReview = { accountId,bindingGeneration,flowId,version,experiment:row.id,pair:current.id }
+    window.history.replaceState({ ...window.history.state,smReview },'')
   }
   return <section className="il-stack il-line">
     <div className="il-row il-between">
@@ -101,8 +118,8 @@ function Samples({row,cohort}: {row:Experiment;cohort:string}) {
       </div>
       <details><summary>原始材料</summary><p className="il-material">{current.material}</p></details>
       <div className="il-sides">
-        {(['base','candidate'] as const).map(key => {
-          const {text,grade,side} = current[key]
+        {(['base','candidate'] as const).map((key) => {
+          const { text,grade,side } = current[key]
           return <section className="il-stack" key={key}>
             <h3>{key === 'base' ? '基线' : '候选'} · {side === 'left' ? '甲稿' : '乙稿'}</h3>
             <DraftText text={text} other={highlight ? current[key === 'base' ? 'candidate' : 'base'].text : undefined}/>
@@ -114,27 +131,43 @@ function Samples({row,cohort}: {row:Experiment;cohort:string}) {
   </section>
 }
 
-export default function Results({row}: {row:Experiment}) {
+export default function Results({ row }: { row:Experiment }) {
   const [cohort,setCohort] = useState('')
   if (!row.metrics?.baseline || !row.review || row.state === 'blind') return null
-  const {baseline,candidate,spentFen,units,disagreements} = row.metrics
+  const { baseline,candidate,spentFen,units,disagreements } = row.metrics
   const missing = baseline.total.unknownCosts + candidate.total.unknownCosts
   const cap = row.standard.settings.budgetFen
+  const threshold=row.standard.firstPassFloor
+  const limits=row.standard.thresholds
+  const faults=new Set(sampleComparisons(row).flatMap(pair=>pair.candidate.grade?.issues??[]))
   return <>
     <dl className="il-stats">
-      <div><dt>独立留出</dt><dd>{units} 件</dd></div>
+      <div><dt>独立评审稿</dt><dd>{units} 件</dd></div>
       <div><dt>两轮分歧</dt><dd>{disagreements.length} 项</dd></div>
-      <div><dt>已知费用 / 预算（分）</dt><dd data-trend={spentFen > cap ? 'regressed' : undefined}>{spentFen} / {cap}</dd></div>
+      <div><dt>已知盲评费用 / 预算</dt><dd data-trend={spentFen > cap ? 'regressed' : undefined}>{formatFen(spentFen)} / {formatFen(cap)}</dd></div>
     </dl>
+    {faults.size>0&&<p className="il-risk">候选稿问题 · {[...faults].map(code=>issues[code]).join('、')}</p>}
+    <details className="il-gates">
+      <summary>核对试用条件</summary>
+      <ul className="il-rules">
+        <li>至少 {row.standard.minimumIndependentUnits} 篇独立稿件，交换顺序评审 {row.standard.repeats} 轮。
+          {threshold!=null&&'每轮一稿通过率至少 '+number(threshold*100)+'%，且不低于原方法。'}</li>
+        <li>原方法每篇采纳稿返工 {number(limits.minutes_per_adopted.baseline_mean)} 分钟，
+          费用 {formatMeanFen(limits.fen_per_adopted.baseline_mean)}。返工或费用至少一项改善，另一项不得增加。</li>
+        <li>逐组检查质量与采纳情况。费用未知、超预算、质量下降或出现事实、权利、隐私及权限问题时，不能开始试用。</li>
+      </ul>
+      <p>盲评衡量稿件质量与成本。发表后的表现请在作品复盘中查看。</p>
+    </details>
     {missing > 0 && <p className="il-risk">{missing} 份评分缺少费用，已知费用不含缺失项。</p>}
     <div className="il-row il-between">
-      <h3>效果对照</h3>
+      <h3>新旧方法对照</h3>
       <SettingsSelect label="对照分组" className="il-compact" value={cohort} onChange={setCohort}
-        options={[{value:'',label:'全部分组'},...Object.keys(baseline.byCohort).map(value=>({value,label:value}))]}/>
+        options={[{ value:'',label:'全部分组' },...Object.keys(baseline.byCohort).map(value=>({ value,label:value }))]}/>
     </div>
     {cohort&&<p>仅筛选「{cohort}」的对照与样本，上方总体预算和独立留出数保持不变。</p>}
     <Comparison base={cohort ? baseline.byCohort[cohort] : baseline.total}
       candidate={cohort ? candidate.byCohort[cohort] : candidate.total}/>
+    <p>横条在同一行内比较，比例以 100% 为满格。缺失值不参与计算。</p>
     <Samples row={row} cohort={cohort}/>
     <details><summary>评审依据与两轮分歧 · {row.review.reviewer}</summary>
       <p>{row.review.evidence}</p>

@@ -16,7 +16,7 @@ from ..manuscripts import Conflict
 from ..recovery_fence import running_writer
 from .graph import Invalid, Plan, bounded, digest, encode, ensure, ident, positive, require, shape
 from .plugins import installed, registry
-from . import draft_requirements, grants
+from . import clip, draft_requirements, grants
 
 
 def uid():
@@ -61,6 +61,7 @@ LOCAL_PERMISSIONS = {
     "editorial.prepare",
     "rsi.read",
     "rsi.propose",
+    "asset.research",
     "asset.production",
     "asset.derive",
 }
@@ -83,7 +84,7 @@ def verify_version(plugin, pin, node, *, resuming=False):
     try:
         frozen = freeze(deepcopy(pin["config"])) if freeze else {}
     except ValueError as error:
-        if pin["kind"] == "editorial.collect":
+        if pin["kind"] in ("editorial.collect", clip.KIND):
             raise Invalid(node, str(error)) from None
         raise
     ensure(
@@ -146,7 +147,7 @@ class FlowService:
         return generation
 
     def catalog(self, accountId):
-        self.account(accountId)
+        generation = self.account(accountId)
         result = {"accountId": accountId, "plugins": [p.declaration() for p in self.plugins.values()]}
         if not accountId:
             for plugin in result["plugins"]:
@@ -154,6 +155,11 @@ class FlowService:
                     if "asset.production" in skill["permissions"]:
                         skill.update(available=False, reason="请先选择经营账号并授权制作素材")
         with running_writer(self.root), self.db() as db:
+            if clip.KIND in self.plugins:
+                current = clip.state(db, accountId)
+                result["clip"] = dict(current, declaration=self.plugins[clip.KIND].declaration())
+                if not current["active"] or current["generation"] != generation:
+                    result["plugins"] = [p for p in result["plugins"] if p["kind"] != clip.KIND]
             for kind in ("flow", "run", "dataset"):
                 rows = db.execute(
                     "SELECT body FROM objects WHERE account=? AND kind=? ORDER BY updated DESC",
@@ -232,6 +238,8 @@ class FlowService:
                 "effect": p.effect,
                 "cost": 0,
             }
+            if kind == clip.KIND:
+                pin["installation"] = clip.check(db, key, self.account(key))["installation"]
             if kind == "editorial.collect" and projected is not None:
                 pin["editorialRequirements"] = projected
             if kind == "skill":
@@ -277,6 +285,8 @@ class FlowService:
         for k, obj in self.datasets(db, key, snapshot["datasets"]).items():
             require(snapshot["datasets"][k] == digest(obj["data"]), "数据集版本变化，请重新选择", 409)
         for i, pin in snapshot["nodes"].items():
+            if pin["kind"] == clip.KIND:
+                clip.check(db, key, self.account(key), pin)
             verify_version(self.plugins.get(pin["kind"]), pin, i, resuming=resuming)
             if "subflow" in pin:
                 self.verify(db, key, pin["subflow"], stack + (snapshot["flowId"],), resuming=resuming)
@@ -388,6 +398,9 @@ class FlowService:
         action = body["action"]
         fid = body.get("flowId")
         fields = {
+            "registerClip": "contract expected generation",
+            "uninstallClip": "expected generation",
+            "trialClip": "inputs expected generation",
             "validate": "graph flowId",
             "delegate": "flowId revision",
             "withdraw": "flowId revision",
@@ -401,7 +414,7 @@ class FlowService:
             "deleteDataset": "flowId datasetId",
             "run": "flowId revision inputs",
             "trial": "flowId revision inputs fromRunId fromNodeId",
-            "confirm": "runId waitId editorialReviews",
+            "confirm": "runId waitId editorialReviews approvedOnly",
             "reviseEditorial": "runId waitId baseDigest title paragraphs confirmed summary visualReview chart images titleRefs refs",
             "returnEditorial": "runId waitId baseDigest reason",
             "retry": "runId",
@@ -412,6 +425,9 @@ class FlowService:
             action in fields and not body.keys() - {"requestId", "action"} - set(fields[action].split()),
             "操作或参数无效",
         )
+        if action in ("registerClip", "uninstallClip", "trialClip"):
+            require(clip.KIND in self.plugins, "当前未安装本机片段检查", 409)
+            return clip.command(self, db, key, body, generation, locks)
         if action == "validate":
             self.freeze(db, key, fid or "", body.get("graph"), 0)
             return {"issues": []}
@@ -442,7 +458,9 @@ class FlowService:
                     step = next(s for s in run["steps"] if s.get("waitId") == run["waitId"])
                     if action == "confirm":
                         from ..editorial_flow_revision import validate_confirmation
-                        validate_confirmation(self,run,step,body.get("editorialReviews"))
+                        validate_confirmation(
+                            self, run, step, body.get("editorialReviews"), body.get("approvedOnly")
+                        )
                         step.update(status="completed", output=step["inputs"], confirmedAt=time.time())
                     else:
                         from ..editorial_flow_revision import prepare

@@ -1,40 +1,49 @@
+import { channels, isChannel } from '../lib/manuscripts'
 import { scalarText } from '../lib/inputText'
 import { useEffect, useState } from 'react'
 import type { DailyScope } from '../lib/skillsFlowDailyHot'
 import { DailyHotPicker } from './SkillsFlowDailyHot'
 import { Events, JsonInput } from './SkillsFlowEvents'
-import { inputIssue } from '../lib/skillsFlowInputs'
+import { inputFeedback, inputIssue } from '../lib/skillsFlowInputs'
 import { request } from '../lib/api'
 import { caption, impact, writeLabels, type Fields, type Graph, type Plugins, type Snapshot } from '../lib/skillsFlow'
 import { KindPicker, Scalar } from './SkillsFlowInspector'
 
-type Asset = {id:string; name:string; use:string; mime:string; version:number; digest:string; revoked:number}
-type InputProps = {data:Fields; setData:(v:Fields)=>void; editorial?:boolean; dailyHotKey?:string; dailyScope?:DailyScope; skillFields?:string[]; topics?:{id:string;title:string}[]}
+type Asset = { id:string; name:string; use:string; mime:string; version:number; digest:string; revoked:number }
+type InputProps = {
+  data:Fields
+  setData:(v:Fields)=>void
+  editorial?:boolean
+  dailyHotKey?:string
+  dailyScope?:DailyScope
+  skillFields?:string[]
+  topics?:{ id:string;title:string }[]
+}
 const imageKeys = ['assetId','assetVersion','assetDigest']
 
-function AssetPicker({data,setData}:InputProps) {
+function AssetPicker({ data,setData }:InputProps) {
   const [assets,setAssets] = useState<Asset[]>()
   const [error,setError] = useState('')
   const [revision,refresh] = useState(0)
   useEffect(() => {
     let active = true
-    request<{assets:Asset[]}>('/api/sku-library').then(response => {
+    request<{ assets:Asset[] }>('/api/sku-library').then((response) => {
       if (active) setAssets(response.assets.filter(a => !a.revoked && a.use === 'production' &&
         ['image/png','image/jpeg','image/webp'].includes(a.mime)))
-    }).catch(e => {if (active) setError(e.message)})
+    }).catch((e) => {if (active) setError(e.message)})
     return () => {active=false}
   },[revision])
   const current = assets?.find(a => a.id === data.assetId && a.version === data.assetVersion && a.digest === data.assetDigest)
   return <div className="sf-impact">
-    <label>制作原图<select value={current?.id || ''} onChange={e => {
+    <label>制作原图<select value={current?.id || ''} onChange={(e) => {
       const asset = assets?.find(a => a.id === e.target.value)
-      const next = {...data}
+      const next = { ...data }
       for (const key of imageKeys) delete next[key]
-      if (asset) Object.assign(next,{assetId:asset.id,assetVersion:asset.version,assetDigest:asset.digest})
+      if (asset) Object.assign(next,{ assetId:asset.id,assetVersion:asset.version,assetDigest:asset.digest })
       setData(next)
     }}>
       <option value="">选择本账号可用的原图</option>
-      {assets?.map(a => <option key={a.id} value={a.id}>{a.name} · v{a.version} · {a.id.slice(0,6)}</option>)}
+      {assets?.map((a,i) => <option key={a.id} value={a.id}>{i+1}. {a.name} · v{a.version}</option>)}
     </select></label>
     {error && <p role="alert">{error}</p>}
     {assets && !!data.assetId && !current && <p role="alert">原件版本或授权已变化，请重新选图。</p>}
@@ -45,9 +54,9 @@ function AssetPicker({data,setData}:InputProps) {
 
 const editableText = ['title', 'body', 'cta', 'top', 'bottom']
 
-function SkillFields({data, setData, skillFields = []}: InputProps) {
+function SkillFields({ data, setData, skillFields = [] }: InputProps) {
   function update(name: string, value: string) {
-    const next = {...data}
+    const next = { ...data }
     if (value === '') delete next[name]
     else next[name] = name === 'targetLength' ? Number(value) : value
     setData(next)
@@ -55,20 +64,20 @@ function SkillFields({data, setData, skillFields = []}: InputProps) {
   const overlay = skillFields.includes('top') && skillFields.includes('bottom')
   return <>
     {overlay && <p>顶部或底部至少填一处。配文会保存在新图片中，原图保持不变。</p>}
-    {skillFields.map(name => {
+    {skillFields.map((name) => {
       const value = data[name] ?? ''
-      const props = {value: scalarText(value), onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-        update(name, e.target.value)}
+      const props = { value: scalarText(value), onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+        update(name, e.target.value) }
       return <label key={name}>{caption(name)}
         {name === 'body' ? <textarea rows={5} {...props}/> :
           name === 'targetLength' ? <input type="number" min={1} max={10000} placeholder="默认 140" {...props}/> :
-          <input type="text" maxLength={name === 'top' || name === 'bottom' ? 80 : undefined} {...props}/>}
+            <input type="text" maxLength={name === 'top' || name === 'bottom' ? 80 : undefined} {...props}/>}
       </label>
     })}
   </>
 }
 
-export function InputFields({data,setData,editorial,dailyHotKey,dailyScope,skillFields = [],topics}: InputProps) {
+export function InputFields({ data,setData,editorial,dailyHotKey,dailyScope,skillFields = [],topics }: InputProps) {
   const [key,setKey] = useState('')
   const [json,setJson] = useState<string>()
   const image = imageKeys.every(field => skillFields.includes(field))
@@ -84,35 +93,43 @@ export function InputFields({data,setData,editorial,dailyHotKey,dailyScope,skill
     {image && <AssetPicker data={data} setData={setData} />}
     {!!simple.length && <SkillFields data={data} setData={setData} skillFields={simple} />}
     {editorial && <p>用「添加事件」把多条来源放在一起核对。单独采集一条原文可选「添加信息源」。</p>}
-    <div className="sf-input-actions">
+    {(editorial || 'stories' in data || 'sources' in data) && <div className="sf-input-actions">
       {dailyHotKey && <DailyHotPicker key={dailyHotKey+JSON.stringify(dailyScope)} scope={dailyScope} data={data} setData={setData}/>}
       <Events data={data} setData={setData} topics={topics}/>
-      <button className="btn btn-sm" onClick={() => setJson('')}>导入 JSON</button>
-    </div>
+    </div>}
     {json !== undefined && <JsonInput data={data} setData={setData} field={json} onClose={() => setJson(undefined)}/>}
-    {issue && <p role="alert">{issue}</p>}
-    {fields.map(k => <div key={k} className="sf-field">
-      <div className="sf-row">{k}
-        {typeof data[k] !== 'object' && <KindPicker value={data[k]} update={v => setData({...data,[k]:v})} />}
-        <button className="btn btn-sm" onClick={() => {
-          const next = {...data}
-          delete next[k]
-          setData(next)
-        }}>移除</button>
+    {issue && <p role="alert">{inputFeedback(issue)}</p>}
+    <details className="sf-extra" open={fields.length>0}>
+      <summary>自定义字段与批量导入{fields.length>0 && ' · '+fields.length+' 项'}</summary>
+      <button className="btn btn-sm" onClick={() => setJson('')}>导入 JSON</button>
+      {!editorial && !('stories' in data) && !('sources' in data) && <Events data={data} setData={setData} topics={topics}/>}
+      {fields.map(k => <div key={k} className="sf-field">
+        <div className="sf-row">{k}
+          {typeof data[k] !== 'object' && <KindPicker value={data[k]} update={v => setData({ ...data,[k]:v })} />}
+          <button className="btn btn-sm" onClick={() => {
+            const next = { ...data }
+            delete next[k]
+            setData(next)
+          }}>移除</button>
+        </div>
+        {typeof data[k] === 'object' ? <>
+          <button className="btn btn-sm" onClick={() => setJson(k)}>编辑结构化数据</button>
+          {data[k] !== null && <Values data={data[k] as Fields} />}
+        </> : <Scalar name={k} value={data[k]} update={v => setData({ ...data,[k]:v })} />}
+      </div>)}
+      <div className="sf-row">
+        <input className="sf-spacer" aria-label="新字段名称" placeholder="字段名，如 title" value={key} onChange={e => setKey(e.target.value)} />
+        <button className="btn btn-sm" disabled={!addable} onClick={() => {setData({ ...data,[name]:'' }); setKey('')}}>添加字段</button>
       </div>
-      {typeof data[k] === 'object' ? <>
-        <button className="btn btn-sm" onClick={() => setJson(k)}>编辑结构化数据</button>
-        {data[k] !== null && <Values data={data[k] as Fields} />}
-      </> : <Scalar name={k} value={data[k]} update={v => setData({...data,[k]:v})} />}
-    </div>)}
-    <div className="sf-row">
-      <input className="sf-spacer" aria-label="新字段名称" placeholder="字段名，如 title" value={key} onChange={e => setKey(e.target.value)} />
-      <button className="btn btn-sm" disabled={!addable} onClick={() => {setData({...data,[name]:''}); setKey('')}}>添加字段</button>
-    </div>
+    </details>
   </div>
 }
 
 const names:Record<string,string> = {
+  coverage:'来源覆盖', editorialRef:'采编记录标识', decisions:'选题决定',
+  needsRevision:'需修改', providerBilling:'模型用量', previewDigest:'预览标识', previewBytes:'预览大小',
+  draftCount:'稿件数', feedProof:'订阅凭证', sourceKey:'来源编号', updated_label:'网页时间说明', visibility:'可读范围',
+  method:'采编方法', topic:'事件标题', action:'操作', object:'涉及对象', occurred:'发生日期', region:'地区', genre:'领域',
   editorial:'采编结果', receipts:'稿库回执', created:'新建数', reused:'复用数', gaps:'缺口', zeroReason:'零稿原因',
   approved:'通过核对', qualified:'合格数', returned:'待返修', story:'事件', draft:'稿件', paragraphs:'段落',
   reason:'原因', history:'历史', status:'状态', tags:'标签', images:'配图', review:'审核', cards:'选题', source:'来源',
@@ -122,14 +139,14 @@ const sensitive = /passwd|password|cookie|secret|token|authorization|api[-_]?key
 const assetPath = (id: unknown) => typeof id === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id)
   ? '/api/sku-library/assets/'+id+'/original' : ''
 
-function ImageResult({url, title}: {url:string; title:string}) {
+function ImageResult({ url, title }: { url:string; title:string }) {
   const [unavailable, fail] = useState(false)
   return <figure className="sf-result-image">
     {unavailable
       ? <p>原件暂不可用，请检查当前账号和素材授权。</p>
       : <a href={url} target="_blank" rel="noreferrer" aria-label={'打开'+title+'原图'}>
-          <img src={url} alt={title} loading="lazy" onError={() => fail(true)}/>
-        </a>}
+        <img src={url} alt={title} loading="lazy" onError={() => fail(true)}/>
+      </a>}
     <figcaption className="sf-row">
       <span className="sf-spacer">{title}</span>
       {unavailable ? <button type="button" className="btn btn-sm" onClick={() => fail(false)}>重新加载</button> :
@@ -138,7 +155,7 @@ function ImageResult({url, title}: {url:string; title:string}) {
   </figure>
 }
 
-export function RunResult({data}: {data:Fields}) {
+export function RunResult({ data }: { data:Fields }) {
   const picture = assetPath(data.memeAssetId)
   const enhanced = assetPath(data.enhancedAssetId)
   const issues = Array.isArray(data.issues) ? data.issues.filter((value): value is string => typeof value === 'string') : []
@@ -160,11 +177,13 @@ export function RunResult({data}: {data:Fields}) {
   </div>
 }
 
-export function Values({data}: {data:Fields}) {
+export function Values({ data }: { data:Fields }) {
   const entries = Object.entries(data)
   const identifiers = entries.filter(([key,value])=>typeof value==='string'&&/^[a-f0-9-]{24,64}$/i.test(value)&&
-    !sensitive.test(key)&&/(?:id|digest|sha256|hash)$/i.test(key))
-  const display=entries.filter(entry=>!identifiers.includes(entry))
+    !sensitive.test(key)&&/(?:id|digest|sha256|hash|^editorialRef$)$/i.test(key))
+  const order=['title','body','platform','preview']
+  const rank=(key:string)=>order.includes(key)?order.indexOf(key):order.length
+  const display=entries.filter(entry=>!identifiers.includes(entry)).sort(([a],[b])=>rank(a)-rank(b))
   const enhanced = assetPath(data.enhancedAssetId)
   const captioned = assetPath(data.memeAssetId)
   const manuscript = typeof data.manuscriptId === 'string' ? data.manuscriptId : ''
@@ -179,14 +198,16 @@ export function Values({data}: {data:Fields}) {
       const title = Object.hasOwn(names,key) ? names[key] : caption(key)
       if (sensitive.test(key)) return <p key={key}>敏感字段已隐藏</p>
       if (value && typeof value === 'object') return <Group key={key} title={title} data={value as Fields} />
-      return <div key={key}><small>{title}</small> <span>{typeof value === 'boolean' ? (value ? '是' : '否') : scalarText(value) || '—'}</span></div>
+      const text=key==='platform' && isChannel(value) ? channels[value].label :
+        typeof value === 'boolean' ? (value ? '是' : '否') : scalarText(value)
+      return <div key={key} className={key==='body'?'sf-output-body':''}><small>{title}</small> <span>{text || '—'}</span></div>
     })}
     {!!identifiers.length&&<details><summary>编号与摘要 · {identifiers.length}</summary>
-      {identifiers.map(([key,value])=><p key={key}>{caption(key)} · {scalarText(value)}</p>)}
+      {identifiers.map(([key,value])=><p key={key}>{names[key] || caption(key)} · {scalarText(value)}</p>)}
     </details>}
   </div>
 }
-function Group({title,data}: {title:string; data:Fields}) {
+function Group({ title,data }: { title:string; data:Fields }) {
   const [show,setShow] = useState(false)
   return <details onToggle={e => setShow(e.currentTarget.open)}>
     <summary>{title} · {Object.keys(data).length}</summary>
@@ -194,7 +215,7 @@ function Group({title,data}: {title:string; data:Fields}) {
   </details>
 }
 
-export function Impact({graph,plugins,snapshot}: {graph:Graph; plugins:Plugins; snapshot?:Snapshot}) {
+export function Impact({ graph,plugins,snapshot }: { graph:Graph; plugins:Plugins; snapshot?:Snapshot }) {
   const effects = impact(graph,plugins,snapshot?.nodes)
   const permissions = [...new Set(effects.flatMap(e => e.permissions))]
   const writes = writeLabels(effects, plugins)

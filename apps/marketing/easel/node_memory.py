@@ -28,7 +28,7 @@ STATES = {
     "replaced": "已替代",
     "forgotten": "已遗忘",
 }
-Stage = Literal["all", "research", "production", "review", "evaluation"]
+Stage = Literal["all", "routing", "research", "production", "review", "evaluation"]
 
 
 class Proposal(BaseModel):
@@ -43,6 +43,7 @@ class Proposal(BaseModel):
     counterexample: str = Field(default="", max_length=600)
     conditions: str = Field(default="", max_length=400)
     exceptions: str = Field(default="", max_length=400)
+    flowId: str = Field(default="", pattern=r"^(?:[0-9a-f]{32})?$")
     workId: str = Field(default="", max_length=180)
     branch: str = Field(default="", max_length=180)
     purpose: Stage = "all"
@@ -171,6 +172,10 @@ def reason(item, purpose, now):
     return ""
 
 
+def scope(item):
+    return tuple(item.get(k, "") for k in ("flowId", "workId", "branch"))
+
+
 def conflicts(item, rows):
     if item["kind"] in ("episode", "counterexample"):
         return []
@@ -183,6 +188,8 @@ def conflicts(item, rows):
         and other["subject"].casefold() == item["subject"].casefold()
         and other["bindingGeneration"] == item["bindingGeneration"]
         and max(item["start"], other["start"]) < min(item["end"], other["end"])
+        and other.get("flowId", "") == item.get("flowId", "")
+        and (item["kind"] != "preference" or scope(item) == scope(other))
         and all(not item[k] or not other[k] or item[k] == other[k] for k in ("workId", "branch"))
         and (item["purpose"] == other["purpose"] or "all" in (item["purpose"], other["purpose"]))
     ]
@@ -233,7 +240,7 @@ def listing(db, account):
                 recovery = replacement(db, account, item)
             except HTTPException:
                 recovery = None
-            item = {k: item[k] for k in ("id", "revision", "status", "bindingGeneration", "start", "end")}
+            item = {k: item[k] for k in ("id", "revision", "status", "bindingGeneration", "start", "end", "flowId") if k in item}
             if recovery:
                 item["recovery"] = recovery
             for event in history:
@@ -280,6 +287,8 @@ def change(db, account, data, key=None, *, immediate=False, feedback=None):
     if data.bindingGeneration != gen:
         raise HTTPException(409, "账号绑定已变化，请重新读取经验")
     body = data.model_dump(mode="json")
+    if body.get("flowId") == "":
+        body.pop("flowId")  # Preserve signatures from before workflow scoping.
     if feedback:
         body["feedbackRef"] = feedback
     command = str(data.commandId)
@@ -300,6 +309,8 @@ def change(db, account, data, key=None, *, immediate=False, feedback=None):
             prior = one(db, account, str(data.supersedes))
             if prior["status"] != "active" or prior["bindingGeneration"] != gen or prior["kind"] != data.kind:
                 raise HTTPException(409, "只能替代同代次同类生效记录")
+            if scope(prior) != scope(body) or prior["purpose"] != data.purpose:
+                raise HTTPException(409, "仅能替代同一范围和阶段的经验。单篇例外请保留原偏好")
             body["priorRevision"] = prior["revision"]
         if data.assetId:
             body["assetVersion"] = verify_source(db, account, body, data.purpose)
@@ -381,11 +392,14 @@ def read(db, account, ref, purpose):
     return "；".join(parts)
 
 
-def select(db, account, purpose, work, branch, query, budget, gen, pinned=None):
+def select(db, account, purpose, work, branch, query, budget, gen, pinned=None, flow_id=""):
     choices, omitted = [], []
     terms = set(re.findall(r"[\w-]+", query.casefold()))
     now = time.time()
+    preferences = {}
     for item in records(db, account):
+        if item.get("flowId") and item["flowId"] != flow_id:
+            continue
         if item["status"] == "forgotten":
             continue
         ref = dict(
@@ -414,7 +428,23 @@ def select(db, account, purpose, work, branch, query, budget, gen, pinned=None):
             fragment=item.get("fragment"),
             hits=hits,
         )
-        choices.append(((item["kind"] in ("fact", "preference"), hits, bool(item["workId"])), ref))
+        priority = 0
+        if item["kind"] == "preference":
+            # A narrower preference shadows its default only while usable in this exact context.
+            priority = (4 if item["branch"] else 2 if item["workId"] else 0) + bool(item.get("flowId"))
+            subject = item["subject"].casefold()
+            previous = preferences.get(subject)
+            if previous:
+                if priority <= previous[0]:
+                    omitted.append({**ref, "reason": "已采用更具体的偏好"})
+                    continue
+                choices.remove(previous[1])
+                omitted.append({**previous[1][1], "reason": "已采用更具体的偏好"})
+            ref["appliesTo"] = "本篇" if item["branch"] else "本工作" if item["workId"] else "本栏目" if item.get("flowId") else "本账号"
+        entry = ((item["kind"] in ("fact", "preference"), priority, hits, bool(item["workId"])), ref)
+        if item["kind"] == "preference":
+            preferences[subject] = (priority, entry)
+        choices.append(entry)
     choices.sort(key=lambda pair: pair[0], reverse=True)
     omitted.extend({**r, "reason": "超出本阶段经验条数"} for _, r in choices[budget:])
     return [r for _, r in choices[:budget]], omitted

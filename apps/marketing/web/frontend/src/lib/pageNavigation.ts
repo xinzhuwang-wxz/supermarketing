@@ -31,6 +31,7 @@ export const definitions = {
   chat: { label: '对话', icon: 'IconChat', group: '日常工作', section: 'sidebar',
     scope: 'workspace', modelSetup: true, view: 'shell' },
   ideas: { label: '选题库', icon: 'IconIdea', group: '内容与发布', section: 'workbench',
+    aliases: '选题与活动 活动与信号 经营信号 选题线索 活动简报 内容策略与周计划 候选匹配',
     quick: 3, quickLabel: '选题与活动', scope: 'managed', view: 'shell' },
   publish: { label: '发布中心', icon: 'IconPublish', group: '内容与发布', section: 'workbench',
     aliases: '手动发布 人工审核发布', scope: 'managed', remount: true, view: 'shell' },
@@ -73,7 +74,14 @@ export const extensionPages = pages.filter(item => item.section === 'extension')
 
 type TaskDestination = {
   page: 'ideas' | 'outputs' | 'improvements'
-  campaign?: string; signal?: string; work?: string; run?: string; version?: string; publication?: string; shot?: string
+  campaign?: string
+  signal?: string
+  work?: string
+  run?: string
+  version?: string
+  publication?: string
+  shot?: string
+  focus?: 'delivery'
 }
 
 /** Resolve exact object IDs. A link never selects an operating account. */
@@ -83,16 +91,30 @@ export function taskDestination(hash: string): TaskDestination | undefined {
     const shot = hash.slice('#/outputs?shot='.length)
     return uuid.test(shot) ? { page: 'outputs', shot } : undefined
   }
-  const [prefix, page, kind, ...parts] = hash.split('/')
+  const delivery = hash.endsWith('?focus=delivery')
+  const path = delivery ? hash.slice(0, -'?focus=delivery'.length) : hash
+  const [prefix, page, kind, ...parts] = path.split('/')
+  if (delivery && (page !== 'ideas' || kind !== 'campaign' || parts.length !== 3)) return
   if (prefix !== '#' || parts.length < 1 || parts.length > 3 || !parts.every(id => uuid.test(id))) return
   const [id, work, child] = parts
   if (page === 'ideas' && kind === 'signal') return { page, signal: id, work, run: child }
   if (page === 'ideas' && kind === 'compose' && work && child) return { page, campaign: id, work, run: child }
-  if (page === 'ideas' && kind === 'campaign') return { page, campaign: id, work, version: child }
+  if (page === 'ideas' && kind === 'campaign') {
+    return delivery ? { page, campaign: id, work, version: child, focus:'delivery' } : { page, campaign: id, work, version: child }
+  }
   if (page === 'improvements' && kind === 'publication' && !work) return { page, publication: id }
 }
 
+export function librarySection(hash:string) {
+  switch(hash){
+    case '#/outputs?section=booking': return 'booking'
+    case '#/outputs?section=capture': return 'capture'
+    case '#/outputs?section=rights': return 'rights'
+  }
+}
+
 export function pageFromHash(hash: string) {
+  if(librarySection(hash))return 'outputs'
   const target = taskDestination(hash)
   if (target) return target.page
   return pages.find(({ page }) => hash === '#/' + page || hash === '#/' + page + '/')?.page

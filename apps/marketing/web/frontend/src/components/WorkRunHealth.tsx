@@ -1,3 +1,4 @@
+import { formatFen } from '../lib/money'
 import { localMoment } from '../lib/localMoment'
 import './WorkRunHealth.css'
 import RecoveryHealth from './RecoveryHealth'
@@ -72,12 +73,13 @@ type Snapshot = {
 }
 const names:Record<string,string>={ work:'制作工作',model:'模型请求',simulation:'模拟请求',render:'本机渲染',channel:'渠道排期',schedule:'调度轮次',copy:'文案',other:'其他步骤',flow:'工作流' }
 const advice:Record<string,string>={
+  needs_image:'等待补图，请到原工作「计划与版本」补答',
   ready:'前置步骤已满足，打开工作核对领取条件',claimed:'已领取，等待派发',
-  stopped:'制作已停止，请核对后续安排',dispatching:'正在派发，等候渠道回执',delivery:'任务已完成，投递回执待核实',
+  stopped:'制作已停止，请核对后续安排',dispatching:'提交中，等待平台确认',delivery:'任务已完成，送达待核实',
   window:'排期时间不完整，请核查原窗口',
-  unknown:'结果待确认，先查原请求',returned:'执行器已返回，请核查原回执',expired:'领取已过期，核查结果后接管',
+  unknown:'结果待确认，先查提交记录',returned:'已收到结果，请核查',expired:'领取已过期，核查结果后接管',
   reclaim:'领取已过期，尚未派发，可重新领取',late:'原件待接管，请核对后采用',invoice:'费用待登记，请核对原账单',
-  fee:'费用待核实，请查原请求',paused:'已暂停，核对条件后恢复',allocation:'分配或截止已变化，请重评资源',
+  fee:'费用待核实，请查对应账单',paused:'已暂停，核对条件后恢复',allocation:'分配或截止已变化，请重评资源',
   brief:'简报变化，暂停后重新匹配',handoff:'待人工交接',stopping:'已请求停止，待确认结果',missed:'错过执行窗口，请核对排期',
   waiting:'等待确认，请查看原步骤',failed:'执行失败，先核查原记录',queued:'已排队，等待执行',running:'执行中，查看进度',
 }
@@ -143,7 +145,7 @@ function PressureList({ data,selected,select }:{ data:Snapshot;selected?:Pressur
 }
 function amount(count?:number,fees?:number){
   if(count==null)return '账单笔数未知'
-  return count ? count+' 笔 · '+fees+' 分' : '暂无已核账单'
+  return count ? count+' 笔 · '+formatFen(fees) : '暂无已核账单'
 }
 function capacity(slot:Slot){
   return '本号 '+slot.own+' · 本机 '+slot.used+(slot.limit===null?'（未设并发上限）':' / '+slot.limit)+(slot.blocked?' · 暂停新派发':'')
@@ -220,15 +222,15 @@ export default function WorkRunHealth({ close,busy }:{ close:()=>boolean;busy:bo
     <div className="sm-actions run-health-head">
       <h3>运行与费用</h3>
       <button type="button" className="sm-btn" disabled={loading} onClick={()=>void load()}>刷新运行记录</button>
-      {loading&&<span role="status">正在读取本机账本…</span>}
-      {data&&<span className="foot-note">账号 {data.accountId.slice(0,8)} · {data.generation?'绑定第 '+data.generation+' 代':'未绑定'} · {localMoment(data.checkedAt)}</span>}
+      {loading&&<span role="status">正在读取任务与费用…</span>}
+      {data&&<span className="foot-note">当前账号 · {data.generation?'已绑定':'未绑定'} · {localMoment(data.checkedAt)}</span>}
     </div>
     {error&&<p role="alert">当前无法读取运行记录。{data?'显示上次读取的结果，请刷新后再处理。':'请稍后刷新。'}</p>}
     {snapshot&&!snapshot.selected&&<p className="settings-message">请先在工作台选择经营账号。</p>}
     {data&&<>
       {!!data.issues.length&&<p role="alert">{data.issues.map(k=>names[k]).join('、')}的记录暂不可读，以下结果不完整。</p>}
-      {!!data.otherBindings&&<p className="foot-note">另有 {data.otherBindings} 条其他绑定代次的记录，未计入本号结果。本机并发仍含其占用。</p>}
-      {data.frozen&&<p role="alert">恢复对账期间已暂停新派发。请从原工作核查外部回执。</p>}
+      {!!data.otherBindings&&<p className="foot-note">另有 {data.otherBindings} 条重新绑定前的记录，未计入本号结果，仍可能占用本机名额。</p>}
+      {data.frozen&&<p role="alert">恢复对账期间已暂停新派发。请回原工作核查平台结果。</p>}
       <PressureList data={data} selected={selected} select={selectBucket}/>
       {selected&&<div className="run-next" role="status">
         <strong>筛选中 · {groupName(selected)} · {selected.total} 条</strong>
@@ -246,28 +248,29 @@ export default function WorkRunHealth({ close,busy }:{ close:()=>boolean;busy:bo
         </button>)}
       </div>
       <details className="run-cost">
-        <summary>本机并发与本号账单{data.slots&&' · 模型待核 '+data.pending+' 笔'}
+        <summary>本机名额与账号账单{data.slots&&' · 模型待核 '+data.pending+' 笔'}
           {data.slots?.model.blocked&&' · 模型暂停派发'}{data.slots?.render.blocked&&' · 渲染暂停派发'}</summary>
         {data.slots&&<>
-          <p>模型并发　{capacity(data.slots.model)}</p>
-          <p>渲染并发　{capacity(data.slots.render)}</p>
+          <p>模型名额　{capacity(data.slots.model)}</p>
+          <p>渲染名额　{capacity(data.slots.render)}</p>
           <p>模型核账　{amount(data.billed,data.fees)} · 模拟制作 {data.simulations??'未知'} 笔另计</p>
-          {!!data.pending&&<p>待核 {data.pending} 笔 · {data.unbounded===data.pending?'预留金额未知':'已知预留 '+data.reserved+' 分'}{data.unbounded?' · '+data.unbounded+' 笔未登记上限':''}</p>}
+          {!!data.pending&&<p>待核 {data.pending} 笔 · {data.unbounded===data.pending?'预留金额未知':'已知预留 '+formatFen(data.reserved)}
+            {data.unbounded?' · '+data.unbounded+' 笔未登记上限':''}</p>}
         </>}
         {data.channelFees&&<>{(['live','simulation'] as const).map(k=>
           <p key={k}>{k==='live'?'真实渠道':'模拟渠道'}　{amount(data.channelFees![k].billed,data.channelFees![k].fees)}</p>)}</>}
-        <p className="foot-note">并发按本机占用统计，未核实的请求可能仍占额度。账单按本号制作请求和渠道操作分别统计，含未登记绑定代次的旧记录。</p>
+        <p className="foot-note">待核实的任务仍可能占用名额。制作和渠道账单分开统计，含绑定信息缺失的旧记录。</p>
       </details>
       <div className="health-filter" role="group" aria-label="筛选运行记录">
-        <input type="search" className="sm-field" placeholder="类型、状态或编号" aria-label="查找后台运行" value={query} onChange={(e)=>{setQuery(e.target.value);setLimit(10)}}/>
+        <input type="search" className="sm-field" placeholder="类型、状态或编号" aria-label="查找任务记录" value={query} onChange={(e)=>{setQuery(e.target.value);setLimit(10)}}/>
         {[['all','全部'],['blocked','待处理'],['human','待人工'],['failed','失败'],['fees','待核费用']].map(([key,label])=>
           <button key={key} type="button" className="sm-btn" aria-pressed={key===filter} onClick={()=>choose(key)}>{label} {groups[key].length}</button>)}
       </div>
       {filter==='queue'&&<p className="foot-note">调度轮从开轮算起，工作流从创建算起，渠道排期从到期算起。制作步骤从加入队列算起，领取后另列。</p>}
-      {filter==='fees'&&<p className="foot-note">按原请求或渠道操作列出，含模拟记录。报价与预留金额均未计入实付。</p>}
+      {filter==='fees'&&<p className="foot-note">按制作任务或平台提交列出，含模拟记录。报价与预留金额均未计入实付。</p>}
       {!visible.length&&<p className="foot-note">{data.issues.length?'已读取的记录中暂无匹配项。':'当前筛选下没有待处理或在途记录。'}</p>}
       {visible.slice(0,limit).map((row,index)=><article tabIndex={-1} ref={index===0?firstRecord:undefined} key={row.kind+row.id+(row.requestId||'')} className="settings-field health-row">
-        <div className="settings-field-label">{row.kind==='simulation'||row.mode==='local'||row.mode==='plan'?'':modes[row.mode]}{names[row.kind]}<div className="foot-note" title={row.requestId||row.id}>{(row.requestId||row.id).slice(0,8)}{row.revision?' · v'+row.revision:''}</div></div>
+        <div className="settings-field-label">{row.kind==='simulation'||row.mode==='local'||row.mode==='plan'?'':modes[row.mode]}{names[row.kind]}<div className="foot-note">第 {index+1} 条{row.revision?' · v'+row.revision:''}</div></div>
         <div className="settings-field-body">
           <div className="run-facts">
             <p>{statusAdvice(row)||'请核查运行记录'}</p>
@@ -276,17 +279,18 @@ export default function WorkRunHealth({ close,busy }:{ close:()=>boolean;busy:bo
             </p>}
             {row.status==='queued'&&<p className="foot-note">{row.waitSeconds==null?'等待起点未知':'已等待 '+elapsed(row.waitSeconds)}</p>}
             <details className="run-detail"><summary>记录详情</summary>
-              {row.drafts!=null&&<p className="foot-note">{row.deliveries!=null?'投递回执 '+row.delivered+' / '+row.deliveries+' · ':''}稿库回执 {row.drafts} 篇</p>}
+              {row.drafts!=null&&<p className="foot-note">{row.deliveries!=null?'确认送达 '+row.delivered+' / '+row.deliveries+' · ':''}已入稿库 {row.drafts} 篇</p>}
               {row.unbilled&&!['fee','invoice'].includes(row.status)&&<p className="foot-note">费用待核对</p>}
-              {row.quote!=null&&<p className="foot-note">渠道报价 {row.quote} 分 · 实际金额待核</p>}
+              {row.quote!=null&&<p className="foot-note">渠道报价 {formatFen(row.quote)} · 实际金额待核</p>}
               <p className="foot-note">{row.resources?.length?row.resources.map(k=>names[k]).join('、')+' · ':''}
-                {row.bindingGeneration==null?'未登记绑定代次':'绑定第 '+row.bindingGeneration+' 代'}
-                {row.generation?' · 领取第 '+row.generation+' 代':''}</p>
-              {!row.href&&<p className="foot-note">缺少原入口 · {row.requestId||row.id}</p>}
+                {row.bindingGeneration==null?'原绑定信息缺失':row.bindingGeneration===data.generation?'当前绑定':'原绑定已变化'}
+                {row.generation?' · 步骤版本 '+row.generation:''}</p>
+              {!row.href&&<p className="foot-note">暂时无法定位原任务</p>}
+              <details><summary>操作编号</summary><code>{row.requestId||row.id}</code></details>
             </details>
           </div>
           {row.href&&<button type="button" className="sm-btn" disabled={busy||error||loading} onClick={()=>open(row)}>
-            {row.requestId?'核查原请求':row.kind==='channel'?'打开原排期':row.kind==='work'?'打开原工作':row.kind==='schedule'?'核对原调度':'查看原运行'}
+            {row.requestId?'查询制作结果':row.kind==='channel'?'打开原排期':row.kind==='work'?'打开原工作':row.kind==='schedule'?'核对原调度':'查看原运行'}
           </button>}
         </div>
       </article>)}

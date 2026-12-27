@@ -52,13 +52,13 @@ SOURCE_IMAGES = {FRONTEND + "src/assets/mark.svg"} | {FRONTEND + "public/" + f f
 # Upstream assets and reviewed screenshots of fictional accounts.
 BINARY_ASSETS = {
     "docs/assets/workflow.png":
-        "ee8182bfd053e8446a27769209d56df27291dd1a20a6630625c9a44bfa27454c",
+        "02e52dadc4cf2a14f9259a50d5d97e879f549ab8764bffe94927c8af3ab841f7",
     "docs/assets/studio.png":
-        "9222725ea83e22536552f91d1cee371dd7830f5568c808f077c0e8817adb1abb",
+        "08d587b1b650da25e6b4a892408a68ef3d713c7f2871e7729f1ff5bbae2f983f",
     "docs/assets/workspace.png":
-        "7003897bf5020856e793cadf32a0da811cbde2f575c845d6512836ffe2748dfc",
+        "2e97a5344e1a455e8375311e4a6378656a34d1363564954d043ccf7f43cd9f2b",
     "docs/assets/work-mobile.png":
-        "4b276c1d7bd2183b8570f7c719ea52f2a9afe85ee260e8d4a49563009ac8237d",
+        "342d5bcaf82980606a28d6de85d3fdc70ae0347c44b5410828452a0a1f32a766",
     "apps/web/public/apple-touch-icon.png":
         "30a68c6871fc3974968cd285c63c42ddc80aa0e4d37a349cb4dbe824fa52ab92",
     "apps/web/public/icon-192.png":

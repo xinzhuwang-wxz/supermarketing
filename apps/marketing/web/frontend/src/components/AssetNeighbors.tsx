@@ -1,13 +1,26 @@
+import { batchTitle } from './libraryModel'
 import { useEffect, useState } from 'react'
 import { ApiError, request } from '../lib/api'
 import type { Knowledge } from './AssetKnowledge'
 import './AssetNeighbors.css'
 
 export type Neighbor = {
-  id: string; name: string; mime: string; sku: string; variant: string; use: string; batch?: string
+  id: string
+  name: string
+  mime: string
+  sku: string
+  variant: string
+  use: string
+  batch?: string
   comparison: { mode:'picture'|'evidence'; usage:'production'|'research'; method:string; sourceFragment:number|null; digest:string }
-  assetVersion: number; accessVersion: string; score: number; fragment: number | null
-  colors?: number; layout?: number; exactBytes?: boolean; sharedPurpose?: boolean
+  assetVersion: number
+  accessVersion: string
+  score: number
+  fragment: number | null
+  colors?: number
+  layout?: number
+  exactBytes?: boolean
+  sharedPurpose?: boolean
   position?: { region: number[] | null; seconds: number[] | null; text: string }
 }
 
@@ -28,8 +41,17 @@ type Filters = {
 }
 export type NeighborView = Filters & { cursors: string[] }
 type Batch = Filters & {
-  viewer: string | null; generation: number | null; assetId: string; assetVersion: number; accessVersion: string
-  method: string; compared: number; skipped: number; next: string | null; rows: Neighbor[]; reason?: string
+  viewer: string | null
+  generation: number | null
+  assetId: string
+  assetVersion: number
+  accessVersion: string
+  method: string
+  compared: number
+  skipped: number
+  next: string | null
+  rows: Neighbor[]
+  reason?: string
 }
 
 function percentage(score: number) {
@@ -60,7 +82,7 @@ function Preview({ row, viewer, generation }: { row: Neighbor; viewer: string|nu
     return <span className="neighbors-format" aria-hidden="true">{unavailable ? '无预览'
       : row.mime?.startsWith('video/') ? '视频' : row.mime?.startsWith('audio/') ? '音频' : '文件'}</span>
   }
-  const params = new URLSearchParams({accountId:viewer ?? '',assetVersion:String(row.assetVersion),accessVersion:row.accessVersion})
+  const params = new URLSearchParams({ accountId:viewer ?? '',assetVersion:String(row.assetVersion),accessVersion:row.accessVersion })
   if (generation !== null) params.set('bindingGeneration',String(generation))
   const path = window.location.pathname.replace(/\/index\.html$|\/$/g, '')
   return <img className="neighbors-thumb" loading="lazy" decoding="async" alt="" width={56} height={56}
@@ -112,18 +134,18 @@ function Search({ detail, fragment, busy, onOpen, initial, purpose, actionLabel 
     if (selected != null) params.set('fragment', String(selected))
     if (cursor) params.set('cursor', cursor)
     const endpoint = '/api/sku-library/assets/' + encodeURIComponent(asset.id) + '/neighbors?'
-    request<Batch>(endpoint + params, { signal }).then(batch => {
+    request<Batch>(endpoint + params, { signal }).then((batch) => {
       if (signal.aborted) return
       if (batch.viewer !== viewer || batch.generation !== generation || batch.assetId !== asset.id ||
           batch.assetVersion !== asset.version || batch.accessVersion !== accessVersion ||
           batch.mode !== mode || batch.usage !== usage || batch.sameVariant !== sameVariant ||
           batch.fragment !== selected || batch.rows.some(row =>
-            (usage === 'production' && row.use !== 'production') ||
+        (usage === 'production' && row.use !== 'production') ||
             (sameVariant && (row.sku !== asset.sku || row.variant !== asset.variant)))) {
         throw Error('检索结果与当前素材、权限或筛选条件不符，请重新打开原件。')
       }
       setResult(batch)
-    }).catch(cause => {
+    }).catch((cause) => {
       if (signal.aborted) return
       if (cause instanceof ApiError && [401, 403, 404, 409].includes(cause.status)) {
         setError('账号、权限或素材版本可能已变化，请重新打开原件核对。')
@@ -144,7 +166,7 @@ function Search({ detail, fragment, busy, onOpen, initial, purpose, actionLabel 
         onClick={() => { if (mode !== 'evidence') { setMode('evidence'); search() } }}>标注相近</button>
     </div>}
     {mode === 'evidence' && <select className="sm-field" aria-label="比较范围" disabled={busy}
-      value={target ?? ''} onChange={event => {
+      value={target ?? ''} onChange={(event) => {
         setTarget(event.target.value ? Number(event.target.value) : null)
         search()
       }}>
@@ -155,9 +177,9 @@ function Search({ detail, fragment, busy, onOpen, initial, purpose, actionLabel 
     <div className="neighbors-filters">
       {purpose ? <span>{purpose === 'production' ? '仅可制作' : '研究范围'}</span> :
         <label><input type="checkbox" checked={production} disabled={busy}
-          onChange={event => { setProduction(event.target.checked); search() }} />仅可制作</label>}
+          onChange={(event) => { setProduction(event.target.checked); search() }} />仅可制作</label>}
       <label><input type="checkbox" checked={sameVariant} disabled={busy}
-        onChange={event => { setSameVariant(event.target.checked); search() }} />仅同变体</label>
+        onChange={(event) => { setSameVariant(event.target.checked); search() }} />仅同变体</label>
     </div>
     <p className="neighbors-note">{mode === 'picture' ? '按颜色和构图比较' :
       viewer ? '按标注和本号采纳用途比较' : '按标注比较'}。本机按百分制评分，每批独立排序。</p>
@@ -165,7 +187,7 @@ function Search({ detail, fragment, busy, onOpen, initial, purpose, actionLabel 
     {loading && <p role="status">正在比较相近素材…</p>}
     {error && <div role="alert">{error} <button type="button" className="sm-btn"
       disabled={busy} onClick={() => search(cursors)}>重试检索</button>
-      {cursor && <button type="button" className="sm-btn" disabled={busy} onClick={()=>search()}>从第一批开始</button>}
+    {cursor && <button type="button" className="sm-btn" disabled={busy} onClick={()=>search()}>从第一批开始</button>}
     </div>}
     {(cursor || result?.next) && <div className="neighbors-pages">
       <button type="button" className="sm-btn" disabled={busy || !cursor}
@@ -182,18 +204,18 @@ function Search({ detail, fragment, busy, onOpen, initial, purpose, actionLabel 
       {result.reason && <p>{result.reason}</p>}
       {!result.rows.length && !result.reason && <p>{result.next ? '本批没有匹配素材，可继续查看下一批。' :
         production || sameVariant ? '本批没有匹配素材，可放宽筛选条件。' : '当前范围内没有相近素材。'}</p>}
-      {result.rows.map(item => {
+      {result.rows.map((item,index) => {
         const hint = clues(item)
         const peers = result.rows.filter(row=>row.name===item.name)
         const duplicateBatch = peers.some(row=>row.id!==item.id && row.batch===item.batch)
         return <button type="button" key={item.id} className="neighbors-row" disabled={busy}
-          onClick={() => onOpen(item, {mode,usage,sameVariant,fragment:selected,cursors})}>
+          onClick={() => onOpen(item, { mode,usage,sameVariant,fragment:selected,cursors })}>
           <Preview key={item.accessVersion} row={item} viewer={viewer} generation={generation}/>
           <span className="neighbors-copy">
             <span className="neighbors-title"><strong>{item.name}</strong>
               {!item.exactBytes && <span>{points(item.score)}</span>}
             </span>
-            {peers.length>1 && <span>{item.batch ? '批次 '+item.batch : '素材'}{duplicateBatch && ' · '+item.id.slice(0,8)}</span>}
+            {peers.length>1 && <span>{item.batch ? '批次 '+batchTitle(item.batch) : '素材'}{duplicateBatch && ' · 第 '+(index+1)+' 项'}</span>}
             <span>{[item.sku, item.variant, item.use === 'production' ? '可制作' : '仅内部研究'].filter(Boolean).join(' · ')}</span>
             {hint && <span>{hint}</span>}
             {item.position?.text && <span className="neighbors-excerpt">{item.position.text}</span>}

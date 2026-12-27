@@ -13,17 +13,17 @@ async function closeLink(id: string) {
 function openHandoff(source: string, variant: Pick<Variant, 'id' | 'revision'>) {
   const operationId = crypto.randomUUID().replaceAll('-', '')
   let closing: Promise<void> | undefined
-  const close = () => closing ??= closeLink(operationId).catch(error => {
+  const close = () => closing ??= closeLink(operationId).catch((error) => {
     closing = undefined
     throw error
   })
   const ready = request<Link>('/api/manuscripts/' + source + '/variants/' + variant.id + '/phone', {
     method:'POST', headers:{ 'Content-Type':'application/json' },
     body: JSON.stringify({ revision:variant.revision, confirmed:true, operationId }),
-  }).then(async link => {
+  }).then(async (link) => {
     if (link.id !== operationId) {
       if (/^[a-f0-9]{32}$/.test(link.id)) await closeLink(link.id)
-      throw Error('手机交接回执编号不一致')
+      throw Error('手机交接结果与本次稿件不符，请重新核对')
     }
     return link
   })
@@ -115,7 +115,7 @@ export default function PhoneHandoff({ source, variant }: { source: string; vari
   const video = variant.format === 'video' && mediaCount !== null && mediaCount > 0
   return <details className="ms-phone">
     <summary>扫码交给手机{video && ' · 播放或保存成片'}</summary>
-    <p>当前交接 v{variant.revision} · {mediaCount === null ? '素材数量待核对' : mediaCount + ' 项素材'}。只在可信 Wi-Fi 使用。持码人可通过局域网 HTTP 读取本版文案和附件。链接 10 分钟后失效，离开编辑页会关闭链接。</p>
+    <p>当前交接 v{variant.revision} · {mediaCount === null ? '素材数量待核对' : mediaCount + ' 项素材'}。链接有效 10 分钟，离开编辑页即关闭。持码人可以读取文案和附件，传输未加密，请仅在可信 Wi-Fi 下使用。</p>
     {video && <p>请在有效期内保存成片。大文件也可在下方下载交接包。</p>}
     {uncertain ? <button className={button} disabled={busy} onClick={() => revoke()}>重试关闭原链接</button> : !link ? <button className={button} disabled={busy} onClick={start}>{busy?'生成中…':'确认在可信网络生成二维码'}</button> :
       <div className="ms-phone-code">

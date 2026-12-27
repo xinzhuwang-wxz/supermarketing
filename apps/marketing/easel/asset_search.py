@@ -5,6 +5,10 @@ from hashlib import sha256
 import json
 from threading import Lock
 from unicodedata import normalize
+from uuid import UUID
+
+from fastapi import HTTPException
+from pydantic import BaseModel, ConfigDict, Field
 
 METHOD = "annotation-bigram-v1"
 # Bounded, process-local. Different workspaces and restored snapshots are keyed
@@ -14,6 +18,52 @@ _lock = Lock()
 _MAX_CHARS = 32768
 _MAX_ENTRIES = 1024
 _MAX_POSTINGS = 65536
+
+
+TRIAL = "annotation-character-v2"
+
+
+class Change(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    commandId: UUID
+    accountId: UUID
+    bindingGeneration: int = Field(ge=0)
+    expected: int = Field(ge=0)
+    enable: bool
+
+
+def setup(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS asset_index_choice(
+        command TEXT PRIMARY KEY, account TEXT, generation INTEGER, revision INTEGER,
+        enabled INTEGER, expires INTEGER, UNIQUE(account,generation,revision))""")
+
+
+def choice(db, account, generation):
+    row = db.execute(
+        """SELECT revision,enabled AND expires > unixepoch(),expires FROM asset_index_choice
+        WHERE account=? AND generation=? ORDER BY revision DESC LIMIT 1""",
+        (account, generation),
+    ).fetchone()
+    return dict(method=TRIAL if row and row[1] else METHOD,
+                revision=row[0] if row else 0, expires=row[2] if row and row[1] else None)
+
+
+def change(db, account, generation, command):
+    previous = db.execute(
+        "SELECT account,generation,revision,enabled FROM asset_index_choice WHERE command=?",
+        (str(command.commandId),),
+    ).fetchone()
+    if previous:
+        if tuple(previous) != (account, generation, command.expected + 1, command.enable):
+            raise HTTPException(409, "操作编号已用于另一项索引选择")
+    else:
+        if choice(db, account, generation)["revision"] != command.expected:
+            raise HTTPException(409, "索引已切换，请刷新后再操作")
+        db.execute(
+            "INSERT INTO asset_index_choice VALUES(?,?,?,?,?,unixepoch()+3600)",
+            (str(command.commandId), account, generation, command.expected + 1, command.enable),
+        )
+    return choice(db, account, generation)
 
 
 def words(text):
@@ -44,25 +94,48 @@ def active(records, version):
     return [item for item in result if item["version"] not in replaced]
 
 
-def _grams(term):
+def _grams(term, method):
+    if method == TRIAL:
+        yield from map(hash, term)
+        return
     for i in range(len(term) - 1):
         yield hash(term[i:i + 2])
 
 
-def _index(records, version):
+def _index(records, version, method):
     postings = {}
     for item in active(records, version):
         for token in words(item["kind"] + " · " + item["text"]):
-            for gram in _grams(token):
+            for gram in _grams(token, method):
                 postings.setdefault(gram, set()).add(item["version"])
     return postings
 
 
-def _candidates(records, version, terms):
-    grams = {gram for term in terms for gram in _grams(term)}
+def _stamp(records, version, method):
+    if method != METHOD:
+        return sha256(method.encode() + _stamp(records, version, METHOD)).digest()
+    return sha256(json.dumps([version, [tuple(r) for r in records]], ensure_ascii=False).encode()).digest()
+
+
+def version(db, asset, account=None, generation=None, *, rebuild=False):
+    method = choice(db, account, generation)["method"]
+    records = rows(db, asset["id"])
+    stamp = _stamp(records, asset["version"], method)
+    if rebuild:
+        # Warm the same bounded index as ordinary searches. Large ledgers still
+        # use the authoritative scan and must not claim a materialized index.
+        with _lock:
+            _indexes.pop(stamp, None)
+        _candidates(records, asset["version"], ("标注",), method)
+    with _lock:
+        return {"method": method, "digest": stamp.hex(), "indexed": stamp in _indexes}
+
+
+def _candidates(records, version, terms, method):
+    grams = {gram for term in terms for gram in _grams(term, method)}
     if not records or not grams or sum(len(body) for _, body in records) > _MAX_CHARS:
         return None, "ledger"
-    stamp = sha256(json.dumps([version, [tuple(r) for r in records]], ensure_ascii=False).encode()).digest()
+    stamp = _stamp(records, version, method)
     with _lock:
         cached = _indexes.get(stamp)
         if cached is not None:
@@ -71,7 +144,7 @@ def _candidates(records, version, terms):
         # Serve the rebuilding request from the ledger. A restart, correction or
         # withdrawal follows this same path, even when version numbers repeat.
         try:
-            postings = _index(records, version)
+            postings = _index(records, version, method)
             with _lock:
                 _indexes[stamp] = postings, sum(map(len, postings.values()))
                 size = sum(weight for _, weight in _indexes.values())
@@ -93,7 +166,8 @@ def lookup(db, asset, account, generation, terms, usage):
     current = sku.allow(db, key, usage or "research", account)
     access = asset_knowledge.access_version(db, current)
     records = rows(db, key)
-    candidates, source = _candidates(records, current["version"], terms)
+    method = choice(db, account, generation)["method"]
+    candidates, source = _candidates(records, current["version"], terms, method)
     ratings = asset_knowledge.assessments(db, key, account, generation)
     purposes = [
         {field: rating[field] for field in ("purpose", "usage", "decision", "revision", "fragment")}
@@ -114,5 +188,5 @@ def lookup(db, asset, account, generation, terms, usage):
             summary = {field: rating[field] for field in ("purpose", "usage", "decision", "revision", "fragment")}
             if summary not in purposes:
                 purposes.append(summary)
-    return dict(method=METHOD, source=source, assetVersion=current["version"],
+    return dict(method=method, source=source, assetVersion=current["version"],
                 accessVersion=access, fragments=hits, purposes=purposes)

@@ -47,7 +47,9 @@ HEADERS = {
 }
 LABELS = {**{v["name"]: k for k, v in METRICS.items()}, "阅读": "views", "曝光": "impressions",
           "有效问题": "valid_questions", "粉丝": "followers", "互动次数": "engagement_rate"}
-WIDE = {"阅读量": "views", "曝光量": "impressions", "有效问题数": "valid_questions",
+WIDE = {"播放量": "plays", "点赞量": "work_likes", "收藏量": "saves",
+        "实际成本": "cost_fen", "实际收入": "revenue_fen",
+        "阅读量": "views", "曝光量": "impressions", "有效问题数": "valid_questions",
         "账号粉丝数": "followers", "互动次数": "engagement_rate"}
 DATES = ("windowStart", "windowEnd", "observedAt", "sourceReceivedAt")
 

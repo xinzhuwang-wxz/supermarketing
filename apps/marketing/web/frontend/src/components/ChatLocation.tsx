@@ -11,11 +11,12 @@ const post = (object: ChatObject, signal: AbortSignal) => ({
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(object.ref), signal,
 })
 
-export default function ChatLocation({ target, disabled, account, selected }: {
+export default function ChatLocation({ target, disabled, account, selected, previous = [] }: {
   target: (signal: AbortSignal) => Promise<ChatObject>
   disabled: boolean
   account: string
   selected?: string
+  previous?: string[]
 }) {
   const [open, setOpen] = useState(false)
   const [object, setObject] = useState<ChatObject>()
@@ -67,17 +68,28 @@ export default function ChatLocation({ target, disabled, account, selected }: {
       if (signal.aborted) return
       setObject(owner)
       const selection = value ?? selected
+      let available = choices
       if (!value) {
         const result = await request<Choices>(url, post(owner, signal))
         if (signal.aborted) return
         setChoices(result)
+        available = result
       }
       if (!selection) return
-      if (selection.startsWith('p:')) { setKey(selection); return }
+      if (selection.startsWith('p:')) {
+        if (!available?.paragraphs.some(row => row.key === selection)) {
+          throw Error('原选段已变化，请重新核对。')
+        }
+        setKey(selection)
+        return
+      }
       const index = selection.split(':')[1]
       setKey('m:' + index)
       const info = await request<Media>(url + '?media=' + encodeURIComponent(index), post(owner, signal))
       if (signal.aborted) return
+      if (!selection.startsWith('m:') && !selection.startsWith(info.key + ':')) {
+        throw Error('原媒体已变化，请回到稿件重新核对。')
+      }
       setBounds(selection.startsWith(info.key + ':') ? selection.split(':').slice(3).map(Number)
         : info.kind === 'image' ? [0, 0, 100, 100] : [0, info.durationMs || 0])
       setMedia(info)
@@ -100,12 +112,19 @@ export default function ChatLocation({ target, disabled, account, selected }: {
 
   return <>
     <button type="button" className="sm-btn sm-btn--ghost" aria-haspopup="dialog" disabled={disabled}
-      onClick={() => load()}>{selected ? '更换引用位置' : '选择稿件位置'}</button>
+      onClick={() => load()}>{selected ? '查看或更换引用位置' : '选择稿件位置'}</button>
     {open && <IdeaDialog title="选择稿件位置" busy={false} close={close}>
       <div className="chat-location">
-        <p>{account}{object?.ref.bindingGeneration != null && ' · 第 ' + object.ref.bindingGeneration + ' 代'}</p>
+        <p>{account}</p>
         {object && <strong>{object.title} · v{object.ref.revision}</strong>}
         {choices && <>
+          {previous.length > 0 && <label>本版讨论位置
+            <select className="sm-field" value={previous.includes(location) ? location : ''}
+              onChange={event => load(event.target.value)}>
+              <option disabled value="">选择已有讨论</option>
+              {previous.map(point => <option key={point} value={point}>{locationLabel(point)}</option>)}
+            </select>
+          </label>}
           <label>正文或媒体
             <select className="sm-field" value={key} onChange={event => load(event.target.value)}>
               <option disabled value="">请选择</option>
@@ -121,8 +140,11 @@ export default function ChatLocation({ target, disabled, account, selected }: {
             {media.kind === 'image' ? <div className="chat-location-image">
               <img alt={'本稿图片 ' + media.number} src={mediaUrl(media.path)} onLoad={() => setReady(true)} onError={failed} />
               {valid && <span style={{ left: x + '%', top: y + '%', width: width + '%', height: height + '%' }} />}
-            </div> : <video controls ref={video} src={mediaUrl(media.path)} onLoadedMetadata={() => setReady(true)}
-              onError={failed} />}
+            </div> : <video controls ref={video} src={mediaUrl(media.path)} onLoadedMetadata={(event) => {
+              if (valid) event.currentTarget.currentTime = x / 1000
+              setReady(true)
+            }}
+            onError={failed} />}
             <div className="chat-location-grid">
               {(duration ? ['开始（秒）', '结束（秒）'] : ['左边距 %', '上边距 %', '宽度 %', '高度 %']).map((name, i) =>
                 <label key={name}>{name}
@@ -135,6 +157,12 @@ export default function ChatLocation({ target, disabled, account, selected }: {
             </div>
             {!valid && <p role="alert">{duration ? '请在视频时长内选择有效的起止时间。' : '请在图片范围内设置非空区域。'}</p>}
           </>}
+          {duration > 0 && valid && ready && <button type="button" className="sm-btn"
+            onClick={() => {
+              if (!video.current) return
+              video.current.pause()
+              video.current.currentTime = x / 1000
+            }}>定位到片段起点</button>}
           {location && <strong>{locationLabel(location)}</strong>}
           <p>对话只读任务摘要{media ? '和媒体位置、尺寸，原文件留在本机。请在问题里说明画面。' : '和所选段落。长段按 1600 字分段。'}
             每个位置单独讨论，原对话和草稿保留。</p>
@@ -144,7 +172,9 @@ export default function ChatLocation({ target, disabled, account, selected }: {
         <footer>
           {selected && <button type="button" className="sm-btn" disabled={busy || !object} onClick={() => choose()}>返回默认讨论</button>}
           <button type="button" className="sm-btn sm-btn--primary" disabled={busy || !location || !!error}
-            onClick={() => choose(location)}>引用此处讨论</button>
+            onClick={() => choose(location)}>
+            {previous.includes(location) ? '回到原讨论' : '引用此处讨论'}
+          </button>
         </footer>
       </div>
     </IdeaDialog>}

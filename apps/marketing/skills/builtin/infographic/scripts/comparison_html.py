@@ -13,8 +13,10 @@ import re
 import sys
 from urllib.parse import urlsplit
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "shared/scripts"))
-from offline_graphic import render_png  # noqa: E402
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
+
+from skills.shared.scripts.offline_graphic import render_png  # noqa: E402
 
 WIDTH = 375
 SCALE = 3
@@ -134,6 +136,11 @@ def render_html(data):
         cells = "".join(f"<td>{escape(value)}</td>" for value in values)
         items.append(f'<tr><th scope="row">{escape(label)}</th>{cells}</tr>')
 
+    if "table" in source:
+        from easel.infographic_evidence import compare_table
+
+        compare_table(data, source["table"])
+
     return f"""<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -166,6 +173,7 @@ def main():
         evidence = {
             "source": {k: data["source"][k] for k in ("name", "url", "revised", "checked")},
             "rows": len(data["rows"]),
+            "table": {k: data[k] for k in ("title", "subtitle", "columns", "rows")},
             "widths": [320, WIDTH],
             "scale": SCALE,
             "inputSha256": sha256(raw).hexdigest(),

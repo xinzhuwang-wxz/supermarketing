@@ -12,7 +12,9 @@ OPTIONS = [
     dict(level=1, key="punctuation", label="偏好 · 规范中文标点"),
     dict(level=1, key="pipeline", label="偏好 · 整理后分段"),
     dict(level=2, key="lead", label="策略 · 原文导读先行"),
+    dict(level=2, key="direct", label="策略 · 删除固定寒暄开场"),
     dict(level=3, key="abstract", label="技能 · 重点摘录 v1"),
+    dict(level=3, key="tutorial", label="技能 · 教程动作索引摘录"),
     dict(level=4, key="editorial", label="流程 · 自定编排步骤"),
 ]
 LEVELS = {row["key"]: row["level"] for row in OPTIONS}
@@ -24,6 +26,12 @@ ABSTRACT = dict(
     maxChars=100,
     cues=["影响", "变化", "新增", "限制", "原因", "结果", "风险", "条件", "将于", "需要"],
 )
+TUTORIAL_INDEX = dict(
+    version=2,
+    weights={"按下": 3, "插入": 3, "旋转": 3, "拧紧": 3, "对齐": 3, "松开": 3,
+             "安装": 2, "取出": 2, "确认": 1, "检查": 1, "操作": 1},
+)
+GREETINGS = ["大家好，欢迎回来。", "大家好，欢迎来到本期节目。", "大家好，欢迎阅读。"]
 TYPES = {1: "preference", 2: "strategy", 3: "skill", 4: "workflow"}
 
 
@@ -43,6 +51,10 @@ def snapshot(key, steps=None):
         require(steps is None, "只有编排流程可指定步骤")
         chain = [key]
     obj = dict(key=key, type=TYPES[LEVELS[key]], revision=1, steps=chain, permissions=[], costFen=0)
+    if "direct" in chain:
+        obj["openings"] = list(GREETINGS)
+    if "tutorial" in chain:
+        obj.update(index=TUTORIAL_INDEX, skill=ABSTRACT)
     if "abstract" in chain:
         obj["skill"] = ABSTRACT
     return dict(obj, digest=digest(obj))
@@ -56,7 +68,7 @@ def verify(obj):
     )
 
 
-def excerpt(paragraphs, key):
+def excerpt(paragraphs, key, index_spec=None):
     """Select whole sentences without cutting quotations, limits, figures or attributions."""
     choices = []
     for index, paragraph in enumerate(paragraphs):
@@ -72,6 +84,17 @@ def excerpt(paragraphs, key):
             choices.append((score, index, sentence))
     if not choices:
         return None
+    if index_spec:
+        # Only index the current draft. No record or snippet crosses an account or run boundary.
+        weights = index_spec["weights"]
+        postings = {term: [i for i, (_, _, text) in enumerate(choices) if term in text] for term in weights}
+        scores = [0] * len(choices)
+        for term, positions in postings.items():
+            for i in positions:
+                scores[i] += weights[term]
+        choices = [(scores[i], paragraph, text) for i, (_, paragraph, text) in enumerate(choices) if scores[i]]
+        if not choices:
+            return None
     best = max(choices, key=lambda entry: entry[0])[1]
     ranked = sorted((c for c in choices if c[1] == best), key=lambda entry: -entry[0])
     selected = {c[2] for c in ranked[: ABSTRACT["maxSentences"]]}
@@ -84,6 +107,13 @@ def execute(title, paragraphs, version):
     verify(version)
     paragraphs = list(paragraphs)
     for step in version["steps"]:
+        if step == "direct" and paragraphs:
+            # Keep the paragraph and its source anchors. Never remove a whole sourced paragraph.
+            opening = paragraphs[0].lstrip()
+            for phrase in version["openings"]:
+                if opening.startswith(phrase) and (rest := opening[len(phrase):].lstrip()):
+                    paragraphs[0] = rest
+                    break
         if step in ("spacing", "pipeline"):
             title = title.strip()
             paragraphs = ["\n".join(line.strip() for line in p.split("\n")) for p in paragraphs]
@@ -101,8 +131,8 @@ def execute(title, paragraphs, version):
                 re.sub(r"(?<=[。！？])(?=[一-鿿])", "\n\n", p) if not any(c in p for c in '“”「」"') else p
                 for p in paragraphs
             ]
-        if step in ("lead", "abstract"):
-            selected = excerpt(paragraphs, step)
+        if step in ("lead", "abstract", "tutorial"):
+            selected = excerpt(paragraphs, step, version.get("index"))
             if selected:
                 index, summary = selected
                 paragraphs[index] = summary + "\n\n" + paragraphs[index]

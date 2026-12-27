@@ -40,7 +40,8 @@ def public_profile(fields, version, selected):
             for line in re.split(r"[\n；;。]", fields.get(key, ""))
             if line.strip()
         ]
-        summary.update(goal=fields.get("goal", "")[:240], audience=fields.get("audience", "")[:240],
+        summary.update(skills=fields.get("skills", "")[:240], examples=fields.get("examples", "")[:160],
+                       counterexamples=fields.get("counterexamples", "")[:160], goal=fields.get("goal", "")[:240], audience=fields.get("audience", "")[:240],
                        rules=[rule[:160] for rule in rules[:2]], feedbackMode=fields.get("feedbackMode", ""))
     return summary
 

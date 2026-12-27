@@ -18,7 +18,21 @@ from .marketing_signals import signal_database, stored_signal_revision
 from .operating_accounts_api import selected_account
 from .recovery_fence import running_writer
 
+WORK_COUNTS = {
+    "plays": ("播放量", "次"),
+    "work_likes": ("点赞量", "次"),
+    "saves": ("收藏量", "次"),
+    "cost_fen": ("实际成本", "分"),
+    "revenue_fen": ("实际收入", "分"),
+}
+PAIR = {"plays": "work_likes", "work_likes": "plays", "cost_fen": "revenue_fen", "revenue_fen": "cost_fen"}
+
+
 METRICS = {
+    **{
+        key: dict(name=name, unit=unit, denominator="观察窗内的具名作品", aggregation="sum", version=1)
+        for key, (name, unit) in WORK_COUNTS.items()
+    },
     "valid_questions": {
         "name": "有效问题数",
         "unit": "条",
@@ -120,7 +134,8 @@ class Observation(Input):
     publicationId: UUID | None = None
     externalRef: str = Field(default="", max_length=1000)
     metric: Literal[
-        "valid_questions", "views", "impressions", "engagement_rate", "followers"
+        "valid_questions", "views", "impressions", "engagement_rate", "followers",
+        "plays", "work_likes", "saves", "cost_fen", "revenue_fen",
     ]
     windowStart: AwareDatetime
     windowEnd: AwareDatetime
@@ -143,6 +158,13 @@ class Observation(Input):
             raise ValueError("请保留待映射的外部标识或来源说明")
         if self.scope == "account" and self.externalRef:
             raise ValueError("账号汇总不能带作品引用")
+        if self.metric in WORK_COUNTS:
+            if self.scope == "account":
+                raise ValueError("请按作品登记播放、互动或收支")
+            if self.value is None and not self.missingReason:
+                raise ValueError("缺数时请写明缺失原因")
+            if self.observedAt < self.windowEnd:
+                raise ValueError("请在窗口结束后登记完整观察")
         if self.metric == "followers" and self.scope == "work":
             raise ValueError("粉丝数是账号级指标")
         if self.metric != "engagement_rate" and self.denominatorValue is not None:
@@ -648,6 +670,26 @@ class Feedback:
                 return row
         return None
 
+    @staticmethod
+    def paired_result(metric, items, companions):
+        """Use only complete pairs for the same snapshot. Preserve missing and zero separately."""
+        other = PAIR[metric]
+        rows = {r["publicationId"]: r for r in companions}
+        result = []
+        for item in items:
+            pid = item["publicationId"]
+            peer = rows.get(pid, {})
+            values = {metric: item["value"], other: peer.get("value")}
+            roi = "cost_fen" in values
+            base = values["cost_fen" if roi else "plays"]
+            count = values["revenue_fen" if roi else "work_likes"]
+            percent = None
+            if base and count is not None:
+                percent = 100 * (count - base if roi else count) / base
+            result.append(dict(publicationId=pid, kind="roi" if roi else "like_rate", base=base,
+                               count=count, percent=percent, peerId=peer.get("observationId")))
+        return result
+
     def report(self, db, account, key, legacy_key, changed, current):
         basis = changed["observationBasis"]
         latest = [current[k] for k in sorted(current) if k[0] == basis]
@@ -689,6 +731,20 @@ class Feedback:
             "windowEnd": changed["windowEnd"],
             "inputs": refs,
         }
+        metric = changed["metric"]
+        companions = []
+        if metric in PAIR and changed["scope"] == "work":
+            legacy = checksum([account, "work", PAIR[metric], changed["windowStart"], changed["windowEnd"]])
+            peers = latest_observations(db, account, (checksum([legacy, basis]), legacy))
+            manifest["pairedInputs"] = []
+            manifest["pairVersion"] = 1
+            for item in items:
+                position = observation_position({**item, "metric": PAIR[metric]}, basis)
+                if position in peers:
+                    digest, peer = peers[position]
+                    if peer["publicationId"] == item["publicationId"]:
+                        companions.append(peer)
+                        manifest["pairedInputs"].append(dict(observationId=peer["observationId"], sha256=digest))
         rid = str(uuid4())
         version = previous["version"] + 1 if previous else 1
         result = {
@@ -703,6 +759,8 @@ class Feedback:
             "inputManifestSha256": checksum(manifest),
             "result": self.calculate(definition, items),
         }
+        if "pairedInputs" in manifest:
+            result["paired"] = self.paired_result(metric, items, companions)
         db.execute(
             "INSERT INTO feedback_report VALUES(?,?,?,?,?)",
             (rid, account, key, version, encoded(result)),
@@ -838,7 +896,7 @@ class Feedback:
         if checksum(manifest) != report["inputManifestSha256"]:
             raise HTTPException(409, "报告输入清单摘要不符")
         items = []
-        for ref in manifest["inputs"]:
+        for ref in manifest["inputs"] + manifest.get("pairedInputs", []):
             orig = db.execute(
                 "SELECT body FROM feedback_observation WHERE id=? AND account=?",
                 (ref["observationId"], account),
@@ -852,6 +910,12 @@ class Feedback:
             ):
                 raise HTTPException(409, "报告引用的实际作品快照摘要不符")
             items.append(json.loads(orig[0]))
+        if "pairedInputs" in manifest:
+            n = len(manifest["inputs"])
+            items, companions = items[:n], items[n:]
+            paired = Feedback.paired_result(manifest["definition"]["metric"], items, companions)
+            if paired != report.get("paired"):
+                raise HTTPException(409, "同窗比率复算与历史结果不一致")
         result = Feedback.calculate(manifest["definition"], items, legacy="observationBasis" not in manifest)
         if result != report["result"]:
             raise HTTPException(409, "按原清单重算与历史结果不一致")
@@ -1233,6 +1297,11 @@ def routes(directory, verified_operation=None, normalize_work_link=None):
         actor(request, account)
         if directory.get(account)["bindingGeneration"] != generation:
             raise HTTPException(409, "账号已改绑，请重新打开反馈")
+
+    from . import feedback_attribution, feedback_pages, feedback_skills
+    feedback_skills.routes(router, store, actor, verify)
+    feedback_attribution.routes(router, store, actor, verify)
+    feedback_pages.routes(router, store, actor, verify)
 
     @router.get("")
     def listing(request: Request):

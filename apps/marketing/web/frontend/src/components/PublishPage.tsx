@@ -1,8 +1,10 @@
 // Modified by SuperMarketing contributors. See NOTICE for changes and upstream terms.
+import ChatReceipt from './ChatReceipt'
 import { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react'
 import {
   ApiError, createSchedule, onAccountBindingChange, onAccountSelectionChange,
-  accountWhoami, fetchAccounts, publishNow, publishStatus, submitPublishSms, retryPublishRecord, fetchPublishMedia, publicationPreviewUrl, request,
+  accountWhoami, fetchAccounts, publishNow, publishStatus, submitPublishSms, retryPublishRecord, fetchPublishMedia,
+  publicationPreviewUrl, request,
 } from '../lib/api'
 import type { AccountItem, OutputNode, PublishResult } from '../lib/api'
 import { usePublishAdaptation } from '../lib/usePublishAdaptation'
@@ -21,6 +23,7 @@ import { usePreviewTarget } from '../lib/usePreviewTarget'
 import { IconPublish, IconCopy, IconCheck, IconCalendar, IconSkills, IconEdit, IconStop, IconTrash } from './icons'
 
 interface PublishPageProps {
+  draftScope?: string
   persona: string
 }
 
@@ -68,8 +71,8 @@ type PublishSmsPrompt = {
   error?: string
 }
 
-export default function PublishPage({ persona }: PublishPageProps) {
-  const editor = usePublishDraft()
+export default function PublishPage({ persona, draftScope }: PublishPageProps) {
+  const editor = usePublishDraft(undefined, 'automatic', draftScope)
   const { title, body, platforms, overrides, tags } = editor.draft
   const view = usePreviewTarget(PLATFORMS, platforms)
   const setTitle = editor.update('title')
@@ -111,8 +114,9 @@ export default function PublishPage({ persona }: PublishPageProps) {
   const namedCopy = savedDouyinTarget && JSON.stringify(['automated', persona, 'douyin',
     savedDouyinTarget.accountId, savedDouyinTarget.bindingGeneration])
   const targetVisible = !savedDouyinTarget || (!!douyinTarget && !bindingChanged && activeAccount === douyinId)
+  const reviewScope = chatScope(reader === null ? '' : activeAccount, reader?.bindingGeneration)
   const adaptation = usePublishAdaptation('automated', persona, editor, PLATFORMS,
-    namedCopy ? { douyin: namedCopy } : {}, !platforms.includes('douyin') || targetVisible)
+    namedCopy ? { douyin: namedCopy } : {}, !!reviewScope && (!draftScope || draftScope===reviewScope) && (!platforms.includes('douyin') || targetVisible), reviewScope)
   const adapting = adaptation.running
   const douyinTargetBlocker = !douyinTarget ? '原经营账号暂不可用，请重新选择'
     : bindingChanged ? '账号绑定已更新，请重新确认发布账号'
@@ -133,8 +137,8 @@ export default function PublishPage({ persona }: PublishPageProps) {
   const batch = targetOptions.length > 1 && batchReview === selectionKey
   const publishTargets = targetOptions.filter(p => batch || p.key === view.active?.key)
   const reviewContentKey = JSON.stringify([selectionKey, publishTargets.map(p => p.key)])
-  const publishDraftKey = JSON.stringify([reviewContentKey, asDraft, savedDouyinTarget, douyinAccountKey, targetVisible, editor.draft.manualDraftSource])
-  const reviewScope = chatScope(reader === null ? '' : activeAccount, reader?.bindingGeneration)
+  const publishDraftKey = JSON.stringify([reviewContentKey, asDraft, savedDouyinTarget, douyinAccountKey, targetVisible,
+    editor.draft.manualDraftSource])
   const { available: canCheck, lookupReview, checkResult, setCheckResult, runAgent, executeSkill, archiveReviewReport } =
     usePublishReview('automatic', publishDraftKey, (!platforms.includes('douyin') || targetVisible) && !editor.error && !editor.conflict &&
       (!selectedMedia.length || mediaReview.hashes) ? reviewScope : undefined, persona)
@@ -156,7 +160,7 @@ export default function PublishPage({ persona }: PublishPageProps) {
       for (const pending of pendingForReader(reader)) {
         const { platform, idempotencyKey, operationId } = pending
         unresolved[publicationRowKey(pending)] = { platform, idempotencyKey, operationId,
-          title: pendingPublicationTitle(pending), status: 'unknown', msg: '上次发布结果待核实，请查询状态或核对平台。' }
+          title: pendingPublicationTitle(pending), status: 'unknown', msg: '上次发布结果待核实，请先查询状态，勿重复提交。' }
       }
     } catch { /* Recovery below reports unreadable storage and submission checks it again. */ }
     setPub(unresolved)
@@ -166,6 +170,28 @@ export default function PublishPage({ persona }: PublishPageProps) {
     setCopied('')
   }
   const pubSms = activeSmsKey ? smsPrompts[activeSmsKey] : undefined
+  const smsDialog = useRef<HTMLDialogElement>(null)
+  const showSms = !!pubSms
+  useEffect(() => {
+    const modal = smsDialog.current
+    if (!showSms || !modal) return
+    const previous = document.activeElement
+    modal.showModal()
+    return () => {
+      modal.close()
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll:true })
+    }
+  }, [showSms, activeSmsKey])
+
+  const submitted = useRef(false)
+  const resultsPanel = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (submitted.current && !publishing && !smsDialog.current?.open) {
+      resultsPanel.current?.focus({ preventScroll:true })
+      resultsPanel.current?.scrollIntoView({ block:'start' })
+    }
+    submitted.current = publishing
+  }, [publishing])
 
   const cleanupPublishActivity = useCallback(() => {
     // 卸载时只中止浏览器轮询，原发布操作保留查回。
@@ -184,7 +210,7 @@ export default function PublishPage({ persona }: PublishPageProps) {
     let revision = 0
     const refresh = () => {
       const current = ++revision
-      fetchAccounts().then(items => { if (current === revision) setAccounts(items) })
+      fetchAccounts().then((items) => { if (current === revision) setAccounts(items) })
         .catch(() => { if (current === revision) setAccounts([]) })
       request<{ accounts: DouyinTarget[]; active: string | null }>('/api/operating-accounts')
         .then((data) => {
@@ -205,7 +231,7 @@ export default function PublishPage({ persona }: PublishPageProps) {
           setReader(undefined)
           setDouyinDirectoryError(true)
         })
-      fetchPublishMedia().then(files => { if (current === revision) setMediaFiles(files) }).catch(() => {})
+      fetchPublishMedia().then((files) => { if (current === revision) setMediaFiles(files) }).catch(() => {})
     }
     refresh()
     const invalidate = () => { setReader(undefined); setAccounts([]); setDouyinAccounts([]); setMediaFiles([]); refresh() }
@@ -368,8 +394,7 @@ export default function PublishPage({ persona }: PublishPageProps) {
     const liveTargets = readyTargets.filter(t => !draftTargets.includes(t))
     const okToSend = window.confirm(
       `${precheckSummary}\n\n稿件：${title || '无标题'}\n` +
-      (selectedMedia.length ? '已核对附件：' + selectedMedia.map((path, index) =>
-        path.split('/').pop() + ' · ' + mediaReview.hashes![index].slice(0, 10)).join('、') + '\n' : '') +
+      (selectedMedia.length ? '已核对附件：' + selectedMedia.map(path => path.split('/').pop()).join('、') + '\n' : '') +
       (draftTargets.length
         ? `将【存入草稿箱】：${draftTargets.map(t => t.label).join('、')}（不公开发布）。\n`
         : '') +
@@ -405,12 +430,12 @@ export default function PublishPage({ persona }: PublishPageProps) {
           if (!created) {
             identity.operationId ??= pub[publicationRowKey(identity)]?.operationId
             if (lookupOnly) {
-              updatePublication({ ...identity, status: 'unknown', msg: '原请求缺少媒体摘要，仅可查询原回执，请先核对平台结果。' })
+              updatePublication({ ...identity, status: 'unknown', msg: '无法确认上次提交的附件，请先核对平台结果。' })
               await refreshPublication(identity)
               return
             }
             if (request.completed) {
-              updatePublication({ ...identity, status: 'ok', msg: '此稿件已提交成功，正在查回原回执。' })
+              updatePublication({ ...identity, status: 'ok', msg: '这份稿件已提交，正在查询结果。' })
               await refreshPublication(identity)
               return
             }
@@ -433,7 +458,7 @@ export default function PublishPage({ persona }: PublishPageProps) {
           const res = await publishNow(t.key, { ...payload, idempotencyKey: request.idempotencyKey })
           if (!aliveRef.current || readerVersion.current !== checkedReader) return
           responseReceived = true
-          if (!matchesPublication(identity, res)) throw new Error('收到的发布回执与原操作不符，请查询状态。')
+          if (!matchesPublication(identity, res)) throw new Error('平台返回的结果与本次提交不符，请核对发布记录。')
           await persistOperationId(identity, res)
           if (!aliveRef.current || readerVersion.current !== checkedReader) return
           if (res.async && res.operationId && res.pending) {
@@ -456,13 +481,13 @@ export default function PublishPage({ persona }: PublishPageProps) {
         updatePublication({
           ...identity,
           status: uncertain ? 'unknown' : 'fail',
-          msg: uncertain ? '未收到发布回执，结果待核实。请先查询状态。'
+          msg: uncertain ? '平台尚未确认结果。请先查询状态，勿重复提交。'
             : e instanceof Error ? e.message : '发布失败',
         })
       }
     }
     setPublishing(false)
-    showToast('发布流程结束，请查看各平台的原发布操作')
+
   }
 
   const updatePublication = (state: PubState) => {
@@ -478,7 +503,7 @@ export default function PublishPage({ persona }: PublishPageProps) {
     try {
       const pending = pendingPublications().find(row => row.idempotencyKey === identity.idempotencyKey)
       if (pending) await rememberPublication(pending, result.operationId)
-    } catch { showToast('浏览器保存操作编号失败，请保留卡片中的操作编号。') }
+    } catch { showToast('本机未能保存发布编号，请展开记录并保留编号。') }
   }
 
   const applyPublishResult = (identity: PublicationIdentity, result: PublishResult) => {
@@ -493,15 +518,18 @@ export default function PublishPage({ persona }: PublishPageProps) {
             : result.state === 'unknown' ? 'unknown' : 'fail',
       msg: awaitingPublicResult && publicationObservation.status === 'unknown'
         && (!result.message || result.message === '平台已返回作品记录，公开发表仍待核对。')
-        ? '已提交抖音，平台已生成作品。'
-        : result.message || result.detail || '发布结果待核实，请先核对平台',
+        ? '抖音已受理，公开状态待确认。'
+        : result.ok && result.remoteSucceeded && !publicationObservation && result.receipt?.success !== false
+          ? (result.receipt?.draft === true ? '已存入平台草稿箱，未公开' : '平台已受理，公开状态待确认')
+            + (recordPending ? ' · 本地记录待补记' : '')
+          : result.message || result.detail || '发布结果待核实，请先核对平台',
       operationId: result.operationId ?? identity.operationId,
       publicationObservation,
       operatingAccount: result.operatingAccount,
     })
     if (result.ok && !awaitingPublicResult && !recordPending && identity.idempotencyKey) {
       void completePublication(identity.idempotencyKey).catch(() => {
-        if (aliveRef.current) showToast('操作已成功，浏览器恢复记录清理失败，请保留操作编号。')
+        if (aliveRef.current) showToast('已提交，但本机待处理记录未清除。请保留发布编号，勿重复提交。')
       })
     }
   }
@@ -536,7 +564,7 @@ export default function PublishPage({ persona }: PublishPageProps) {
       setActiveSmsKey(current => current === rowKey ? null : current)
     }
     const accept = (result: PublishProgress) => {
-      if (!matchesPublication(identity, result)) throw new Error('收到的发布状态与原操作不符，请查询状态。')
+      if (!matchesPublication(identity, result)) throw new Error('收到的状态与这份稿件不符，请核对发布记录。')
       applyPublishResult(identity, result)
       const { state, message } = result
       if (result.pending && (state === 'sms_required' || state === 'verifying')) {
@@ -609,7 +637,7 @@ export default function PublishPage({ persona }: PublishPageProps) {
         ? publishStatus(identity.platform, identity.operationId, identity.idempotencyKey, true)
         : publishStatus(identity.platform, identity.operationId, identity.idempotencyKey))
       if (!isCurrent()) return
-      if (!matchesPublication(identity, result)) throw new Error('收到的发布状态与原操作不符，请查询状态。')
+      if (!matchesPublication(identity, result)) throw new Error('收到的状态与这份稿件不符，请核对发布记录。')
       await persistOperationId(identity, result)
       if (!isCurrent()) return
       if (confirmedRetry && result.retryableBeforeSubmit === true
@@ -631,7 +659,7 @@ export default function PublishPage({ persona }: PublishPageProps) {
           && !publishPolls.current.has(rowKey) && error instanceof ApiError
           && error.status === 404 && error.message === '发布操作不存在') return true
       if (recovering) {
-        updatePublication({ ...identity, status: 'unknown', msg: '上次发布结果待核实，请查询状态或核对平台。' })
+        updatePublication({ ...identity, status: 'unknown', msg: '上次发布结果待核实，请先查询状态，勿重复提交。' })
       }
       showToast(error instanceof Error ? error.message : '查询失败')
     } finally {
@@ -643,20 +671,21 @@ export default function PublishPage({ persona }: PublishPageProps) {
     const version = readerVersion.current
     try {
       const result = await retryPublishRecord(identity.platform, identity.operationId)
-      if (aliveRef.current && version === readerVersion.current && matchesPublication(identity, result)) applyPublishResult(identity, result)
+      if (aliveRef.current && version === readerVersion.current && matchesPublication(identity, result)) applyPublishResult(identity,
+        result)
     } catch (error) { if (aliveRef.current && version === readerVersion.current) showToast(error instanceof Error ? error.message : '补记失败') }
   }
 
   useEffect(() => {
     const version = readerVersion.current
     async function recover() {
-      await Promise.all(pendingForReader(reader).map(pending => {
+      await Promise.all(pendingForReader(reader).map((pending) => {
         const { platform, idempotencyKey, operationId } = pending
         const identity = { platform, idempotencyKey, operationId, title: pendingPublicationTitle(pending) }
         return refreshPublication(identity, false, false, true)
       }))
     }
-    void recover().catch(error => {
+    void recover().catch((error) => {
       if (aliveRef.current && version === readerVersion.current) showToast(error instanceof Error ? error.message : '发布恢复记录无法读取')
     })
     const polls = publishPolls.current
@@ -741,12 +770,12 @@ export default function PublishPage({ persona }: PublishPageProps) {
       }
       if (draft.media.length) {
         if (!draft.mediaHashes) {
-          showToast('原请求未记录媒体摘要，请先查回原回执，重新选取素材后再审阅。')
+          showToast('无法核对原附件，请查回上次提交结果，重新选择素材后再审阅。')
           return
         }
         const version = publishDraftVersion.current
         try { await reviewMedia(draft.media, draft.mediaHashes) }
-        catch { showToast('原请求的素材已变化或不可用，未替换当前稿件。'); return }
+        catch { showToast('上次提交的素材已变化或不可用，保留当前稿件。'); return }
         if (publishDraftVersion.current !== version || !aliveRef.current || !editor.current()) return
       }
       if (!window.confirm('恢复原稿会替换当前发布草稿。继续吗？')) return
@@ -754,7 +783,7 @@ export default function PublishPage({ persona }: PublishPageProps) {
       setBody(draft.accountId ? '' : draft.body)
       setSelectedMedia(draft.media)
       setTags(draft.tags)
-      if (!draft.accountId) setOverrides(previous => {
+      if (!draft.accountId) setOverrides((previous) => {
         const next = { ...previous }
         delete next[pending.platform]
         return next
@@ -767,7 +796,7 @@ export default function PublishPage({ persona }: PublishPageProps) {
       setAsDraft(draft.draft)
       setSavedDouyinTarget(draft.accountId && draft.bindingGeneration !== undefined
         ? { accountId: draft.accountId, bindingGeneration: draft.bindingGeneration } : null)
-      showToast('已恢复原稿。核对内容后，可以重试原请求。')
+      showToast('已恢复原稿。确认上次未发出后再提交。')
     } catch {
       showToast('无法读取原稿，请保留原发布记录')
     }
@@ -778,7 +807,7 @@ export default function PublishPage({ persona }: PublishPageProps) {
       const { accountId, bindingGeneration } = state.operatingAccount
       const original = douyinAccounts.find(account => account.accountId === accountId)
       if (!original?.bound || original.bindingGeneration !== bindingGeneration) {
-        showToast('原发布绑定已变更或不可用，已保留上次回执')
+        showToast('发布账号已换绑或暂不可用，已保留上次提交结果')
         return
       }
       if (activeAccount !== accountId) {
@@ -798,22 +827,22 @@ export default function PublishPage({ persona }: PublishPageProps) {
     return (
       <div key={rowKey} className={`pv-pubstate ${ps.status}`} style={{ flexWrap: 'wrap', overflowWrap: 'anywhere' }}
         role={ps.status === 'unknown' || ps.status === 'publicly-observed' || ps.status === 'record-pending' || ps.status === 'retry-ready' ? 'status' : undefined}>
-        {ps.title && <strong>{ps.title} · </strong>}
+        {ps.title && <strong>{ps.title}</strong>}
         {ps.status === 'publishing' && <span className="live-pulse" />}
-        {ps.status === 'ok' || ps.status === 'publicly-observed' ? '✅ ' : ps.status === 'fail' ? '⚠️ ' : ''}{ps.msg}
+        <span className="pc-result-text">{ps.msg}</span>
         {ps.status === 'retry-ready' && <>
-          <small>未向平台发送。保留原稿和账号，稍后再点一键发布。</small>
+          <small>尚未发送，请恢复原稿并核对账号后再提交。</small>
           {ps.idempotencyKey && <button type="button" className="btn btn-sm" disabled={checking || publishing}
             onClick={() => restorePublicationDraft(ps)}>恢复原稿</button>}
         </>}
         {ps.publicationObservation && <small>
-          抖音状态 {PUBLICATION_STATUS_LABELS[ps.publicationObservation.status]} · 作品 ID {ps.publicationObservation.workId}
+          抖音 · {PUBLICATION_STATUS_LABELS[ps.publicationObservation.status]}
         </small>}
         {ps.operatingAccount ? <small>
-          · 经营账号 {douyinAccounts.find(account => account.accountId === ps.operatingAccount?.accountId)?.displayName
-            || ps.operatingAccount.accountId.slice(0, 8)} · 绑定代次 {ps.operatingAccount.bindingGeneration}
-        </small> : ps.platform === 'douyin' && ps.publicationObservation && <small> · 原平台登录账号</small>}
-        {reference && <small title={reference}> · {ps.operationId ? `操作 ${reference}` : `请求 ${reference.slice(-8)}`}</small>}
+          经营账号 {douyinAccounts.find(account => account.accountId === ps.operatingAccount?.accountId)?.displayName
+            || '原账号'}
+        </small> : ps.platform === 'douyin' && ps.publicationObservation && <small>原平台登录账号</small>}
+        {reference && <details><summary>{ps.operationId ? '发布编号' : '待确认编号'}</summary><code>{reference}</code></details>}
         {(ps.operationId || (ps.idempotencyKey && ps.status === 'unknown')) && <button className="btn btn-sm"
           title={needsDouyinVerification ? '只读查询抖音原作品状态' : undefined}
           disabled={!!ps.operatingAccount && (checking || publishing)}
@@ -837,6 +866,7 @@ export default function PublishPage({ persona }: PublishPageProps) {
   // 已选平台里支持存草稿的（目前只有今日头条）——没有就不显示开关，避免误导
   const draftCapable = PLATFORMS.filter(p => platforms.includes(p.key) && p.draft)
 
+  if (draftScope && draftScope!==reviewScope) return <p role="status">请核对发布账号和绑定，原稿已保留。</p>
   return (
     <div className="publish-page pc-automatic">
       <section className="publish-editor" id="pc-composer" tabIndex={-1} aria-label="编辑母版">
@@ -851,23 +881,23 @@ export default function PublishPage({ persona }: PublishPageProps) {
           <button type="button" className="btn btn-sm" onClick={() => editor.resolve(false)}>载入另一版本</button>
           <button type="button" className="btn btn-sm" onClick={() => editor.resolve(true)}>保留本页版本</button>
         </section>}
-        <div className="pc-line"><h2>稿件内容</h2>{!editor.error && !editor.conflict && <small>浏览器自动暂存</small>}</div>
+        <div className="pc-line"><h2>稿件内容</h2>{!editor.error && !editor.conflict && <small>自动暂存于本机</small>}</div>
         <div className="pc-paper">
 
-        <label className="pc-hidden-label" htmlFor="publish-title">标题</label>
-        <input id="publish-title" className="field" value={title} placeholder="标题（部分平台需要）"
-          onChange={e => setTitle(e.target.value)} />
-        <label className="pc-hidden-label" htmlFor="publish-body">正文（母版）</label>
-        <textarea id="publish-body" className="field" rows={6} value={body}
-          placeholder="输入文案，可按平台预览或使用 AI 改写…"
-          onChange={e => setBody(e.target.value)} />
+          <label className="pc-hidden-label" htmlFor="publish-title">标题</label>
+          <input id="publish-title" className="field" value={title} placeholder="标题（部分平台需要）"
+            onChange={e => setTitle(e.target.value)} />
+          <label className="pc-hidden-label" htmlFor="publish-body">正文（母版）</label>
+          <textarea id="publish-body" className="field" rows={6} value={body}
+            placeholder="输入文案，可按平台预览或使用 AI 改写…"
+            onChange={e => setBody(e.target.value)} />
 
-        <label className="pc-hidden-label" htmlFor="publish-tags">话题标签 <span style={{ color: 'var(--text-secondary)', fontWeight: 400, fontSize: 12 }}>（逗号分隔，如「AI,职场,干货」；小红书会用 # 联想真正绑定话题）</span></label>
-        <input id="publish-tags" className="field" value={tags} placeholder="添加话题，用逗号分隔"
-          onChange={e => setTags(e.target.value)} />
+          <label className="pc-hidden-label" htmlFor="publish-tags">话题标签 <span style={{ color: 'var(--text-secondary)', fontWeight: 400, fontSize: 12 }}>（逗号分隔，如「AI,职场,干货」；小红书会用 # 联想真正绑定话题）</span></label>
+          <input id="publish-tags" className="field" value={tags} placeholder="添加话题，用逗号分隔"
+            onChange={e => setTags(e.target.value)} />
 
         </div>
-        <TargetPicker options={PLATFORMS} selected={platforms} toggle={key => {
+        <TargetPicker options={PLATFORMS} selected={platforms} toggle={(key) => {
           if (!platforms.includes(key)) view.choose(key)
           toggle(key)
         }} />
@@ -877,7 +907,7 @@ export default function PublishPage({ persona }: PublishPageProps) {
         </p>}
         {douyin?.supported && platforms.includes('douyin') && (douyinAccounts.length > 0 || douyinId || douyinDirectoryError) && <div className="field-label">
           {douyinAccounts.length > 5 && <label>搜索抖音账号 <input className="field" type="search" value={douyinSearch}
-            placeholder="账号名称或 ID" onChange={event => setDouyinSearch(event.target.value)} /></label>}
+            placeholder="账号名称或编号" onChange={event => setDouyinSearch(event.target.value)} /></label>}
           <label>抖音发布账号
             <select className="field" value={savedDouyinTarget === undefined ? 'unresolved' : douyinId} disabled={checking || publishing} onChange={(event) => {
               const account = douyinAccounts.find(row => row.accountId === event.target.value)
@@ -887,7 +917,9 @@ export default function PublishPage({ persona }: PublishPageProps) {
               <option value="">原平台登录账号</option>
               {douyinId && !douyinTarget && <option value={douyinId} disabled>原经营账号暂不可用</option>}
               {matchingDouyinAccounts.map(account => <option key={account.accountId} value={account.accountId}>
-                {account.displayName} · {account.accountId.slice(0, 8)}
+                {account.displayName}
+                {douyinAccounts.some(other => other !== account && other.displayName === account.displayName)
+                  && ' · 账号 ' + (douyinAccounts.indexOf(account) + 1)}
               </option>)}
             </select>
           </label>
@@ -906,7 +938,8 @@ export default function PublishPage({ persona }: PublishPageProps) {
         {draftCapable.length > 0 && (
           <label className="draft-toggle">
             <input type="checkbox" checked={asDraft} onChange={e => setAsDraft(e.target.checked)} />
-            <span>存草稿（{draftCapable.map(p => p.label).join('、')} 进平台草稿箱，不公开发布；同批次的其它平台仍会真发布）</span>
+            <span>{draftCapable.map(p => p.label).join('、')}仅存草稿，不公开
+              {publishTargets.some(t => !t.draft && t.key !== 'wechat-oa') && '。其他可发布平台仍会公开提交'}</span>
           </label>
         )}
 
@@ -917,32 +950,31 @@ export default function PublishPage({ persona }: PublishPageProps) {
             </button>
           </div>
           <div className="pc-buttons">
-          {selectedMedia.map((path, index) => (
-            <button key={path} className="media-chip" onClick={() => toggleMedia(path)} title="点击移除"
-              aria-label={'移除素材 ' + path.split('/').pop()}>
-              {mediaReview.hashes && !VIDEO_RE.test(path)
-                ? <img src={publicationPreviewUrl(path, mediaReview.hashes[index])} alt="" /> : <span className="media-vid">{index + 1}</span>}
-              <span className="media-x">×</span>
+            {selectedMedia.map((path, index) => (
+              <button key={path} className="media-chip" onClick={() => toggleMedia(path)} title="点击移除"
+                aria-label={'移除素材 ' + path.split('/').pop()}>
+                {mediaReview.hashes && !VIDEO_RE.test(path)
+                  ? <img src={publicationPreviewUrl(path, mediaReview.hashes[index])} alt="" /> : <span className="media-vid">{index + 1}</span>}
+                <span className="media-x">×</span>
+              </button>
+            ))}
+          </div>
+          {selectedMedia.length > 0 && <div className="pc-files">
+            {mediaReview.error ? <p role="alert">{mediaReview.error}</p> : !mediaReview.hashes ?
+              <p role="status">正在核对附件内容…</p> :
+              selectedMedia.map((path, index) => {
+                const digest = mediaReview.hashes![index]
+                const src = publicationPreviewUrl(path, digest)
+                return <div key={path}>
+                  <a href={src} target="_blank" rel="noreferrer">核对附件 {index + 1} · {path.split('/').pop()}</a>
+                  {VIDEO_RE.test(path) && <video controls preload="metadata" src={src} style={{ width:'100%', maxHeight:240 }} />}
+                </div>
+              })}
+            <button type="button" className="btn btn-sm" disabled={publishing || checking} onClick={mediaReview.refresh}>
+              重新核对素材
             </button>
-          ))}
-        </div>
-        {selectedMedia.length > 0 && <div className="panel">
-          {mediaReview.error ? <p role="alert">{mediaReview.error}</p> : !mediaReview.hashes ?
-            <p role="status">正在核对附件内容…</p> :
-            selectedMedia.map((path, index) => {
-              const digest = mediaReview.hashes![index]
-              const src = publicationPreviewUrl(path, digest)
-              return <div key={path}>
-                <a href={src} target="_blank" rel="noreferrer">核对附件 {index + 1} · {path.split('/').pop()}</a>
-                <small> · {digest.slice(0, 10)}</small>
-                {VIDEO_RE.test(path) && <video controls preload="metadata" src={src} style={{ width:'100%', maxHeight:240 }} />}
-              </div>
-            })}
-          <button type="button" className="btn btn-sm" disabled={publishing || checking} onClick={mediaReview.refresh}>
-            重新核对素材
-          </button>
-        </div>}
-        {showPicker && <PublishMediaPicker files={mediaFiles} selected={selectedMedia} onToggle={toggleMedia} />}
+          </div>}
+          {showPicker && <PublishMediaPicker files={mediaFiles} selected={selectedMedia} onToggle={toggleMedia} />}
 
           <details className="pc-rehearse">
             <summary>平台附件和话题规则</summary>
@@ -955,7 +987,7 @@ export default function PublishPage({ persona }: PublishPageProps) {
             <button className="btn btn-sm" onClick={adaptation.stop}><IconStop size={13} /> 停止生成</button>
           ) : (
             <button className="btn btn-sm" disabled={empty || platforms.length === 0 || !adaptation.ready || !!editor.error || !!editor.conflict} onClick={adapt}>
-              <IconSkills size={14} /> {adaptation.ticket ? '重新适配各平台' : '一键适配各平台'}
+              <IconSkills size={14} /> {adaptation.transferred ? '新稿单独适配' : adaptation.ticket ? '重新适配各平台' : '一键适配各平台'}
             </button>
           )}
           <button className="btn btn-sm" disabled={empty || !canCheck || checking || adapting} onClick={check}>
@@ -970,7 +1002,7 @@ export default function PublishPage({ persona }: PublishPageProps) {
               setBody('')
               setTags('')
               setOverrides({})
-              if (namedCopy) editor.update('accountCopies', {})(old => { const copies = { ...old }; delete copies[namedCopy]; return copies })
+              if (namedCopy) editor.update('accountCopies', {})((old) => { const copies = { ...old }; delete copies[namedCopy]; return copies })
               setCheckResult('')
               setPub(previous => Object.fromEntries(Object.entries(previous).filter(([, row]) => row.idempotencyKey)))
               showToast('已清空')
@@ -980,16 +1012,22 @@ export default function PublishPage({ persona }: PublishPageProps) {
         </div>
         {adaptation.notice && <div className="panel" role="status">
           <p>{adaptation.notice}</p>
-          {adaptation.ticket && <small style={{ overflowWrap: 'anywhere' }}>排版轮次 {adaptation.ticket.turnId}</small>}
+          {adaptation.ticket && <details><summary>排版记录</summary><code>{adaptation.ticket.turnId}</code></details>}
           {(adapting || adaptation.phase === 'unknown') && <button className="btn btn-sm" type="button"
             onClick={adaptation.lookup}>查回原排版</button>}
+          {adaptation.review && adaptation.ticket && <ChatReceipt key={adaptation.ticket.turnId} review
+            session={adaptation.ticket.sessionId} turn={adaptation.ticket.turnId} onReviewed={adaptation.lookup}/>}
+          {adaptation.ticket?.reviews?.map((item, index)=><details key={item.turnId}>
+            <summary>第 {index + 1} 次交接 · 待确认是否停止</summary>
+            <ChatReceipt review session={item.sessionId} turn={item.turnId}/>
+          </details>)}
           {adaptation.text && <details>
             <summary>查看候选稿</summary>
             <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{adaptation.text}</p>
             <button type="button" className="btn btn-sm" onClick={adaptation.apply}>采用候选稿</button>
           </details>}
         </div>}
-        <p className="publish-saved-note">只向已登录且满足附件要求的目标提交。请核对右侧的实际提交范围。</p>
+
         {checkResult && (
           <div className="panel" style={{ marginTop: 14 }}>
             <div className="panel-title"><IconCheck size={14} /> 发布前预检</div>
@@ -999,9 +1037,9 @@ export default function PublishPage({ persona }: PublishPageProps) {
       </section>
 
       <section className="publish-previews" id="pc-versions" tabIndex={-1} aria-label="平台预览与提交">
-        {!!publicationRows.length && <section className="pc-existing">
-          <h2>原发布操作 · {publicationRows.length}</h2>
-          {publicationRows.map(row => <div key={publicationRowKey(row)}>
+        {!!publicationRows.length && <section ref={resultsPanel} tabIndex={-1} className="pc-existing" aria-label="提交记录">
+          <h2>提交记录 · {publicationRows.length}</h2>
+          {publicationRows.map(row => <div key={publicationRowKey(row)} className="pc-result-row">
             <strong>{PLATFORMS.find(p => p.key === row.platform)?.label ?? row.platform}</strong>
             {renderPublicationStatus(row)}
           </div>)}
@@ -1026,31 +1064,31 @@ export default function PublishPage({ persona }: PublishPageProps) {
                   {p.label}
                   {(p.key === 'douyin' && namedCopy ? namedVersion : overrides[p.key] != null) && <span className="pv-badge">独立版本</span>}
                   {p.key === 'douyin' && savedDouyinTarget
-                    ? <span className="pv-badge">{douyinTarget?.displayName ?? '原账号不可用'} · 绑定 {savedDouyinTarget.bindingGeneration}</span>
+                    ? <span className="pv-badge">{douyinTarget?.displayName ?? '原账号不可用'}{bindingChanged && ' · 请重新确认账号'}</span>
                     : publishable && (logged
-                    ? <span className="pv-badge pv-badge-ok">已登录</span>
-                    : <span className="pv-badge">尚无登录记录</span>)}
+                      ? <span className="pv-badge pv-badge-ok">已登录</span>
+                      : <span className="pv-badge">尚无登录记录</span>)}
                 </span>
                 <span className={`pv-count ${over ? 'over' : ''}`}>{text.length}/{p.bodyLimit}</span>
               </div>
               <div className="pv-body">
                 {!isEdit && !title && !text ? <EmptyPreview platform={p.label} limit={p.bodyLimit} /> : <>
-                {p.titleLimit != null && (
-                  <div className={`pv-title ${titleOver ? 'over' : ''}`}>{title || <span className="pv-ph">标题…</span>}</div>
-                )}
-                {isEdit
-                  ? <textarea className="field" aria-label={p.label + '正文'} style={{ minHeight: 120 }} value={text} autoFocus
-                    onChange={event => {
-                      const value = event.target.value
-                      if (p.key === 'douyin' && namedCopy) editor.update('accountCopies', {})(old => ({ ...old, [namedCopy]: { body: value } }))
-                      else setOverrides(o => ({ ...o, [p.key]: value }))
-                    }} />
-                  : <div className="pv-text">{text || <span className="pv-ph">正文预览…</span>}</div>}
+                  {p.titleLimit != null && (
+                    <div className={`pv-title ${titleOver ? 'over' : ''}`}>{title || <span className="pv-ph">标题…</span>}</div>
+                  )}
+                  {isEdit
+                    ? <textarea className="field" aria-label={p.label + '正文'} style={{ minHeight: 120 }} value={text} autoFocus
+                      onChange={(event) => {
+                        const value = event.target.value
+                        if (p.key === 'douyin' && namedCopy) editor.update('accountCopies', {})(old => ({ ...old, [namedCopy]: { body: value } }))
+                        else setOverrides(o => ({ ...o, [p.key]: value }))
+                      }} />
+                    : <div className="pv-text">{text || <span className="pv-ph">正文预览…</span>}</div>}
                 </>}
               </div>
               <div className="pv-foot">
                 <span className="pv-hint">{p.hint}{over ? ' · 已超字数' : ''}</span>
-                <div style={{ display: 'flex', gap: 6 }}>
+                <div className="pc-buttons">
                   <button className="pv-copy" onClick={() => setEditing(isEdit ? null : scope)}>
                     <IconEdit size={13} />{isEdit ? '完成' : '编辑'}
                   </button>
@@ -1063,13 +1101,13 @@ export default function PublishPage({ persona }: PublishPageProps) {
           )
         })}
         {!!publishTargets.length && <section className="pc-delivery">
-          <div className="pc-line"><h2>提交范围</h2><small>可提交 {readyTargets.length} / {publishTargets.length}</small></div>
+          <div className="pc-line"><h2>{batch ? '批量提交' : '本次提交'}</h2><small>可提交 {readyTargets.length} / {publishTargets.length}</small></div>
           {targetOptions.length > 1 && <label className="pc-confirm">
             <input type="checkbox" checked={batch} disabled={checking || publishing}
               onChange={event => setBatchReview(event.target.checked ? selectionKey : '')} />
-            同时核对全部 {targetOptions.length} 个已选平台，确认后仅提交符合条件的目标
+            批量提交已选的 {targetOptions.length} 个平台，跳过不符合条件的账号
           </label>}
-          <ul className="pc-submit-list">{publishTargets.map(target => {
+          <ul className="pc-submit-list">{publishTargets.map((target) => {
             const blocker = publishBlocker(target)
             const draft = target.key === 'wechat-oa' || (target.draft && asDraft)
             return <li key={target.key}>
@@ -1077,23 +1115,26 @@ export default function PublishPage({ persona }: PublishPageProps) {
               <span className={blocker ? 'pc-blocked' : draft ? '' : 'pc-live'}>{blocker || (draft ? '存入平台草稿箱' : '真实发布')}</span>
             </li>
           })}</ul>
-          {publishTargets.some(t => t.key !== 'douyin') && <p className="pv-hint">除抖音外，此入口使用平台登录账号。按经营号交接请用<a href="#/publish/manual">人工审核发布</a>，公众号具名草稿请到<a href="#/manuscripts">稿件工作室</a>。</p>}
+          {publishTargets.some(t => t.key !== 'douyin') && <p className="pv-hint">按经营账号交接请用<a href="#/publish/manual">人工审核发布</a>，指定公众号存稿请到<a href="#/manuscripts">稿件工作室</a>。</p>}
           {publishTargets.some(t => !loginOf(t.key)) && <a href="#/accounts" className="pc-link">到账号页核验登录 ↗</a>}
           <button className="btn btn-sm btn-primary" disabled={empty || publishing || checking || !canCheck || !canPublish || !!editor.error || !!editor.conflict}
-            title={canPublish ? '真实发布到已登录平台' : '请选择已登录且符合媒体要求的平台'}
+            title={canPublish ? '核对后提交到已选平台' : '请选择已登录且符合媒体要求的平台'}
             onClick={publishAll}>
-            <IconPublish size={14} /> {publishing ? '发布中…' : '一键发布'}
+            <IconPublish size={14} /> {publishing ? '提交中…' : checking ? '核对中…'
+              : readyTargets.length && readyTargets.every(t => t.key === 'wechat-oa' || (asDraft && t.draft))
+                ? '确认存入草稿箱' : '核对并发布'}
           </button>
         </section>}
       </section>
 
-      {toast && <div className="toast ok"><span className="toast-icon">✓</span>{toast}</div>}
+      {toast && <div className="toast" role="status">{toast}</div>}
 
       {activeSmsKey && pubSms && (
-        <div className="overlay" onClick={(e) => { if (e.target === e.currentTarget) setActiveSmsKey(null) }}>
-          <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 380 }}>
-            <h3 style={{ margin: '0 0 4px' }}>发布验证 · {pubSms.name}</h3>
-            <small>{pub[activeSmsKey]?.title && `${pub[activeSmsKey].title} · `}操作 {pubSms.operationId}</small>
+        <dialog className="pc-sms" ref={smsDialog} aria-labelledby="pc-code-title" onCancel={() => setActiveSmsKey(null)}
+          onClick={(e) => { if (e.target === e.currentTarget) setActiveSmsKey(null) }}>
+          <div>
+            <h3 id="pc-code-title">发布验证 · {pubSms.name}</h3>
+            <small>{pub[activeSmsKey]?.title}</small>
             <p style={{ fontSize: 13, color: pubSms.error || /错误|过期|失败|重新|未完成|不正确|失效/.test(pubSms.message || '') ? 'var(--red)' : 'var(--text-secondary)' }}>
               {pubSms.error || pubSms.message || '平台风控要求短信验证，验证码已发到你手机，请输入：'}
             </p>
@@ -1104,7 +1145,7 @@ export default function PublishPage({ persona }: PublishPageProps) {
               </>
             ) : (
               <>
-                <input className="publish-sms-code" inputMode="numeric" autoFocus disabled={Boolean(pubSms.submission)}
+                <input className="publish-sms-code sm-field" aria-label="短信验证码" autoComplete="one-time-code" inputMode="numeric" autoFocus disabled={Boolean(pubSms.submission)}
                   placeholder="请输入手机收到的验证码" value={pubSms.code}
                   onChange={(e) => {
                     const code = e.target.value.replace(/\D/g, '').slice(0, 8)
@@ -1124,7 +1165,7 @@ export default function PublishPage({ persona }: PublishPageProps) {
               </>
             )}
           </div>
-        </div>
+        </dialog>
       )}
     </div>
   )

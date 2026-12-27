@@ -48,6 +48,9 @@ def explicit_skill(text):
 def writing(text):
     if re.match(r"^(?:如何|怎样|怎么|介绍|解释|请解释|请介绍|什么是|为什么|能否解释|不要|别|无需|不需要)", text.strip()):
         return False
+    from easel.generation_scope import writing_scope
+    if writing_scope(text, allow_summary=True) != (False, None):
+        return True
     return bool(re.search(r"(?:生成|创作|撰写|改写|制作|起草|润色|拟写|写|出稿|改稿|做一|排版|设计|整理|帮我做|画一).{0,60}"
                           r"(?:稿|文|帖|选题|卡片|海报|脚本|视频|图片|标题|封面|计划|矩阵|方案|简报|大纲|清单|推送|笔记|报告|口播|公众号|小红书|短剧|配图)", text))
 
@@ -108,6 +111,15 @@ def check_session(web, session, request):
         from web.operations_inbox import generation
         if generation(web, request, saved.get("accountId") or "") != saved.get("bindingGeneration"):
             raise HTTPException(409, "账号绑定已变化，请重新打开原任务")
+
+
+def require_receipt_scope(web, session, scope, object_ref):
+    saved = store.read_json(_scope_file(web, session))
+    if (any(k not in saved or k not in scope for k in ("accountId", "bindingGeneration"))
+            or (saved["accountId"] or None) != (scope["accountId"] or None)
+            or saved["bindingGeneration"] != scope["bindingGeneration"]
+            or saved.get("objectRef") != object_ref):
+        raise HTTPException(409, "无法确认原会话的账号、授权或任务归属")
 
 
 def session_object(web, session):
@@ -221,7 +233,9 @@ def prepare(web, req, session, turn):
         if selection and selection.expectedDigest and selection.expectedDigest != contract_summary(contract)["digest"]:
             raise HTTPException(409, "经营账号、账号包或技能已变更，请核对本次要求后重试")
         # Only add this request to the exact rules just verified, without re-reading the account.
-        contract = freeze_contract(**inputs, request=req.message)
+        contract = freeze_contract(**inputs, request=req.message, allow_summary=True)
+        if contract["conflicts"]:
+            raise HTTPException(409, "；".join(contract["conflicts"]) + "。请调整委托后再开始。")
     public = contract_summary(contract)
     req._generation = {
         "turnId": turn, "sessionId": session, "inputDigest": _input_digest(req),
@@ -384,9 +398,14 @@ def _unit_report(web, record, unit, review, multi):
         revision["unit"] = unit.key
     else:
         revision["revision"] = record.get("revision", 0)
+    value = summary[1].strip(" *") if summary else ""
+    if contract.get("summaryOnly"):
+        value = re.sub(r"^(?:分享)?摘要[：:]\s*", "", unit.body.strip())
+        if summary:
+            value = summary[1].strip(" *")
     return evaluate_contract(contract, body=unit.body, title=unit.title, artifacts=unit.assets.values(),
                              business_context=web, sources=list(dict.fromkeys(sources)), placements=unit.placements,
-                             summary=summary[1].strip(" *") if summary else "", revision=revision, review=review)
+                             summary=value, revision=revision, review=review)
 
 
 def _block(report, gap):

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { IconBookmark, IconChevron, IconChat } from './icons'
 import { canDiscussTask, discussTask } from '../lib/chatObject'
-import { taskKey, type Task } from '../lib/operationsInbox'
+import { taskKey, taskTitle, type Task } from '../lib/operationsInbox'
 import type { Feed, Follow } from '../lib/attention'
 import type { WatchControl } from './useAttentionFeed'
 import TaskTrace from './TaskTrace'
@@ -10,18 +10,18 @@ const schedule: Record<Follow['cadence'], string> = {
   immediate:'有变化时提醒', daily:'每日摘要', weekly:'每周摘要',
 }
 function time(value:number) {
-  return new Date(value*1000).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})
+  return new Date(value*1000).toLocaleString('zh-CN',{ month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit' })
 }
 
-export function AttentionControls({data,task,control}: {data:Feed;task:Task;control:WatchControl}) {
+export function AttentionControls({ data,task,control }: { data:Feed;task:Task;control:WatchControl }) {
   const options = task.branches || []
   const [id,choose] = useState('task:' + taskKey(task))
   const active = data.follows.find(f => f.id === id)
   const [copied,copy] = useState('')
-  const {pending,watch} = control
+  const { pending,watch } = control
   const url = new URL(window.location.href)
-  url.hash = '/tasks/detail?' + new URLSearchParams({item:taskKey(task), account:data.accountId,
-    generation: String(data.bindingGeneration ?? '')})
+  url.hash = '/tasks/detail?' + new URLSearchParams({ item:taskKey(task), account:data.accountId,
+    generation: String(data.bindingGeneration ?? '') })
   const copyLink = async () => {
     try {
       await navigator.clipboard.writeText(url.toString())
@@ -30,21 +30,23 @@ export function AttentionControls({data,task,control}: {data:Feed;task:Task;cont
   }
   return <div className="oi-context-actions">
     <div className="sm-actions">
-      {canDiscussTask(task) && <button type="button" className="sm-btn" onClick={()=>discussTask(data,task)}>
+      {canDiscussTask(task) && <button type="button" className="sm-btn" data-resume="discuss" onClick={()=>discussTask(data,task)}>
         <IconChat size={16}/>与 Agent 讨论
       </button>}
       {options.length > 0 && <button type="button" className="sm-btn" aria-pressed={!!active} disabled={pending}
         onClick={()=>void watch(id, active ? 'remove' : 'follow')}>
         <IconBookmark size={16}/>{active ? '取消关注' : '关注' + (options.find(row=>row.id===id)?.kind || '任务')}
       </button>}
-      <TaskTrace accountId={data.accountId} bindingGeneration={data.bindingGeneration} task={task}/>
+      <TaskTrace accountId={data.accountId} bindingGeneration={data.bindingGeneration}
+        accountName={data.selected?.displayName} task={task}/>
       <button type="button" className="sm-btn sm-btn--ghost" onClick={()=>void copyLink()}>复制链接</button>
     </div>
     {options.length > 1 && <details className="oi-follow-options">
       <summary><IconChevron size={15}/>关注范围和提醒</summary>
       <label>选择范围<select className="sm-field" value={id} onChange={event=>choose(event.target.value)}>
         {options.map(option=><option key={option.id} value={option.id}>
-          {option.kind} · {option.name}{data.follows.some(row=>row.id===option.id) ? ' · 已关注' : ''}
+          {option.kind} · {option.id === 'task:' + taskKey(task) ? taskTitle(task) : option.name}
+          {data.follows.some(row=>row.id===option.id) ? ' · 已关注' : ''}
         </option>)}
       </select></label>
       {active ? <Reminder follow={active} control={control}/> : <button type="button" className="sm-btn"
@@ -57,24 +59,24 @@ export function AttentionControls({data,task,control}: {data:Feed;task:Task;cont
   </div>
 }
 
-function Feedback({control}: {control:WatchControl}) {
+function Feedback({ control }: { control:WatchControl }) {
   return control.issue ? <p role="alert">{control.issue}</p> : control.notice ? <p role="status">{control.notice}</p> : null
 }
 
-function Reminder({follow,control}: {follow:Follow;control:WatchControl}) {
-  const {watch,pending} = control
+function Reminder({ follow,control }: { follow:Follow;control:WatchControl }) {
+  const { watch,pending } = control
   const id = follow.id
   return <div className="oi-reminder">
     {follow.total > 0 && <>
       <label>站内提醒<select className="sm-field" value={follow.cadence} disabled={pending}
-        onChange={e=>void watch(id,'cadence',{cadence:e.target.value as Follow['cadence']})}>
+        onChange={e=>void watch(id,'cadence',{ cadence:e.target.value as Follow['cadence'] })}>
         {Object.entries(schedule).map(([value,label])=><option key={value} value={value}>{label}</option>)}
       </select></label>
       {follow.mutedUntil ? <div className="sm-actions">
         <span>暂缓至 {time(follow.mutedUntil)}</span>
         <button className="sm-btn" type="button" disabled={pending} onClick={()=>void watch(id,'resume')}>恢复提醒</button>
       </div> : <label>暂缓提醒<select className="sm-field" value="" disabled={pending}
-        onChange={e=>{if (e.target.value) void watch(id,'snooze',{seconds:Number(e.target.value)})}}>
+        onChange={(e)=>{if (e.target.value) void watch(id,'snooze',{ seconds:Number(e.target.value) })}}>
         <option value="">选择时长</option>
         <option value="3600">1 小时</option>
         <option value="86400">1 天</option>
@@ -88,7 +90,7 @@ function Reminder({follow,control}: {follow:Follow;control:WatchControl}) {
   </div>
 }
 
-export function AttentionList({data,control,select}: {data:Feed;control:WatchControl;select:(key:string)=>void}) {
+export function AttentionList({ data,control,select }: { data:Feed;control:WatchControl;select:(key:string)=>void }) {
   return <section aria-label="我的关注" className="oi-follow-list">
     <header className="oi-line"><h3 className="sm-section-title">我的关注 · {data.follows.length}</h3>
       {!!data.branch && <button type="button" className="sm-btn sm-btn--ghost" onClick={()=>select('')}>显示全部关注</button>}

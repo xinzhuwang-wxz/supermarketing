@@ -330,3 +330,37 @@
   .library .library-production .sm-btn { min-height: 44px; }
   .library .library-empty .library-import { width: 100%; }
 }
+
+.library .library-workspace #library-info[hidden] { display:none; }
+.library .library-workspace #library-info { width:clamp(340px,35%,448px); }
+.library .library-downloads li small { display:block; color:var(--text-secondary); margin-top:4px; }
+.library .library-downloads li > span { min-width:0; overflow-wrap:anywhere; }
+.library .library-tools .library-tasks li details > summary {
+  position:static; padding-block:6px; color:var(--text-secondary); font-size:13px;
+}
+.library .library-tools .library-tasks li details { color:var(--text-secondary); font-size:13px; }
+.library .library-original { margin-bottom:20px; font-size:13px; color:var(--text-secondary); overflow-wrap:anywhere; }
+.library .library-original summary { cursor:pointer; padding-block:8px; }
+.library .library-production > details > summary { padding-block:12px; color:var(--accent-end); }
+.library .library-production > details[open] { color:var(--text); }
+.library .library-production:has(> details[open]) > form { margin-top:12px; }
+.library .library-production > .production-links:empty { display:none; }
+.library .library-production .production-action { gap:14px; }
+.library .library-production .production-action label, .library .audio-desk label { color:var(--text); }
+.library .library-workspace :is(.audio-desk,.episode-desk) .sm-btn:not(.sm-btn--primary) { box-shadow:none; }
+.library .library-rail button > span { line-height:1.5; }
+.library .library-import [role=alert] { overflow-wrap:anywhere; }
+@media(max-width:768px) {
+  .library .library-workspace #library-info { width:100%; flex:1; max-height:none; min-height:0; }
+  .library .library-workspace[data-details=true] .library-stage { flex:0 1 34dvh; min-height:0; }
+  .library .library-workspace[data-details=true] .library-stage[data-kind=audio] { flex-basis:88px; padding-block:8px; }
+  .library .library-workspace[data-details=true] .library-stage[data-kind=image] img { max-height:30dvh; }
+  .library .gallery-breadcrumb { flex-wrap:nowrap; min-width:0; overflow-x:auto; }
+  .library .gallery-breadcrumb button { flex-shrink:0; }
+  .library .gallery-breadcrumb [aria-current] { overflow-wrap:anywhere; }
+  .library .library-files:not(:has(.library-empty)) .library-import > .sm-btn { width:auto; flex:1 1 auto; }
+  .library .library-files .library-import { column-gap:6px; }
+  .library .library-files .library-import .sm-btn { padding-inline:8px; font-size:13px; }
+  .library .library-production .sm-field { font-size:16px; }
+  .library .library-production summary { min-height:44px; }
+}

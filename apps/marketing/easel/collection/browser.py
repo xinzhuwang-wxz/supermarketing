@@ -5,6 +5,8 @@ import json
 from contextlib import asynccontextmanager
 from urllib.parse import parse_qs, urlsplit
 
+from easel.browser_runtime import REPAIR, launch_fresh
+
 from .types import CollectionUnavailable, PLATFORMS
 
 DOUYIN_POSTS = "/aweme/v1/web/aweme/post/"
@@ -173,9 +175,7 @@ async def platform_browser(platform, storage_state=None):
         ) from error
     try:
         async with asyncio.timeout(90), async_playwright() as playwright:
-            browser = await playwright.chromium.launch(
-                headless=True, channel="chromium", chromium_sandbox=True
-            )
+            browser = await launch_fresh(playwright.chromium)
             try:
                 context = await browser.new_context(
                     locale="zh-CN",
@@ -199,7 +199,7 @@ async def platform_browser(platform, storage_state=None):
             finally:
                 await browser.close()
     except (Error, OSError, TimeoutError) as error:
-        missing = "Executable doesn't exist" in str(error)
+        missing = str(error) == REPAIR or "Executable doesn't exist" in str(error)
         message = (
             "缺少 Playwright Chromium；请从环境安装页安装浏览器"
             if missing

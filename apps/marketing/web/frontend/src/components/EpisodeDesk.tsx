@@ -1,3 +1,4 @@
+import { fileLabel } from './libraryModel'
 import { useRef, useState } from 'react'
 import { fetchOutputs, mediaUrl, request, type OutputNode } from '../lib/api'
 import { useWorkspaceScope } from '../lib/workspaceScope'
@@ -21,7 +22,7 @@ type RecordItem = {
   project: string
   id: string
   state: string
-  timeline: { start: number; end: number; bounds: number[]; reused: string | null; file: string }[]
+  timeline: { start: number; end: number; bounds: number[]; reused: string | null; pictureReused?: string | null; file: string }[]
   spec: { duration: number; fps: number; frames: number; externalFee: number }
   files: Record<string, string>
 }
@@ -48,7 +49,7 @@ function Cut({ item, files, update }: { item: Shot; files: Source[]; update: (ch
     <label>原片或补拍素材<select required className="sm-field" value={valid ? item.path : ''}
       onChange={(e) => { setPreview(false); update(files.find(f => f.path === e.target.value)!) }}>
       {!valid && <option value="">原件已变化，请重新选片</option>}
-      {files.filter(f => video.test(f.path)).map(f => <option key={f.path}>{f.path}</option>)}
+      {files.filter(f => video.test(f.path)).map(f => <option key={f.path} value={f.path}>{fileLabel(f.path)}</option>)}
     </select></label>
     {valid && <video controls preload="metadata" ref={player} src={mediaUrl(item.path)}
       onPause={() => setPreview(false)}
@@ -77,7 +78,7 @@ function Cut({ item, files, update }: { item: Shot; files: Source[]; update: (ch
     {item.sound === 'voice' && <>
       <label>配音从头对齐，超长截断，不足补静音<select className="sm-field" required value={item.voice?.path ?? ''}
         onChange={e => update({ voice:voices.find(v => v.path === e.target.value) ?? null })}>
-        <option value="">选择库内声音</option>{voices.map(f => <option key={f.path}>{f.path}</option>)}
+        <option value="">选择库内声音</option>{voices.map(f => <option key={f.path} value={f.path}>{fileLabel(f.path)}</option>)}
       </select></label>
       {item.voice && <audio controls src={mediaUrl(item.voice.path)}/>}
     </>}
@@ -97,12 +98,18 @@ function Review({ result, onFile }: { result: RecordItem; onFile:(path:string)=>
       {Object.entries(labels).map(([name,label]) => <a className="sm-btn" href={mediaUrl(path+name)} download={name} key={name}>{label}</a>)}
       <button type="button" className="sm-btn" onClick={() => void onFile(path+'episode.mp4')}>在库中打开</button>
     </div>
-    <p>SHA-256 · {result.files['episode.mp4']}</p>
+    <details><summary>成片校验信息</summary><p>SHA-256 · {result.files['episode.mp4']}</p></details>
     {result.timeline.map((track,i) => {
       const source = result.job.shots[i]
       return <article key={track.file}>
         <strong>镜头 {i+1} · {source.action} {track.reused && '· 复用'}</strong>
-        <p>{source.path} · {source.start}–{source.end} 秒<br/>{source.caption} · 字幕纵坐标 {track.bounds[1]}–{track.bounds[3]} px</p>
+        {track.pictureReused && <p>沿用原镜头画面，已更新声音。</p>}
+        <p>成片 {track.start}–{track.end} 秒 · {source.voice ? fileLabel(source.voice.path) : source.sound === 'silent' ? '静音' : '原声'}</p>
+        <p>{fileLabel(source.path)} · {source.start}–{source.end} 秒<br/>{source.caption}</p>
+        <details><summary>镜头记录</summary>
+          <p>{source.path} · 字幕纵坐标 {track.bounds[1]}–{track.bounds[3]} px</p>
+          {track.pictureReused && <p>原作业 {track.pictureReused}</p>}
+        </details>
         <div className="production-links">
           {[track.start,(track.start+track.end)/2,track.end-1/spec.fps].map((t,index) =>
             <button type="button" className="sm-btn" key={t} onClick={() => {
@@ -151,7 +158,8 @@ export default function EpisodeDesk({ file,onFile }: { file:OutputNode; onFile:(
     finally { setBusy(false) }
   }
   if (workspaceScope==='local') return <p>切换到经营账号后可制作竖屏分集。</p>
-  return <details className="episode-desk" onToggle={(e) => { if (e.currentTarget.open && !files.length && !busy) void load() }}>
+  return <details className="episode-desk" data-saving={busy}
+    onToggle={(e) => { if (e.currentTarget===e.target && e.currentTarget.open && !files.length && !busy) void load() }}>
     <summary>高光与分集剪辑 · 竖屏 9:16</summary>
     <div className="production-links">
       <button className="sm-btn" disabled={busy} onClick={() => void load()}>刷新作业与素材</button>
@@ -159,7 +167,7 @@ export default function EpisodeDesk({ file,onFile }: { file:OutputNode; onFile:(
     </div>
     {history.map(item => <article key={item.id}>
       <strong>{item.job.series} · 第 {item.job.number} 集 v{item.version} · {stateNames[item.state]}</strong>
-      <p>作业 {item.id}</p>
+      <details><summary>作业编号</summary><p>{item.id}</p></details>
       <div className="production-links">
         {item.state==='interrupted' && <button className="sm-btn" disabled={busy} onClick={() => void load(item.job)}>恢复原作业</button>}
         {item.state==='ready' && <>

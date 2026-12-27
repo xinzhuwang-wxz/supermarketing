@@ -27,6 +27,16 @@ class Link(Command):
     version: int = Field(strict=True, ge=1, le=2**53 - 1)
 
 
+class ShopSku(Command):
+    variantId: UUID
+    system: Text
+    shop: Text
+    externalSku: Text
+    evidence: Text
+    actor: Text
+    factsDigest: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
 class Observation(Command):
     variantId: UUID
     kind: Literal["price", "stock"]
@@ -85,6 +95,12 @@ def digest(value):
 def schema(db):
     # AccountPackages owns the transaction and the stable product/variant IDs.
     for sql in (
+        """CREATE TABLE IF NOT EXISTS catalog_shop_sku(
+            variant TEXT NOT NULL REFERENCES package_variant(id), system TEXT NOT NULL,
+            shop TEXT NOT NULL, sku TEXT NOT NULL, revision INTEGER NOT NULL, body TEXT NOT NULL,
+            PRIMARY KEY(variant,system,shop,revision))""",
+        """CREATE UNIQUE INDEX IF NOT EXISTS catalog_shop_current
+            ON catalog_shop_sku(system,shop,sku) WHERE revision>0 AND json_extract(body,'$.current')=1""",
         """CREATE TABLE IF NOT EXISTS catalog_observation(
             id TEXT PRIMARY KEY, variant TEXT NOT NULL REFERENCES package_variant(id), body TEXT NOT NULL)""",
         "CREATE INDEX IF NOT EXISTS catalog_observation_variant ON catalog_observation(variant)",
@@ -152,7 +168,11 @@ def catalog(db, root, product):
             state = "confirmed"
         item["state"] = state
         latest.add(key)
-    return dict(productId=product, name=name[0], variants=variants, factsDigest=digest(variants),
+    mappings = [json.loads(row[0]) for row in db.execute("""
+        SELECT s.body FROM catalog_shop_sku s JOIN package_variant v ON v.id=s.variant
+        WHERE v.product=? ORDER BY s.rowid DESC""", (product,))]
+    return dict(productId=product, name=name[0], variants=variants, shopSkus=mappings,
+                factsDigest=digest([variants, mappings] if mappings else variants),
                 observations=records, history=history, checkedAt=at)
 
 
@@ -176,6 +196,26 @@ def change(db, root, product, req):
         db.execute("INSERT INTO catalog_observation VALUES(?,?,?)", (item["id"], variant, encode(item)))
         return item
     data = catalog(db, root, product)
+    if isinstance(req, ShopSku):
+        variant = str(req.variantId)
+        if data["factsDigest"] != req.factsDigest or not any(v["variantId"] == variant for v in data["variants"]):
+            raise HTTPException(409, "变体或店铺映射已变化，请刷新目录后核对")
+        system, shop = req.system.casefold(), req.shop.casefold()
+        previous = db.execute("""SELECT revision,sku FROM catalog_shop_sku
+            WHERE variant=? AND system=? AND shop=? ORDER BY revision DESC LIMIT 1""",
+                              (variant, system, shop)).fetchone()
+        if db.execute("""SELECT 1 FROM catalog_shop_sku WHERE system=? AND shop=? AND sku=?
+                      AND json_extract(body,'$.current')=1""", (system, shop, req.externalSku)).fetchone():
+            raise HTTPException(409, "此来源和店铺的 SKU 已关联，请核对现有映射")
+        revision = previous[0] + 1 if previous else 1
+        if previous:
+            db.execute("""UPDATE catalog_shop_sku SET body=json_set(body,'$.current',json('false'))
+                WHERE variant=? AND system=? AND shop=? AND revision=?""", (variant, system, shop, previous[0]))
+        item = req.model_dump(mode="json", exclude={"commandId", "factsDigest"})
+        item.update(revision=revision, current=True, confirmedAt=now())
+        db.execute("INSERT INTO catalog_shop_sku VALUES(?,?,?,?,?,?)",
+                   (variant, system, shop, req.externalSku, revision, encode(item)))
+        return item
     observations = {item["id"]: item for item in data["observations"]}
     if isinstance(req, Confirm):
         item = observations.get(str(req.observationId))
@@ -199,7 +239,7 @@ def change(db, root, product, req):
     refs = [dict(variantId=v["variantId"], sku=v["sku"], variant=v["variant"], version=v["version"],
                  factDigest=digest({"fact": v["fact"], "source": v["source"]})) for v in data["variants"]]
     version = dict(productId=product, version=req.expected + 1, actor=req.actor, created=at,
-                   variants=refs, observationIds=selected)
+                   variants=refs, observationIds=selected, shopSkus=[m for m in data["shopSkus"] if m["current"]])
     db.execute("INSERT INTO catalog_version VALUES(?,?,?)", (product, version["version"], encode(version)))
     return version
 
@@ -224,7 +264,7 @@ def routes(store, scope):
         return {"accountId": account, "productId": str(product_id), "items": result}
 
     @router.post("")
-    def record(account_id: UUID, product_id: UUID, request: Request, req: Link | Observation | Confirm | Release):
+    def record(account_id: UUID, product_id: UUID, request: Request, req: Link | ShopSku | Observation | Confirm | Release):
         account = scope(account_id, request)
         product = str(product_id)
         signature = digest([account, product, req.model_dump(mode="json")])

@@ -40,7 +40,8 @@
 .switcher-row:hover { background: var(--surface-hover); }
 .switcher-row[aria-current=true] { color: var(--accent-end); background: var(--accent-soft); font-weight: 500; }
 .switcher-row small, .account-switcher footer, .switcher-items p { color: var(--text-secondary); font-size: 13px; }
-.switcher-row small { flex: none; }
+.switcher-row small { display: block; margin-top: 3px; line-height: 1.5; }
+.workspace-label small { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .account-switcher p { padding: 10px 16px; }
 .account-switcher [role=alert] { color: var(--red); }
 .account-switcher footer { border-top: 1px solid var(--border); padding-bottom: max(12px, env(safe-area-inset-bottom)); }
@@ -52,3 +53,4 @@
   .account-switcher { width: 100%; margin: auto auto 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
   .switcher-search input { font-size: 16px; }
 }
+.switcher-items p { overflow-wrap: anywhere; }

@@ -556,16 +556,16 @@ SKILL_API_REQUIREMENTS: dict[str, dict] = {
     # AI 短剧：编排 ai-image-gen(关键帧,必需) + ai-video-gen(生视频,可选,缺则退化图片短剧)。
     # 以生图为「已配置」基线（缺生图无法出关键帧）；生视频 key 同框可选填，也可在 ai-video-gen 卡片配。
     "short-drama": _short_drama_spec(),
-    # 论文解读：MinerU 与生图均为可选（缺 MinerU 用 pdfplumber 兜底、缺生图用信息图/图表）。
+    # 论文解读：MinerU 与生图均为可选（默认在本机使用 pdfplumber、缺生图用信息图/图表）。
     # 全 key 可选 → 不误报感叹号；但仍进注册表以便就地填 MINERU_API_TOKEN（无其它叶子 skill 承载它）。
     "paper-explainer": {
         "label": "论文解读（MinerU / 生图 均可选）",
         "providers": [
             {
                 "id": "paper",
-                "name": "MinerU 解析(可选, 缺则 pdfplumber) + 封面/概念生图(可选)",
+                "name": "本地 PDF 解析（可单次授权上传至 MinerU） + 封面/概念生图(可选)",
                 "keys": [
-                    _k("MINERU_API_TOKEN", "MinerU API Token（可选，缺则用 pdfplumber 兜底）",
+                    _k("MINERU_API_TOKEN", "MinerU API Token（可选，默认本地解析）",
                        required=False),
                     _k("IMG_API_KEY", "生图 API Key（可选，用于封面/概念图）", required=False,
                        aliases=["OPENAI_API_KEY", "API_KEY"]),
@@ -1528,7 +1528,17 @@ async def index():
         return FileResponse(react_index, media_type="text/html", headers=no_cache)
     if (STATIC_DIR / "index.html").is_file():
         return FileResponse(STATIC_DIR / "index.html", media_type="text/html", headers=no_cache)
-    raise HTTPException(503, "工作台尚未构建，请运行 npm --prefix apps/marketing/web/frontend run build")
+    from fastapi.responses import HTMLResponse
+    return HTMLResponse(
+        '<!doctype html><html lang="zh-CN"><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        '<title>SuperMarketing · 工作台待安装</title>'
+        '<main style="max-width:36rem;margin:12vh auto;padding:1.25rem;font:1rem/1.7 system-ui;overflow-wrap:anywhere">'
+        '<h1>工作台尚未安装</h1><p>本机服务已启动。请在项目根目录完成安装，或在已安装依赖后运行</p>'
+        '<pre style="white-space:pre-wrap">npm --prefix apps/marketing/web/frontend run build</pre>'
+        '<p>构建完成后，<a href="./">重新打开工作台</a>。</p></main></html>',
+        status_code=503, headers=no_cache,
+    )
 
 
 @app.get("/onepage")
@@ -1809,8 +1819,12 @@ async def api_persona_file_save(name: str, req: PersonaFileRequest):
     return {"ok": True, "filename": req.filename, "revision": _persona_revision(req.content)}
 
 
+class PersonaDelete(BaseModel):
+    expectedRevisions: dict[str, str]
+
+
 @app.delete("/api/persona/{name}")
-async def api_persona_delete(name: str):
+async def api_persona_delete(name: str, request: Request, condition: PersonaDelete | None = None, conditional: bool = False):
     """删除整个画像目录。"""
     if not _valid_persona_name(name):
         raise HTTPException(400, "画像名非法")
@@ -1823,6 +1837,14 @@ async def api_persona_delete(name: str):
         pd = PROFILES_DIR / name
         if not profile_exists(name, root=PROFILES_DIR):
             raise HTTPException(404, "画像不存在")
+        # Old tabs omit both the flag and the snapshot. Keep the local script API compatible.
+        if condition is None and (conditional or "sec-fetch-site" in request.headers):
+            raise HTTPException(422, "缺少画像版本，请刷新页面并重新打开画像核对")
+        if condition is not None:
+            current = profile_files(name, root=PROFILES_DIR)
+            revisions = {filename: _persona_revision(text) for filename, text in current.items()}
+            if condition.expectedRevisions != revisions:
+                raise HTTPException(409, "画像已变更，已保留全部文件。请返回列表，重新打开画像核对后再删除")
         shutil.rmtree(pd)
         try:
             _profile_status_file(name).unlink(missing_ok=True)
@@ -4357,7 +4379,7 @@ async def _run_harness_chat(req: ChatRequest, sk: str, message: str, runtime: st
                                    runtime_scope, turn_id, sk)
             harness_store.write_json(path, {**owner, "turn_id": turn_id, "session_id": sk,
                                             "generationAccount": runtime_scope,
-                                            "admissionRoute": {k: admission[k] for k in ("revision", "protocol", "imageInput") if k in admission},
+                                            "admissionRoute": {k: admission[k] for k in ("revision", "protocol", "imageInput", "endpointId") if k in admission},
                                             **{key: identity[key] for key in ("native_id", "request_id", "after_seq")
                                                if key in identity}})
             return
@@ -4442,6 +4464,8 @@ async def _run_harness_chat(req: ChatRequest, sk: str, message: str, runtime: st
         _check_chat_account(req._idea_owner, req._idea_request)
         chat_generation.check_session(sys.modules[__name__], sk, req._idea_request)
         chat_generation.check_scope(sys.modules[__name__], req._generation or {}, req._idea_request)
+        if req.turnId or continuation:
+            _check_stop_fence(sk)
         if _chat_backend(sk) != runtime:
             raise HarnessError("底座已切换，请使用新对话重试")
         if continuation:
@@ -4539,6 +4563,10 @@ async def _run_harness_chat(req: ChatRequest, sk: str, message: str, runtime: st
             stop_receipt = {"turnEnded": proc.turn_ended, "processRangeConfirmed": proc.stop_confirmed}
             if not proc.stop_confirmed:
                 reason = "stop_unconfirmed"
+        if not interactive and reason in ("user_stopped", "stop_unconfirmed", "shutdown", "stopped") and not error_message:
+            error_message = ("本轮停止尚未确认，请先查回原任务，勿重复提交。" if reason == "stop_unconfirmed"
+                             else "本轮已停止，请在原会话核对已完成的内容。")
+            report_error(error_message)
         if claimed:
             snapshot = "".join(full_text) + (f"\n\n❌ {error_message}" if error_message else "")
             _save_turn(pk, "done", snapshot, {
@@ -4718,29 +4746,47 @@ async def api_check_chat_recovery(req: ChatRecoveryCheck, request: Request = Non
 
 
 @app.get("/api/chat/jobs/{turn_id}/receipt")
-def api_chat_receipt(turn_id: str, sessionId: str, request: Request, response: Response):
-    response.headers["Cache-Control"] = "private, no-store"
+def api_chat_receipt(turn_id: str, sessionId: str, request: Request = None, response: Response = None,
+                     includeReply: bool = False):
+    from easel.harnesses.dsh_model_config import receipt_route
+    if response is not None:
+        response.headers["Cache-Control"] = "private, no-store"
     owner = _job_owner(turn_id, sessionId, request)
-    if not owner or "accountId" not in owner.get("generationAccount", {}) or not _job_event_file(turn_id).is_file():
+    scope = owner.get("generationAccount") or {}
+    if "accountId" not in scope or "bindingGeneration" not in scope or not _job_event_file(turn_id).is_file():
         raise HTTPException(404, "查不到该轮记录，请核对原会话和轮次")
-    state = "pending"
+    web = sys.modules[__name__]
+    if includeReply or owner.get("objectRef"):
+        chat_generation.require_receipt_scope(web, sessionId, scope, owner.get("objectRef"))
+    state, parts = "pending", []
     for expected, event in enumerate(_iter_job_events(_job_event_file(turn_id)), 1):
         if event["id"] != expected:
             break
-        if event["event"] in ("done", "error"):
-            state = event["event"]
+        kind, value = event["event"], event.get("data")
+        if kind in ("done", "error"):
+            if kind == "done" and (not isinstance(value, dict) or value.get("sessionKey") != sessionId):
+                raise HTTPException(409, "结束记录与原会话不一致")
+            state = kind
             break
-    route = owner.get("admissionRoute") or {}
-    safe = {}
-    if re.fullmatch(r"[0-9a-f]{64}", str(route.get("revision", ""))):
-        safe["revision"] = route["revision"][:12]
-    if route.get("protocol") in ("openai", "responses", "anthropic"):
-        safe["protocol"] = route["protocol"]
-    if isinstance(route.get("imageInput"), bool):
-        safe["imageInput"] = route["imageInput"]
+        if includeReply and kind in ("token", "replace"):
+            if not isinstance(value, str):
+                break
+            if kind == "replace":
+                parts.clear()
+            parts.append(value)
     rid = owner.get("request_id")
-    return {"sessionId": sessionId, "turnId": turn_id, "state": state, "route": safe,
-            "requestId": rid if re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", str(rid)) else None}
+    result = {"sessionId": sessionId, "turnId": turn_id, "state": state,
+              "route": receipt_route(owner.get("admissionRoute") or {}),
+              "requestId": rid if re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", str(rid)) else None}
+    pending = _pending_stop(sessionId)
+    if pending and pending.get("turn_id") == turn_id:
+        result.update(stopReview=pending.get("stopReview"), turnEnded=pending.get("turnEnded"),
+                      processRangeConfirmed=False)
+    if includeReply and state == "done":
+        chat_generation.check_session(web, sessionId, request)
+        chat_generation.require_receipt_scope(web, sessionId, scope, owner.get("objectRef"))
+        result["text"] = "".join(parts)
+    return result
 
 
 @app.get("/api/chat/jobs/{turn_id}/stream")
@@ -4934,6 +4980,7 @@ async def _chat_stream(req: ChatRequest, *, continuation=None, continuation_lock
     if continuation is None and not _claim_chat_job(req, sk, turn_id, lookup_only=True):
         return await api_chat_job_stream(turn_id, sessionId=sk, request=req._idea_request)
     chat_generation.check_session(sys.modules[__name__], sk, req._idea_request)
+    _check_stop_fence(sk)
     # 每轮末尾追加「先查技能库」提醒，抗长对话指令衰减（对用户不可见）
     ordinary = continuation is None and not req.objectRef
     local_accounts = ordinary and _is_local_account_inventory(req)
@@ -5035,6 +5082,7 @@ async def _chat_stream(req: ChatRequest, *, continuation=None, continuation_lock
         if local_operation:
             try:
                 async with _session_lock(sk):
+                    _check_stop_fence(sk)
                     text = _scoped_title_copy(req, scoped_title) if scoped_title is not None else _local_account_inventory(req.message)
                     _save_turn(pk, "done", text, {"turn_id": turn_id})
                     to_client("token", text)
@@ -5529,6 +5577,9 @@ def _validate_question_answers(questions: list[dict], answers: dict) -> None:
         if (not isinstance(values, list) or not values
                 or any(not isinstance(value, str) or not value.strip() for value in values)):
             raise HTTPException(400, "每个问题需要至少一个非空文本答案")
+        if (question["questionId"] == "permission" and question.get("header") == "执行授权"
+                and values not in (["仅允许本次"], ["拒绝"])):
+            raise HTTPException(400, "请在本次工具授权卡中选择仅允许本次或拒绝")
         if not question.get("multiSelect") and len(values) != 1:
             raise HTTPException(400, "单选问题只能提交一个答案")
 
@@ -5748,6 +5799,71 @@ async def api_question_status(req: QuestionStatusRequest):
         client.close()
 
 
+def _pending_stop(session):
+    if not session:
+        return None
+    try:
+        turn = harness_store.read_json(_turn_file("web:" + session))
+    except HarnessError as exc:
+        raise HTTPException(409, "会话记录损坏，请先核对原请求") from exc
+    if turn.get("runtime") == "dsh" and turn.get("stop_reason") == "stop_unconfirmed":
+        return turn
+    return None
+
+
+def _check_stop_fence(session):
+    if _pending_stop(session):
+        raise HTTPException(409, "原会话停止结果待核查，已保留原请求。请从原对话查回并交接。")
+
+
+class StopReview(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    sessionId: str = Field(min_length=1, max_length=256)
+    turnId: str = Field(min_length=1, max_length=160)
+    requestId: str = Field(min_length=1, max_length=256)
+    actor: str = Field(min_length=1, max_length=100)
+    evidence: str = Field(min_length=1, max_length=1000)
+    accepted: StrictBool
+
+
+@app.post("/api/chat/stop-review")
+async def api_stop_review(req: StopReview, request: Request):
+    """Transfer verification only. Never settle a job or change any execution permission."""
+    _require_restored_outputs()
+    sk = req.sessionId
+    if not req.accepted:
+        raise HTTPException(422, "请明确接手核查责任")
+    chat_generation.check_session(sys.modules[__name__], sk, request)
+    guard = _CrossProcLock(sk)
+    try:
+        if _session_lock(sk).locked() or sk in _RUNNING_CHAT or not guard.acquire(0):
+            raise HTTPException(409, "原会话仍在收尾，请稍后查回")
+        turn = _pending_stop(sk)
+        if (not turn or turn.get("turn_id") != req.turnId or turn.get("status") != "done"
+                or turn.get("turnEnded") is not True or turn.get("processRangeConfirmed") is not False):
+            raise HTTPException(409, "原轮未结束或状态已变化，请重新查回")
+        receipt = api_chat_receipt(req.turnId, sk, request)
+        if receipt["state"] == "pending" or receipt.get("requestId") != req.requestId:
+            raise HTTPException(409, "请核对本轮的原始请求与结束记录")
+        owner = _job_owner(req.turnId, sk, request)
+        binding = harness_store.binding(SESSIONS_DIR, sk)
+        if (not owner.get("native_id") or binding.get("runtime") != "dsh"
+                or binding.get("native_id") != owner["native_id"]):
+            raise HTTPException(409, "原生会话归属已变化，未交接")
+        fields = {"actor": req.actor, "evidence": req.evidence, "requestId": req.requestId,
+                  "sessionId": sk, "turnId": req.turnId, "status": "needs_verification"}
+        previous = turn.get("stopReview")
+        if previous:
+            if any(previous.get(k) != v for k, v in fields.items()):
+                raise HTTPException(409, "本轮已有核查人，请刷新后查看原交接")
+            return previous
+        review = {**fields, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+        harness_store.write_json(_turn_file("web:" + sk), {**turn, "stopReview": review})
+        return review
+    finally:
+        guard.release()
+
+
 class StopRequest(BaseModel):
     sessionId: str | None = None
     turnId: str | None = None
@@ -5820,6 +5936,8 @@ async def api_chat(req: ChatRequest, request: Request = None):
                 return result
         raise HTTPException(409, "原轮次尚未确认结束，请在原会话查回结果")
     if req.sessionId:
+        chat_generation.check_session(sys.modules[__name__], req.sessionId, request)
+        _check_stop_fence(req.sessionId)
         chat_generation.pin_session(sys.modules[__name__], req.sessionId, request)
     scoped_title = _explicit_title_edit(req)
     if scoped_title is not None:
@@ -8459,7 +8577,7 @@ class ProfileBuildRequest(BaseModel):
 
 
 @app.post("/api/profile/build")
-async def api_profile_build(req: ProfileBuildRequest):
+async def api_profile_build(req: ProfileBuildRequest, request: Request = None):
     """首次引导：表单 → 写基线画像（确定性，秒可用）→ **后台**跑 agent 分析社媒链接增强。
 
     改异步：立即返回（基线已写、画像即可用），避免 agent 增强(~2min)阻塞请求被 code-server
@@ -8488,6 +8606,9 @@ async def api_profile_build(req: ProfileBuildRequest):
     session_id = f'profile-build-{uuid.uuid4().hex}'
     record = {'state': 'running', 'log': 'AI 正在分析并增强画像…', 'runtime': runtime,
               'session_id': session_id, 'ts': int(time.time())}
+
+    if has_links:
+        record['scope'] = chat_generation.account_scope(sys.modules[__name__], request)
 
     def _enhance() -> None:
         try:
@@ -8622,8 +8743,10 @@ async def _settle_profile_build(name: str) -> dict:
 
 
 @app.get("/api/profile/build/status/{name}")
-async def api_profile_build_status(name: str):
+async def api_profile_build_status(name: str, request: Request = None, response: Response = None):
     """查画像增强进度：running / done / failed / unknown。"""
+    if response is not None:
+        response.headers['Cache-Control'] = 'private, no-store'
     if not profile_exists(name, root=PROFILES_DIR):
         return {'state': 'unknown', 'log': ''}
     record = _read_profile_status(name)
@@ -8639,6 +8762,13 @@ async def api_profile_build_status(name: str):
     result = {'state': record.get('state', 'unknown'), 'log': record.get('log', '')}
     if record.get('source') == 'form':
         result['source'] = 'form'
+    elif record:
+        # Profiles are shared. The originating account alone can inspect the agent run.
+        scope = record.get('scope', {'accountId': None, 'bindingGeneration': None})
+        if scope != chat_generation.account_scope(sys.modules[__name__], request):
+            return {'state': 'unknown', 'log': ''}
+        if record.get('session_id'):
+            result['buildId'] = record['session_id']
     return result
 
 
@@ -8711,6 +8841,7 @@ def _write_baseline_profile(name: str, form: dict) -> None:
 async def api_delete_session(session_key: str, request: Request = None):
     """删除 OpenClaw 本地的 session 记录。"""
     chat_generation.check_session(sys.modules[__name__], session_key, request)
+    _check_stop_fence(session_key)
     if session_key in _RUNNING_CHAT or _session_lock(session_key).locked():
         raise HTTPException(409, "请先停止当前对话再删除")
     record = harness_store.binding(SESSIONS_DIR, session_key)
@@ -8721,6 +8852,7 @@ async def api_delete_session(session_key: str, request: Request = None):
             if not owner.acquire(0):
                 raise HTTPException(409, "请先停止当前对话再删除")
             async with _session_lock(session_key):
+                _check_stop_fence(session_key)
                 await close_sessions(session_key)
                 _remove_session_replay(session_key)
                 harness_store.binding_path(SESSIONS_DIR, session_key).unlink(missing_ok=True)

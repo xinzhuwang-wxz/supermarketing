@@ -6,7 +6,7 @@
 论文解读视频/图文的**确定性 IO** 在这里：拉 arxiv/PDF、解析出正文+图表、产出一份
 「结构化 asset library」骨架 JSON（供 LLM 填提炼内容）。**通俗化提炼与分镜脚本由 LLM 完成**。
 
-解析优先用 MinerU（含公式/图表结构化，需 MINERU_API_TOKEN）；无 token 退化到 pdfplumber（纯文本）。
+默认用 pdfplumber 本地解析。确认允许将本篇 PDF 上传至 MinerU 后，才可传入 --allow-mineru-upload。
 联网遵循 Easel 代理约定：先读 http(s)_proxy，其次 EASEL_PROXY，都无则直连。
 
 子命令：
@@ -135,9 +135,9 @@ def fetch(paper: str, out: str) -> str:
         with _opener().open(req, timeout=60) as r:
             data = r.read()
     except Exception as e:
-        _die(f"下载失败：{url}\n  {e}\n  （需外网？检查 http(s)_proxy / EASEL_PROXY）")
+        _die(f"下载失败（{type(e).__name__}）。请检查论文地址、网络和代理设置。")
     if not data[:5] == b"%PDF-":
-        _die(f"下载内容不是 PDF（可能是页面/重定向）：{url}")
+        _die("下载内容不是 PDF，请检查论文地址和重定向。")
     dst.write_bytes(data)
     return str(dst)
 
@@ -302,7 +302,7 @@ def _parse_mineru(pdf: Path, out_dir: Path) -> dict | None:
     try:
         return _mineru_rest(pdf, out_dir, token)
     except Exception as e:
-        print(f"  (MinerU 解析不可用，降级 pdfplumber：{e})", file=sys.stderr)
+        print(f"  (MinerU 解析不可用，降级 pdfplumber：{type(e).__name__})", file=sys.stderr)
         return None
 
 
@@ -310,8 +310,7 @@ def _parse_pdfplumber(pdf: Path, out_dir: Path) -> dict:
     try:
         import pdfplumber
     except Exception:
-        _die("未安装 pdfplumber，且 MinerU 不可用。请 `pip install pdfplumber` "
-             "或配置 MINERU_API_TOKEN。")
+        _die("本地解析需要 pdfplumber，请安装项目依赖。")
     texts = []
     with pdfplumber.open(str(pdf)) as doc:
         for i, page in enumerate(doc.pages):
@@ -349,13 +348,15 @@ def _extract_figures(pdf: Path, out_dir: Path) -> list[str]:
     return saved
 
 
-def parse(pdf_path: str, out_dir: str) -> dict:
+def parse(pdf_path: str, out_dir: str, *, allow_mineru_upload: bool = False) -> dict:
     pdf = Path(pdf_path).expanduser()
     if not pdf.is_file():
         _die(f"PDF 不存在：{pdf}")
     od = Path(out_dir).expanduser()
     od.mkdir(parents=True, exist_ok=True)
-    result = _parse_mineru(pdf, od) or _parse_pdfplumber(pdf, od)
+    result = _parse_mineru(pdf, od) if allow_mineru_upload else None
+    if not result:
+        result = _parse_pdfplumber(pdf, od)
     if "pdf_sha256" not in result:
         result["pdf_sha256"] = _pdf_digest(pdf)
     _publish_current(od / "parse-meta.json", json.dumps(result, ensure_ascii=False, indent=2))
@@ -390,7 +391,7 @@ def check() -> int:
     ok = True
     try:
         import pdfplumber  # noqa
-        print("  [✓] pdfplumber 已安装（PDF 文本解析兜底可用）")
+        print("  [✓] pdfplumber 已安装（默认在本机解析 PDF 文本）")
     except Exception:
         print("  [✗] pdfplumber 未安装（pip install pdfplumber）")
         ok = False
@@ -400,17 +401,17 @@ def check() -> int:
     except Exception:
         print("  [ ] PyMuPDF 未安装（可选，装了能抽论文原图：pip install pymupdf）")
     if os.environ.get("MINERU_API_TOKEN"):
-        print("  [✓] MINERU_API_TOKEN 已配置（走 MinerU v4 云解析，含公式/图表结构化）")
+        print("  [✓] MINERU_API_TOKEN 已配置（默认本地解析，云解析须单次授权上传）")
         try:
             import requests  # noqa
             print("  [✓] requests 已安装（MinerU REST 调用可用）")
         except Exception:
-            print("  [✗] requests 未装（MinerU 需要：pip install requests），当前会降级 pdfplumber")
+            print("  [✗] requests 未装（MinerU 需要：pip install requests），本机解析需 pdfplumber")
             ok = False
     else:
-        print("  [ ] MINERU_API_TOKEN 未配置（用 pdfplumber 兜底，无公式结构化）")
+        print("  [ ] MINERU_API_TOKEN 未配置（默认在本机用 pdfplumber 提取文本，无云端公式解析）")
     px = _proxies()
-    print(f"  [i] 联网代理：{px.get('https') if px else '直连（未设代理）'}")
+    print(f"  [i] 联网代理：{'已配置' if px else '直连（未设代理）'}")
     return 0 if ok else 1
 
 
@@ -466,7 +467,9 @@ def main() -> int:
     pf.add_argument("--paper", required=True, help="arxiv id / 链接 / 本地 .pdf")
     pf.add_argument("-o", "--output", required=True)
 
-    pp = sub.add_parser("parse", help="解析 PDF → 文本(+图)")
+    pp = sub.add_parser("parse", help="解析 PDF → 文本(+图)", allow_abbrev=False)
+    pp.add_argument("--allow-mineru-upload", action="store_true",
+                    help="授权本次将完整 PDF 上传至 MinerU 解析（需 MINERU_API_TOKEN）")
     pp.add_argument("-i", "--input", required=True, help="PDF 路径")
     pp.add_argument("-o", "--output", required=True, help="输出目录")
 
@@ -485,7 +488,7 @@ def main() -> int:
         print(f"✅ {fetch(a.paper, a.output)}")
         return 0
     if a.cmd == "parse":
-        r = parse(a.input, a.output)
+        r = parse(a.input, a.output, allow_mineru_upload=a.allow_mineru_upload)
         print(f"✅ 解析完成（{r['engine']}）→ {a.output}")
         if r.get("figures"):
             print(f"   抽出 {len(r['figures'])} 张图")

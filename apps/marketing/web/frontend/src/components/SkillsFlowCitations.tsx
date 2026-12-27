@@ -3,10 +3,14 @@ import type { Fields } from '../lib/skillsFlow'
 
 import { citations } from '../lib/skillsFlowCitations'
 
-export function CitationPicker({draft,paragraphs,sources,update,disabled}:{
-  draft:Fields; paragraphs:string[]; sources:Fields[]; update:(next:Fields)=>void; disabled?:boolean
+export function CitationPicker({ draft,paragraphs,sources,update,disabled }:{
+  draft:Fields
+  paragraphs:string[]
+  sources:Fields[]
+  update:(next:Fields)=>void
+  disabled?:boolean
 }) {
-  const {titleRefs,refs}=citations(draft,paragraphs)
+  const { titleRefs,refs }=citations(draft,paragraphs)
   const selections=[titleRefs,...refs]
   const incomplete=selections.filter(links=>!links.some(i=>i<sources.length)).length
   return <details className="sf-citations" open={incomplete>0}>
@@ -15,9 +19,9 @@ export function CitationPicker({draft,paragraphs,sources,update,disabled}:{
     {selections.map((selected,i)=><details key={i} open={!selected.length}>
       <summary>{i===0?'标题':'第 '+i+' 段 · '+paragraphs[i-1].slice(0,22)} · {selected.length?'来源 '+selected.map(n=>n+1).join('、'):'待选'}</summary>
       {sources.map((source,j)=><label className="sf-check" key={j}>
-        <input type="checkbox" checked={selected.includes(j)} disabled={disabled} onChange={event=>{
+        <input type="checkbox" checked={selected.includes(j)} disabled={disabled} onChange={(event)=>{
           const next=event.target.checked ? [...selected,j].sort((a,b)=>a-b) : selected.filter(k=>k!==j)
-          update({...draft,titleRefs:i===0?next:titleRefs,refs:refs.map((value,index)=>index===i-1?next:value)})
+          update({ ...draft,titleRefs:i===0?next:titleRefs,refs:refs.map((value,index)=>index===i-1?next:value) })
         }}/>
         <span>{j+1}. {scalarText(source.title) || scalarText(source.author) || scalarText(source.url) || '待补材料'}
           <small>{scalarText(source.text).slice(0,140)}</small></span>

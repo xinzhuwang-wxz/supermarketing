@@ -48,7 +48,20 @@ def copy_text(ctx, inputs, config):
     return dict(inputs, **content, characterCount=len(content["body"]))
 
 
+class DraftPlugin(Plugin):
+    def pinned_declaration(self, config):
+        result = self.declaration()
+        if "primarySkill" not in config:
+            # Preserve the declaration digest of already activated graphs.
+            result["defaults"] = {"platform": self.defaults["platform"]}
+        return result
+
+
 def platform(config):
+    for key, size in (("primarySkill", 160), ("instruction", 8000)):
+        value = config.get(key, "")
+        if not isinstance(value, str) or len(value) > size:
+            raise ValueError(f"主技能和委托请填写文本，{key} 最多 {size} 字")
     if not isinstance(config.get("platform"), str) or config["platform"] not in CHANNEL_FORMATS:
         raise ValueError("请选择稿库支持的平台")
 
@@ -86,10 +99,10 @@ def builtins():
         outputs=["title", "body", "characterCount"],
         run=copy_text,
     )
-    yield Plugin(
+    yield DraftPlugin(
         kind="manuscript.draft",
         label="保存待审稿",
-        defaults={"platform": "wechat-oa"},
+        defaults={"platform": "wechat-oa", "primarySkill": "", "instruction": ""},
         inputs=["title", "body"],
         outputs=["manuscriptId", "variantId"],
         permissions=["manuscript.create"],
@@ -101,7 +114,10 @@ def builtins():
 
 
 def installed():
+    from .clip import plugin
+
     yield from builtins()
+    yield plugin()
     for name in ("easel.editorial_flow", "easel.rsi_flow", "easel.flow_skills"):
         try:
             extensions = list(getattr(import_module(name), "plugins", lambda: [])())

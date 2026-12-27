@@ -15,8 +15,8 @@ export type VersionContext = {
 
 type Props = VersionContext & { active: Snapshot; flowId: string }
 
-export function FlowVersionAdvisory({active, flowId, owner, runs, open, inspect}: Props) {
-  const {accountId, generation} = owner
+export function FlowVersionAdvisory({ active, flowId, owner, runs, open, inspect }: Props) {
+  const { accountId, generation } = owner
   const waiting = unfinishedRuns(runs, accountId, flowId)
   const pins = pinnedProfiles(active)
   return <>
@@ -28,7 +28,7 @@ export function FlowVersionAdvisory({active, flowId, owner, runs, open, inspect}
       {waiting.map(run => <div className="sf-row" key={run.id}>
         <span className="sf-status" data-state={run.status}>{run.status === 'waiting' ? '待确认' : '执行中'}</span>
         <span className="sf-spacer">流程 v{run.version} · {new Date(run.createdAt * 1000).toLocaleString('zh-CN')}</span>
-        <button type="button" className="btn btn-sm" onClick={() => open(run.id)}>查看任务 {run.id.slice(0, 6)}</button>
+        <button type="button" className="btn btn-sm" onClick={() => open(run.id)}>查看任务</button>
       </div>)}
     </details>}
   </>
@@ -36,17 +36,21 @@ export function FlowVersionAdvisory({active, flowId, owner, runs, open, inspect}
 
 type Scope = DraftOwner & { flowId: string; version: number }
 type RulePair = {
-  path: string; profileId: string; origin: 'snapshot' | 'run' | 'unavailable'
-  previous: PublicRule[] | null; current: PublicRule[] | null; currentRelease: Release | null
+  path: string
+  profileId: string
+  origin: 'snapshot' | 'run' | 'unavailable'
+  previous: PublicRule[] | null
+  current: PublicRule[] | null
+  currentRelease: Release | null
 }
-type HistoryReply = Omit<Scope, 'generation'> & {bindingGeneration: number; items: RulePair[]}
+type HistoryReply = Omit<Scope, 'generation'> & { bindingGeneration: number; items: RulePair[] }
 
 function description(rule: PublicRule) {
   const role = rule.role === 'body' ? '正文' : rule.role === 'cover' ? '封面' : rule.role
-  return (rule.mode === 'reference' ? '参考' : '必须') + ' · ' + ruleValue({...rule, role})
+  return (rule.mode === 'reference' ? '参考' : '必须') + ' · ' + ruleValue({ ...rule, role })
 }
 
-function RuleDetails({pair, release}: {pair?: RulePair; release?: Release}) {
+function RuleDetails({ pair, release }: { pair?: RulePair; release?: Release }) {
   if (!pair || !pair.previous || pair.origin === 'unavailable') return <p>旧版缺少完整的交稿声明，仅显示文件变更。</p>
   if (!pair.current || !release || !sameRelease(pair.currentRelease, release)) {
     return <p role="alert">本机声明又有变化，请重新检查更新</p>
@@ -54,8 +58,8 @@ function RuleDetails({pair, release}: {pair?: RulePair; release?: Release}) {
   const changes = ruleChanges(pair.previous, pair.current)
   if (!changes.length) return <p>交稿指标未变，请核对技能正文和配置。</p>
   return <div className="sf-item">
-    <small>对比{pair.origin === 'run' ? '原任务记录' : '启用快照'}与本机插件。账号包的要求单独生效。</small>
-    {changes.map(({before, after}, i) => {
+    <small>对比{pair.origin === 'run' ? '原任务记录' : '启用版'}与本机版本。账号包的要求单独生效。</small>
+    {changes.map(({ before, after }, i) => {
       const rule = (after ?? before)!
       const label = !before ? '新增' : !after ? '移除' : '调整'
       return <div key={i}>
@@ -67,24 +71,24 @@ function RuleDetails({pair, release}: {pair?: RulePair; release?: Release}) {
   </div>
 }
 
-function InstalledProfiles({pins, accountId, generation, inspect, flowId, version}: Scope & {
+function InstalledProfiles({ pins, accountId, generation, inspect, flowId, version }: Scope & {
   pins: ReturnType<typeof pinnedProfiles>
   inspect: () => void
 }) {
-  const {directory, error, refresh} = useEditorialDirectory(accountId)
+  const { directory, error, refresh } = useEditorialDirectory(accountId)
   const [history, setHistory] = useState<RulePair[]>()
   const [failed, setFailed] = useState(false)
   const [expanded, expand] = useState(false)
   const catalog = directory?.bindingGeneration === generation ? directory : undefined
   const issue = directory && !catalog ? '账号或授权已变化，请刷新工作流' : error
-  const rows = catalog ? pins.map(pin => ({path: pin.path, ...compareProfile(pin, catalog.profiles)})) : []
+  const rows = catalog ? pins.map(pin => ({ path: pin.path, ...compareProfile(pin, catalog.profiles) })) : []
   const changed = rows.some(row => row.state === 'changed' || row.state === 'legacy')
   useEffect(() => {
     if (!expanded || !catalog || !changed) return
     const controller = new AbortController()
-    const {signal} = controller
-    const params = new URLSearchParams({accountId, flowId, version: String(version)})
-    request<HistoryReply>('/api/skills-flow/editorial/changes?' + params, {signal}).then(data => {
+    const { signal } = controller
+    const params = new URLSearchParams({ accountId, flowId, version: String(version) })
+    request<HistoryReply>('/api/skills-flow/editorial/changes?' + params, { signal }).then((data) => {
       if (signal.aborted) return
       if (data.accountId !== accountId || data.bindingGeneration !== generation ||
         data.flowId !== flowId || data.version !== version || !Array.isArray(data.items)) throw Error()
@@ -106,13 +110,13 @@ function InstalledProfiles({pins, accountId, generation, inspect, flowId, versio
     {issue ? <p role="alert">{issue}</p> : !catalog && <p role="status">正在核对本机版本…</p>}
     {rows.map((row, index) => <div key={row.path}>
       <span className="sf-status" data-state={row.state === 'same' ? 'completed' : 'waiting'}>{row.name}</span>
-      {rows.length > 1 && <small> · 节点 {row.path}</small>}
+      {rows.length > 1 && <small> · 采编步骤 {index+1}</small>}
       <p>{row.text}</p>
-      {row.state === 'changed' && <details onToggle={event => { if (event.currentTarget.open) expand(true) }}>
+      {row.state === 'changed' && <details onToggle={(event) => { if (event.currentTarget.open) expand(true) }}>
         <summary>变更明细</summary>
         {failed ? <p role="alert">无法核对原版要求 <button type="button" className="btn btn-sm" onClick={checkUpdates}>重试</button></p>
           : !history ? <p role="status">正在对比交稿要求…</p>
-          : <RuleDetails pair={history.find(p => p.path === row.path && p.profileId === pins[index].id)}
+            : <RuleDetails pair={history.find(p => p.path === row.path && p.profileId === pins[index].id)}
               release={catalog?.profiles.find(entry => entry.id === pins[index].id)?.release} />}
         {!!row.changes?.length && <small>{row.changes.join('、')}</small>}
       </details>}

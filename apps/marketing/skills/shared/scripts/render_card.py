@@ -31,8 +31,6 @@ import tempfile
 from pathlib import Path
 
 _LAUNCH_ARGS = [
-    "--no-sandbox",
-    "--disable-setuid-sandbox",
     "--font-render-hinting=none",
     "--disable-dev-shm-usage",
 ]
@@ -136,6 +134,7 @@ async def _capture_cards(page, args):
 async def _render(args) -> int:
     try:
         from playwright.async_api import Error, async_playwright
+        from easel.browser_runtime import launch_fresh
     except ImportError:
         print("ERROR: 未安装 playwright，请检查本机环境", file=sys.stderr)
         return 3
@@ -151,9 +150,9 @@ async def _render(args) -> int:
             launch_kwargs["proxy"] = {"server": proxy}
     async with async_playwright() as p:
         try:
-            browser = await p.chromium.launch(headless=True, **launch_kwargs)
-        except Error:
-            print("ERROR: 无法启动 Chromium，请检查本机安装", file=sys.stderr)
+            browser = await launch_fresh(p.chromium, render=True, **launch_kwargs)
+        except (OSError, Error):
+            print("ERROR: 无法启动浏览器，请在环境安装中检查 Playwright Chromium", file=sys.stderr)
             return 3
         try:
             page = await browser.new_page(
@@ -252,4 +251,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
     sys.exit(main())

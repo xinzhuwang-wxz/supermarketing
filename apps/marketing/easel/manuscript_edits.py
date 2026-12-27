@@ -60,7 +60,18 @@ def record_revision(item: dict, variant: dict) -> None:
     """Capture the first observed state of a revision, including legacy writes."""
     if not variant.get("id") or type(variant.get("revision")) is not int:
         return
-    _history(item, variant)["snapshots"].setdefault(str(variant["revision"]), _snapshot(variant))
+    history = _history(item, variant)
+    key = str(variant["revision"])
+    if key in history["snapshots"]:
+        return
+    history["snapshots"][key] = _snapshot(variant)
+    # Keep delivery metadata out of merge inputs and the public editing contract.
+    contract = variant.get("generationContract") or {}
+    facts = {k: variant[k] for k in ("date", "receiptSource") if variant.get(k)}
+    if contract.get("accountId") and contract.get("accountId") == variant.get("accountId"):
+        facts["bindingGeneration"] = contract.get("bindingGeneration")
+    if facts:
+        history.setdefault("versionFacts", {})[key] = facts
 
 
 def _check_open_history(history: dict) -> None:
@@ -88,6 +99,7 @@ def get_edit_history(item: dict, variant_id: str) -> dict:
     variant = _variant(item, variant_id)
     history = deepcopy(item.get("variantEdits", {}).get(variant_id) or _new_history(item, variant))
     history["snapshots"].setdefault(str(variant["revision"]), _snapshot(variant))
+    history.pop("versionFacts", None)
     _check_open_history(history)
     for conflict in history["conflicts"].values():
         if conflict["status"] == "open":

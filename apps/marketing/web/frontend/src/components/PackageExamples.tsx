@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { request } from '../lib/api'
+import { assetChoices } from '../lib/accountOverview'
 import './PackageExamples.css'
 
 type Source = { accountId:string; bindingGeneration:number; assetId:string; assetVersion:number; accessVersion?:string }
@@ -14,7 +15,10 @@ export type Example = Source & {
   paragraph?:number | null
   seconds?:number[] | null
 }
-type Asset = { id:string; version:number; name:string; mime:string }
+type Asset = { id:string; version:number; name:string; mime:string; sku?:string; variant?:string }
+
+const kindLabel = { image: '图片', video: '视频', audio: '音频', text: '文本' }
+
 const base = window.location.pathname.replace(/\/index\.html$/, '').replace(/\/$/, '')
 
 function sourceUrl(pin:Source) {
@@ -79,13 +83,13 @@ export function ExamplePreview({ item }: { item:Example }) {
   const { details,error,src } = useSource(item)
   return <figure className="package-example">
     <figcaption><strong>{item.polarity==='positive' ? '正例 · 借鉴' : '反例 · 避免'}</strong> · {item.purpose}
-      <small>{details?.name ?? item.assetId.slice(0,8)} · v{item.assetVersion}
+      <small>{details?.name || kindLabel[item.kind]} · v{item.assetVersion}
         {item.paragraph && ' · 第 '+item.paragraph+' 段'}
         {item.seconds && ' · '+item.seconds.join('–')+' 秒'}
         {item.region && ' · 左上至右下 '+item.region.map(n=>Number((n*100).toFixed(1))+'%').join('、')}
       </small>
     </figcaption>
-    {error ? <p role="alert">{error}</p> : !details ? <p>正在核对原件…</p> :
+    {error ? <p role="alert">{error}。请核对素材授权，或选择其他可用原件。</p> : !details ? <p>正在核对原件…</p> :
       item.paragraph ? <blockquote>{details.paragraphs?.[item.paragraph-1]}</blockquote> :
         item.region ? <Picture src={src} region={item.region}/> : <Player kind={item.kind} src={src} seconds={item.seconds}/>}
     <p>{item.reason}</p>
@@ -134,7 +138,7 @@ function Annotation({ pin, add }: { pin:Source; add:(item:Example)=>void }) {
     <label>案例用途<input value={purpose} maxLength={240} placeholder="例如，新手教程开场" onChange={e=>setPurpose(e.target.value)}/></label>
     <label>理由与修改建议<textarea rows={2} maxLength={1000} value={reason} onChange={e=>setReason(e.target.value)}
       placeholder={positive?'说明值得借鉴的细节':'说明要避免的做法和改法'}/></label>
-    <button className="sm-btn" type="button" disabled={!valid || !purpose.trim() || !reason.trim()} onClick={()=>{
+    <button className="sm-btn sm-btn--primary" type="button" disabled={!valid || !purpose.trim() || !reason.trim()} onClick={()=>{
       add({ ...pin,accessVersion,kind,step:'example',polarity:positive?'positive':'negative',purpose:purpose.trim(),reason:reason.trim(),
         ...(kind==='image'?{ region }:kind==='text'?{ paragraph }:{ seconds }) })
     }}>添加到本号案例</button>
@@ -153,7 +157,7 @@ export function PackageExamples({ assets, account, generation, add }: {
   return <>
     <label>案例素材<select value={id} onChange={e=>setId(e.target.value)}>
       <option value="">选择文本、图片、视频或音频</option>
-      {available.map(a=><option key={a.id} value={a.id}>{a.name} · v{a.version} · {a.id.slice(0,8)}</option>)}
+      {assetChoices(available).map(a => <option key={a.id} value={a.id}>{a.label}</option>)}
     </select></label>
     {!available.length && <p>请先在素材库添加允许制作的 TXT、Markdown、图片、视频或音频。</p>}
     {selected && <Annotation key={id} pin={{ accountId:account,bindingGeneration:generation,assetId:id,assetVersion:selected.version }}

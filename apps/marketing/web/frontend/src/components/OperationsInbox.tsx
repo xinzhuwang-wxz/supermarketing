@@ -7,7 +7,7 @@ import { AttentionControls, AttentionList } from './InboxAttention'
 import { pushPage } from '../lib/pageNavigation'
 import {
   blankInbox, checkAction, checks, domains, loadPreview, priority, queues, rowSummary, states,
-  taskAction, taskKey, type InboxView, type Preview, type Queue, type Task,
+  taskAction, taskKey, taskTitle, taskNext, taskSource, taskVersion, type InboxView, type Preview, type Queue, type Task,
 } from '../lib/operationsInbox'
 import { PLATFORMS } from '../lib/publicationPlatforms'
 import { IconAlgorithmUpdates, IconArchive, IconBookmark, IconCalendar, IconChart, IconChevron, IconEdit, IconFile, IconIdea, IconLayers, IconPublish, IconRefresh, IconSearch } from './icons'
@@ -33,8 +33,9 @@ function accountLabel(data: Data) {
 
 function source(task: Task, account?: string) {
   const label = task.draftReceipt ? '历史存稿' : domains[task.kind]
-  return [task.sourceLabel && task.kind === 'schedule' ? '' : label, task.sourceLabel, account ? '' : platformName(task.platform),
-    /^[1-9]\d*$/.test(task.revision) ? 'v' + task.revision : ''].filter(Boolean).join(' · ')
+  const origin = taskSource(task)
+  return [origin && task.kind === 'schedule' ? '' : label, origin, account ? '' : platformName(task.platform),
+    taskVersion(task)].filter(Boolean).join(' · ')
 }
 
 function ReceiptClues({ clues }: { clues: Data['receiptClues'] }) {
@@ -49,21 +50,24 @@ function ReceiptClues({ clues }: { clues: Data['receiptClues'] }) {
 
 function TaskRow({ task, account, active, open }: { task: Task; account: string; active: boolean; open?: () => void }) {
   const { state, result } = rowSummary(task)
+  const title = taskTitle(task)
+  const activity = task.context?.活动名称
   const Mark = task.kind==='feedback' ? IconChart : ['version','manuscript','art'].includes(task.kind) ? IconFile :
     ['signal','decision','radar','capture'].includes(task.kind) ? IconIdea :
-    ['calendar','schedule'].includes(task.kind) ? IconCalendar :
-    ['publication','delivery','creative'].includes(task.kind) ? IconPublish : IconLayers
+      ['calendar','schedule'].includes(task.kind) ? IconCalendar :
+        ['publication','delivery','creative'].includes(task.kind) ? IconPublish : IconLayers
   return <li>
     <button className="oi-read" type="button" disabled={!open} data-selected={active} aria-current={active ? 'true' : undefined} onClick={open}>
       <span className="oi-row-icon" data-kind={task.kind}><Mark size={17}/></span>
       <span className="oi-line">{task.followed && <span title={task.attentionDue ? '关注有更新' : '已关注'}
         className="oi-mark" data-changed={!!task.attentionDue}><IconBookmark size={15}/></span>}
-        <span className="oi-heading">{task.title}</span>
-        {task.at && <time dateTime={task.at} title={moment(task.at)}>{moment(task.at, true)}</time>}</span>
+      <span className="oi-heading">{title}</span>
+      {task.at && <time dateTime={task.at} title={moment(task.at)}>{moment(task.at, true)}</time>}</span>
       <span className="oi-line">
         <span className="oi-row-result">
           <span className="oi-state" data-state={task.status}>{state}</span>
-          <span className="oi-sub">{source(task, account)}</span>
+          <span className="oi-sub">{source(task, account)}
+            {activity && !title.includes(activity) && ' · ' + activity}</span>
         </span>
         <IconChevron size={15} />
       </span>
@@ -81,7 +85,7 @@ function ManuscriptExcerpt({ data, task }: { data: Data; task: Task }) {
   useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
-    loadPreview(data, task, signal).then(value => {
+    loadPreview(data, task, signal).then((value) => {
       if (signal.aborted) return
       setError('')
       setPreview(value)
@@ -104,13 +108,13 @@ function ManuscriptExcerpt({ data, task }: { data: Data; task: Task }) {
 
 function Receipts({ task }: { task: Task }) {
   const ids = [
-    ['记录编号', task.id], ['操作编号', task.operationId], ['请求编号', task.requestId],
+    ['记录编号', task.id], ['线索版本', task.kind === 'signal' ? task.revision : undefined], ['操作编号', task.operationId], ['请求编号', task.requestId],
     ['原版标识', task.revision && !/^[1-9]\d*$/.test(task.revision) ? task.revision : undefined],
-    ['关联对象', task.reference], ['绑定代次', task.generation], ...Object.entries(task.context ?? {}),
+    ['关联对象', task.reference], ['账号授权版本', task.generation], ...Object.entries(task.context ?? {}),
     ['流程曾用名', task.aliases?.join('、')],
   ].filter(([, value]) => value !== null && value !== undefined && value !== '')
   return <details className="oi-receipts">
-    <summary><IconChevron size={15} />操作与回执</summary>
+    <summary><IconChevron size={15} />查看操作记录</summary>
     <dl>{ids.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
     {task.deliveries?.map((d, index) => <p key={index}>
       原定 {moment(d.scheduledAt)} · {d.deliveredAt ? '投递于 ' + moment(d.deliveredAt) : '尚未确认投递'}
@@ -120,7 +124,9 @@ function Receipts({ task }: { task: Task }) {
 }
 
 function DraftReceipt({ receipt, pending, named }: {
-  receipt: NonNullable<Task['draftReceipt']>; pending: boolean; named: boolean
+  receipt: NonNullable<Task['draftReceipt']>
+  pending: boolean
+  named: boolean
 }) {
   const [feedback, setFeedback] = useState('')
   async function copy() {
@@ -156,7 +162,11 @@ function DraftReceipt({ receipt, pending, named }: {
 function TaskPanel({ data, task, close, find, embedded, control, stale }: {
   stale: boolean
   control: WatchControl
-  data: Data; task: Task; close?: () => void; find: (value: string) => void; embedded: boolean
+  data: Data
+  task: Task
+  close?: () => void
+  find: (value: string, relation?: string) => void
+  embedded: boolean
 }) {
   const context = task.context ?? {}
   const related = ['活动', '工作', '选题', '运行'].filter(key => context[key] && !context[key].includes('、'))
@@ -172,7 +182,8 @@ function TaskPanel({ data, task, close, find, embedded, control, stale }: {
   const target = taskAction(task)
   const href = target.startsWith('#/publish/receipt/') ? target + '?from=' +
     (embedded ? 'dashboard' : 'tasks') + (close ? '-detail' : '') : target
-  const action = stale ? <button type="button" disabled className="sm-btn sm-btn--primary">{task.next}</button> : <a className="sm-btn sm-btn--primary" href={href}>{task.next}<IconChevron size={16} /></a>
+  const action = stale ? <button type="button" disabled className="sm-btn sm-btn--primary">{taskNext(task)}</button>
+    : <a className="sm-btn sm-btn--primary" data-resume="action" href={href}>{taskNext(task)}<IconChevron size={16} /></a>
   useLayoutEffect(() => {
     if (close) title.current?.focus({ preventScroll: true })
   }, [close])
@@ -190,9 +201,9 @@ function TaskPanel({ data, task, close, find, embedded, control, stale }: {
     <div className="oi-detail">
       <div className="oi-intro">
         {close && !actionable && <p className="oi-sub">{source(task)}</p>}
-        <h2 id="oi-title" tabIndex={-1} ref={title}>{task.title}</h2>
+        <h2 id="oi-title" tabIndex={-1} ref={title}>{taskTitle(task)}</h2>
         <dl className="oi-properties">
-          <div><dt>账号</dt><dd title={account?.accountId}>{accountLabel(data)}</dd></div>
+          <div><dt>账号</dt><dd>{accountLabel(data)}</dd></div>
           {trail && task.title !== trail && <div><dt>{context.活动名称 ? '所属活动' : context.流程名称 ? '工作流' : '选题'}</dt><dd>{trail}</dd></div>}
           {task.at && !task.draftReceipt && <div><dt>{timeLabel}</dt><dd><time dateTime={task.at}>{moment(task.at)}</time></dd></div>}
           {context.截止 && <div><dt>截止时间</dt><dd>{moment(context.截止)}</dd></div>}
@@ -200,14 +211,14 @@ function TaskPanel({ data, task, close, find, embedded, control, stale }: {
       </div>
       {task.draftReceipt ? <DraftReceipt receipt={task.draftReceipt} pending={task.status === 'waiting'} named={!!account} />
         : showReason && <section className="oi-reason" data-urgent={priority(task) < 2}>
-        <p>{display.result || task.result}</p>
-        {task.kind === 'publication' && context.作品线索 && <>
-          <p>历史观测 · {context.历史观测}（{context.观测来源}，{context.观测时间 === '未记录' ? '时间未记录' : moment(context.观测时间)}）</p>
-          <p>{context.作品线索} · {context.查回条件}</p>
-          <p>{context.下一步}</p>
-        </>}
-        {task.status === 'unknown' && <p>先核对原请求和回执，避免重复提交或计费。</p>}
-      </section>}
+          <p>{display.result || task.result}</p>
+          {task.kind === 'publication' && context.作品线索 && <>
+            <p>历史观测 · {context.历史观测}（{context.观测来源}，{context.观测时间 === '未记录' ? '时间未记录' : moment(context.观测时间)}）</p>
+            <p>{context.作品线索} · {context.查回条件}</p>
+            <p>{context.下一步}</p>
+          </>}
+          {task.status === 'unknown' && <p>请先查明上次提交的结果，避免重复提交或计费。</p>}
+        </section>}
       {stale ? control.issue && <p role="alert">{control.issue}</p> :
         <AttentionControls data={data} task={task} control={control}/>}
       {!!facts.length && <section className="oi-checks">
@@ -224,11 +235,12 @@ function TaskPanel({ data, task, close, find, embedded, control, stale }: {
       {task.kind === 'manuscript' && <ManuscriptExcerpt data={data} task={task} />}
       {!stale && !!task.outputs?.length && <section className="oi-links"><h3 className="sm-section-title">入库稿件</h3>
         {task.outputs.map(o => <a key={o.id} href={o.target}>{o.title}<IconChevron size={15}/></a>)}</section>}
-      {!stale && task.origin && <a href={task.origin}>查看原运行 · {context.流程名称}</a>}
+      {!stale && task.origin && <a data-resume="origin" href={task.origin}>
+        查看来源工作流{context.流程名称 && ' · ' + context.流程名称}</a>}
       {!stale && related.length > 0 && <div className="oi-related">
-        <span>查找关联任务</span>
+        <span>相关任务</span>
         {related.map(key => <button key={key} type="button" className="sm-btn sm-btn--ghost"
-          onClick={() => find(context[key])}>同一{key}<IconChevron size={14}/></button>)}
+          onClick={() => find(context[key], key)}>同一{key === '工作' ? '作品' : key}<IconChevron size={14}/></button>)}
       </div>}
       <Receipts task={task} />
     </div>
@@ -240,7 +252,9 @@ type Filters = Pick<InboxView, 'kind' | 'status' | 'platform'>
 const emptyFilters: Filters = { kind: '', status: '', platform: '' }
 
 function FilterFields({ data, value, change }: {
-  data?: Data; value: Filters; change: (next: Filters) => void
+  data?: Data
+  value: Filters
+  change: (next: Filters) => void
 }) {
   const platforms = data?.platforms ?? []
   const { kind, status, platform } = value
@@ -267,7 +281,10 @@ function FilterFields({ data, value, change }: {
 }
 
 function FilterSheet({ data, value, close, apply }: {
-  data?: Data; value: Filters; close: () => void; apply: (next: Filters) => void
+  data?: Data
+  value: Filters
+  close: () => void
+  apply: (next: Filters) => void
 }) {
   const [draft, setDraft] = useState<Filters>({ kind: value.kind, status: value.status, platform: value.platform })
   const ref = useRef<HTMLDialogElement>(null)
@@ -277,7 +294,7 @@ function FilterSheet({ data, value, close, apply }: {
     return () => dialog.close()
   }, [])
   return <dialog className="oi-sheet" id="oi-filters" ref={ref} aria-label="筛选任务" onCancel={close}
-    onClick={event => { if (event.target === event.currentTarget) close() }}>
+    onClick={(event) => { if (event.target === event.currentTarget) close() }}>
     <div>
       <header className="oi-line">
         <h2 className="sm-section-title">筛选任务</h2>
@@ -303,7 +320,9 @@ export default function OperationsInbox({ embedded = false }: { embedded?: boole
   const root = useRef<HTMLElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const reading = useRef<Reading>(blankInbox)
+  const returning = useRef(true)
   const reveal = useRef(false)
+  const historyFocus = useRef(false)
   const search = useRef<HTMLInputElement>(null)
   const { query, kind, status, platform, filters, queue, limit } = view
 
@@ -319,8 +338,8 @@ export default function OperationsInbox({ embedded = false }: { embedded?: boole
     return () => observer.disconnect()
   }, [])
 
-  const {data, error, loading, checkedAt, watchControl, loadedKey, refresh} =
-    useAttentionFeed(embedded, next => {
+  const { data, error, loading, checkedAt, watchControl, loadedKey, refresh } =
+    useAttentionFeed(embedded, (next) => {
       reading.current = next.view
       setDetail(next.detail)
       setView(next.view)
@@ -357,16 +376,18 @@ export default function OperationsInbox({ embedded = false }: { embedded?: boole
   const visibleLimit = Math.max(limit, index + 1)
   const showDetail = !!selected && (!narrow || detail)
   const showList = !narrow || !showDetail
-  const noTasks = !error && data && !missing && !data.total && !data.follows.length && !data.unavailable.length && !query && !kind && !status && !platform
+  const noTasks = !error && data && !missing && !data.total && !data.follows.length && !data.unavailable.length && !query && !kind &&
+    !status && !platform
   const older = inSync ? data.olderReceipts : null
   const filterCount = [kind, status, platform].filter(Boolean).length
   const expanded = narrow ? sheet : filters
+  const relationLabel = view.relation === '工作' ? '作品' : view.relation
   const setFilters = (next: Filters) => {
     if (next.kind !== kind || next.status !== status || next.platform !== platform) {
       update({ ...next, queue: next.status !== status ? 'all' : queue })
     }
   }
-  const update = (patch: Partial<InboxView>) => setView(previous =>
+  const update = (patch: Partial<Reading>) => setView(previous =>
     ({ ...previous, top: 0, limit: 40, selected: '', detailTop: 0, receipts: false, fromList: false,
       cursor:'', branch: patch.queue && patch.queue !== 'followed' ? '' : previous.branch,
       updatesOnly: patch.queue ? false : previous.updatesOnly, receiptHistory: patch.queue ? false : previous.receiptHistory, ...patch }))
@@ -385,19 +406,44 @@ export default function OperationsInbox({ embedded = false }: { embedded?: boole
     if (view.fromList && history.length > 1) history.back()
     else if (pushPage(page, base)) setDetail(false)
   }, [base, page, view.fromList])
-  const find = (value: string) => {
+  // A pending follow change can disable the focused button and return focus to the body.
+  useEffect(() => {
+    if (!showDetail || !narrow) return
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.target !== document.body ||
+        document.querySelector('dialog[open], [aria-modal="true"], .settings-overlay, .overlay')) return
+      event.preventDefault()
+      back()
+    }
+    window.addEventListener('keydown', escape)
+    return () => window.removeEventListener('keydown', escape)
+  }, [showDetail, narrow, back])
+  const find = (value: string, relation?: string) => {
     if (detail && !pushPage(page, base)) return
     setDetail(false)
-    setView({ ...blankInbox, query: value })
-    requestAnimationFrame(() => search.current?.focus())
+    setView({ ...blankInbox, query: value, relation })
+    requestAnimationFrame(() => (relation ? root.current?.querySelector<HTMLButtonElement>('.oi-scope') : search.current)?.focus())
   }
   useLayoutEffect(() => {
     const sameVersion = selected && taskKey(selected) === view.selected && selected.revision === view.detailRevision
     save({ ...view, selected: selected ? taskKey(selected) : view.selected, limit: visibleLimit,
       detailRevision: selected?.revision, detailTop: sameVersion ? view.detailTop : 0, receipts: sameVersion && view.receipts })
+    if (historyFocus.current && inSync) {
+      historyFocus.current = false
+      const target = root.current?.querySelector<HTMLElement>(view.receiptHistory ? '.oi-history-head button' : '.oi-past')
+      if (document.activeElement === document.body) (target ?? search.current)?.focus()
+    }
+    if (returning.current && inSync) {
+      returning.current = false
+      if (sameVersion && view.resume && showDetail) {
+        root.current?.querySelector<HTMLElement>('[data-resume="' + view.resume + '"]')?.focus({ preventScroll: true })
+      } else if (view.selected && showList) {
+        list.current?.querySelector<HTMLElement>('[data-selected=true]')?.focus({ preventScroll: true })
+      }
+    }
     if (list.current && showList) {
       list.current.scrollTop = view.top
-      if (narrow && view.selected && !detail) {
+      if (narrow && view.selected && !detail && document.activeElement === document.body) {
         list.current.querySelector<HTMLElement>('[data-selected=true]')?.focus({ preventScroll: true })
       }
       if (reveal.current && index >= 0) {
@@ -433,15 +479,28 @@ export default function OperationsInbox({ embedded = false }: { embedded?: boole
       panel.removeEventListener('touchstart', stop)
       panel.removeEventListener('keydown', stop)
     }
-  }, [data, showList, view, narrow, detail, selected, visibleLimit, save, index])
-  return <section ref={root} onScrollCapture={event => {
+  }, [data, showList, view, narrow, detail, selected, visibleLimit, save, index, inSync, showDetail])
+  return <section ref={root} onKeyDown={(event) => {
+    if (event.defaultPrevented) return
+    const node = event.target as HTMLElement
+    if (event.key === 'Escape' && node.closest('.oi-panel') && !node.closest('dialog, input, textarea, select')) {
+      event.preventDefault()
+      if (narrow) back()
+      else list.current?.querySelector<HTMLElement>('[data-selected=true]')?.focus()
+    }
+    if (!narrow && event.key === 'Enter' && node.matches('.oi-read:enabled')) {
+      event.preventDefault()
+      node.click()
+      requestAnimationFrame(() => root.current?.querySelector<HTMLElement>('.oi-panel [data-resume="action"]')?.focus())
+    }
+  }} onScrollCapture={(event) => {
     const node = event.target as HTMLElement
     if (node === list.current) save({ ...reading.current, top: node.scrollTop }, true)
     if (node.classList?.contains('oi-detail')) save({ ...reading.current, detailTop: node.scrollTop }, true)
-  }} onClickCapture={event => {
-    if ((event.target as HTMLElement).closest('a') && list.current) {
-      save({ ...reading.current, top: list.current.scrollTop })
-    }
+  }} onClickCapture={(event) => {
+    const link = (event.target as HTMLElement).closest<HTMLElement>('a, [data-resume]')
+    if (link) save({ ...reading.current, top: list.current?.scrollTop ?? reading.current.top,
+      resume: link.dataset.resume, detailTop: root.current?.querySelector('.oi-detail')?.scrollTop })
   }} className="oi" data-stale={!!error} data-embedded={embedded} data-narrow={narrow} aria-label={embedded ? '任务总览' : '任务收件箱'}>
     {error && <div className="oi-line oi-connection">
       <div role="alert">{error}
@@ -451,9 +510,8 @@ export default function OperationsInbox({ embedded = false }: { embedded?: boole
     </div>}
     {noTasks && <div className="oi-start">
       <IconEdit size={24} />
-      <h2>{data.selected ? '「' + accountLabel(data) + '」暂无任务' : '开始第一篇稿件'}</h2>
-      <p>{data.selected ? '从选题开始，或直接新建稿件。待审核的作品和工作流记录会显示在这里。' :
-        '可以先在本地写稿，无需连接模型。添加经营账号后，可为不同平台分别设置风格、审校要求和发布权限。'}</p>
+      <h2>{data.selected ? '「' + accountLabel(data) + '」暂无任务' : '本地工作区暂无任务'}</h2>
+      <p>从选题开始写稿，或直接打开稿件工作室。待审核的稿件和需要你确认的任务会显示在这里。</p>
       <div className="sm-actions">
         <a className="sm-btn sm-btn--primary" href="#/manuscripts">打开稿件工作室</a>
         {!data.selected && <a className="sm-btn" href="#/accounts">添加经营账号</a>}
@@ -473,16 +531,17 @@ export default function OperationsInbox({ embedded = false }: { embedded?: boole
               data-alert={key === 'followed' && data?.follows.some(f=>f.alert)}
               onClick={() => update({ ...(view.receiptHistory ? emptyFilters : {}), queue: key, branch:'' })}>{queues[key]} <span>{data?.counts[key] ?? '–'}</span></button>)}
           </div>
-          <button className="sm-btn sm-btn--ghost oi-icon" type="button" disabled={loading} aria-label="刷新任务" title="刷新任务" onClick={refresh}>
-            <IconRefresh size={17} />
-          </button>
         </header>
         <div className="oi-search">
-          <label><IconSearch size={16} /><input type="search" ref={search} aria-label="搜索任务"
-            placeholder={view.receiptHistory?'在待核记录中搜索':'搜索任务、稿件或编号'} maxLength={256} value={query}
-            onChange={event => update(view.receiptHistory ? {query:event.target.value} : {query:event.target.value, queue: 'all'})} /></label>
+          {view.relation ? <button type="button" className="sm-btn oi-scope" onClick={() => find('')}
+            aria-label={'清除同一' + relationLabel + '筛选'}>
+            同一{relationLabel} <span aria-hidden="true">×</span></button> :
+            <label><IconSearch size={16} /><input type="search" ref={search} aria-label="搜索任务"
+              placeholder={view.receiptHistory?'在待核记录中搜索':'搜索任务、稿件或编号'} maxLength={256} value={query}
+              onChange={event => update(view.receiptHistory ? { query:event.target.value }
+                : { query:event.target.value, queue: 'all' })} /></label>}
           {view.receiptHistory ? <select className="sm-field oi-history-platform" aria-label="待核平台"
-            value={platform} onChange={e=>update({platform:e.target.value})}>
+            value={platform} onChange={e=>update({ platform:e.target.value })}>
             <option value="">全部平台</option>
             {data?.receiptPlatforms?.map(p=><option key={p} value={p}>{platformName(p)}</option>)}
           </select> : <button type="button" className="sm-btn sm-btn--ghost" disabled={!data} aria-controls={expanded ? 'oi-filters' : undefined}
@@ -490,6 +549,9 @@ export default function OperationsInbox({ embedded = false }: { embedded?: boole
             onClick={() => narrow ? setSheet(true) : setView({ ...reading.current, filters: !filters, top: list.current?.scrollTop ?? 0 })}>
             <IconAlgorithmUpdates size={16} />筛选{filterCount > 0 && ' ' + filterCount}
           </button>}
+          <button className="sm-btn sm-btn--ghost oi-icon" type="button" disabled={loading} aria-label="刷新任务" title="刷新任务" onClick={refresh}>
+            <IconRefresh size={17} />
+          </button>
         </div>
         {narrow ? sheet && <FilterSheet data={data} value={view} close={() => setSheet(false)} apply={setFilters} />
           : filters && <div className="oi-filters" id="oi-filters">
@@ -497,9 +559,10 @@ export default function OperationsInbox({ embedded = false }: { embedded?: boole
             <button type="button" className="sm-btn sm-btn--ghost" onClick={() => setFilters(emptyFilters)}>重置</button>
           </div>}
         {view.receiptHistory && <div className="oi-history-head">
-          <button type="button" className="sm-btn sm-btn--ghost oi-back" onClick={()=>update({
-            ...emptyFilters,receiptHistory:false,query:'',filters:false,
-          })}><IconChevron size={15}/>返回任务</button>
+          <button type="button" className="sm-btn sm-btn--ghost oi-back" onClick={() => {
+            historyFocus.current = true
+            update({ ...emptyFilters,receiptHistory:false,query:'',filters:false })
+          }}><IconChevron size={15}/>返回任务</button>
           <span>较早的待核操作{inSync ? ' · '+data.resultCount : ''}</span>
         </div>}
         {!older && inSync && <ReceiptClues clues={data.receiptClues} />}
@@ -517,32 +580,35 @@ export default function OperationsInbox({ embedded = false }: { embedded?: boole
         {!!checkedAt && !loading && !error && <div className="oi-line oi-stamp">
           <span>已同步 {moment(new Date(checkedAt*1000).toISOString(),true)}</span>
           {!!data?.due && queue !== 'followed' &&
-            <button type="button" onClick={()=>setView({...blankInbox,queue:'followed',updatesOnly:true})}>{data.due} 条关注更新</button>}
+            <button type="button" onClick={()=>setView({ ...blankInbox,queue:'followed',updatesOnly:true })}>{data.due} 条关注更新</button>}
           {data && queue === 'followed' && (data.matchingUpdates>0 || view.updatesOnly) &&
-            <button type="button" aria-pressed={!!view.updatesOnly} onClick={()=>update({updatesOnly:!view.updatesOnly})}>
+            <button type="button" aria-pressed={!!view.updatesOnly} onClick={()=>update({ updatesOnly:!view.updatesOnly })}>
               {view.updatesOnly ? '查看全部关注' : '只看更新 · ' + data.matchingUpdates}
             </button>}
         </div>}
         {!!data?.unavailable.length && <p role="alert">{data.unavailable.map(key => domains[key]).join('、')}部分记录无法读取，请刷新核对</p>}
       </div>
       <div className="oi-results" ref={list}>
-        {older && <button type="button" className="oi-past" disabled={!!error} onClick={()=>update({receiptHistory:true,filters:false})}>
+        {older && <button type="button" className="oi-past" disabled={!!error} onClick={() => {
+          historyFocus.current = true
+          update({ receiptHistory:true,filters:false })
+        }}>
           <IconArchive size={17}/>
           <span>
             <strong>较早的待核发布 · {older.total} 条</strong>
-            <small>超过 {older.days} 天 · {Object.entries(older.platforms).sort((a,b)=>b[1]-a[1])
-              .map(([p,count])=>(platformName(p) || '其他')+' '+count).join('、')}</small>
-            <ReceiptClues clues={data?.receiptClues} />
+            <small>超过 {older.days} 天</small>
           </span>
           <IconChevron size={16}/>
         </button>}
-        {!error && data && queue === 'followed' && <AttentionList data={data} control={watchControl} select={branch=>update({branch})}/>}
+        {data && queue === 'followed' && <div inert={!!error}>
+          <AttentionList data={data} control={watchControl} select={branch=>update({ branch })}/>
+        </div>}
         {!error && data && inSync && !found.length && (queue !== 'followed' || !!data.follows.length) && <div className="oi-empty" role="status">
           {view.receiptHistory ? '当前范围没有匹配的待核操作。' : view.updatesOnly ? '此范围暂无新的提醒。' : query || kind || status || platform ? <>没有匹配的任务。<button className="sm-btn sm-btn--ghost" onClick={() => find('')}>清除筛选</button></>
             : queue !== 'all' ? <>当前队列为空。<button className="sm-btn sm-btn--ghost" onClick={() => update({ queue: 'all' })}>查看全部</button></>
-            : '暂时无法确认全部任务，请刷新后核对'}
+              : '暂时无法确认全部任务，请刷新后核对'}
         </div>}
-        <ul aria-label={queues[queue]} onKeyDown={event => {
+        <ul aria-label={queues[queue]} onKeyDown={(event) => {
           if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
           const row = (event.target as HTMLElement).closest('li')
           const next = event.key === 'ArrowDown' ? row?.nextElementSibling : row?.previousElementSibling
@@ -551,18 +617,19 @@ export default function OperationsInbox({ embedded = false }: { embedded?: boole
             next.querySelector('button')?.focus()
           }
         }}>{found.slice(0, visibleLimit).map(task => <TaskRow key={taskKey(task)}
-          task={task} account={data?.selected?.displayName || ''}
-          active={narrow ? taskKey(task) === view.selected : task === selected} open={error ? undefined : () => open(task)} />)}</ul>
+            task={task} account={data?.selected?.displayName || ''}
+            active={narrow ? taskKey(task) === view.selected : task === selected} open={error ? undefined : () => open(task)} />)}</ul>
         {data && inSync && (data.next || data.previous) && <div className="oi-pagination">
           <button type="button" className="sm-btn" disabled={!data.previous || loading || !!error}
-            onClick={() => update({cursor:data.previous})}>上一页</button>
+            onClick={() => update({ cursor:data.previous })}>上一页</button>
           <span>{data.offset+1}–{data.offset+found.length} / {data.resultCount}</span>
           <button type="button" className="sm-btn" disabled={!data.next || loading || !!error}
-            onClick={() => update({cursor:data.next})}>下一页</button>
+            onClick={() => update({ cursor:data.next })}>下一页</button>
         </div>}
       </div>
     </div>}
-    {data && selected && showDetail && <TaskPanel key={JSON.stringify([data.accountId,data.bindingGeneration,taskKey(selected),selected.revision])} data={data} task={selected}
+    {data && selected && showDetail && <TaskPanel
+      key={JSON.stringify([data.accountId,data.bindingGeneration,taskKey(selected),selected.revision])} data={data} task={selected}
       close={narrow ? back : undefined} find={find} embedded={embedded} control={watchControl} stale={!!error} />}
     {!narrow && !selected && !noTasks && !error && <div className="oi-empty">{loading ? '正在读取任务…' : '选择任务查看详情'}</div>}
   </section>

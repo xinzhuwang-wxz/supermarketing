@@ -14,6 +14,7 @@ from unicodedata import normalize
 from .generation_evidence import (
     file_artifacts as file_artifacts,
     inspect_delivery,
+    image_issues,
     delivery_count,
     substantive,
 )
@@ -264,7 +265,9 @@ def _conflicts(rules):
             if not set(high.get("evidence", [])) <= set(low.get("evidence", [])):
                 continue
             if low["min"] > high["max"]:
-                yield f"{COUNTS[kind]}范围冲突，{low['source']} 下限 {low['min']} 超过 {high['source']} 上限 {high['max']}"
+                upper = f"（范围 {low['min']}–{low['max']}）" if "max" in low else ""
+                label = "净正文字数" if low.get("metric") == "visible" else COUNTS[kind]
+                yield f"{label}范围冲突，{low['source']} 下限 {low['min']}{upper} 超过 {high['source']} 上限 {high['max']}"
                 break
     # A placed image consumes one actual image, and distinct media roles cannot
     # be fulfilled by the same deliverable.
@@ -339,8 +342,12 @@ def freeze_contract(
     workflow=None,
     requirements=(),
     primary_skill="",
+    allow_summary=False,
 ):
     """Return a detached private snapshot, including missing inputs and conflicting rules."""
+    from .generation_scope import writing_scope
+
+    summary_only, limit = writing_scope(request, allow_summary=allow_summary)
     rules, gaps = [], []
     selected = []
     ambiguous = []
@@ -405,6 +412,8 @@ def freeze_contract(
                     gaps.append(f"{source} 要求指定平台，请先选择目标平台")
                 if rule["platform"] != platform:
                     continue
+            if summary_only and rule["kind"] not in {"review", "forbidden", "summary"}:
+                continue
             entry = {"source": source, "mode": "hard", **rule}
             if declared:
                 criteria = {k: v for k, v in entry.items() if k not in ("source", "platform")}
@@ -433,7 +442,7 @@ def freeze_contract(
         if skill["missing"]:
             inputs["skills"] = "missing"
             gaps.append(source + " 未完整加载，请补齐 " + "、".join(skill["missing"]))
-        active = primary_skill == skill["name"]
+        active = primary_skill == skill["name"] and not summary_only
         declared = False
         for path, content in sorted(skill["files"].items()):
             try:
@@ -452,6 +461,8 @@ def freeze_contract(
         cap = describe(skill["name"], layer[1] if layer else "", skill["files"].get("generation.json"))
         if cap:
             cap["stage"] = stage_for(skill["name"], cap["mode"], request, active, declared)
+            if summary_only and primary_skill == skill["name"]:
+                cap["stage"] = "独立摘要"
             skill["capability"] = cap
         if cap and cap["mode"] == "operations":
             semantic(
@@ -464,6 +475,13 @@ def freeze_contract(
     if inputs["request"] == "loaded":
         semantic("当次请求", "核对用户本轮明确要求、内容价值和交付范围")
     add("当次要求", validate_rules(requirements, attributed=True))
+    if summary_only:
+        add("当次独立摘要委托", [{"kind": "summary"}], declared=True)
+    elif limit is not None and not any(
+        rule["kind"] == "length" and rule.get("metric") == "visible"
+        and rule["mode"] == "hard" and rule.get("max") == limit for rule in rules
+    ):
+        add("当次整稿要求", [{"kind": "length", "metric": "visible", "max": limit}])
     data = dict(
         schema=1,
         primarySkill=primary_skill,
@@ -482,6 +500,9 @@ def freeze_contract(
         gaps=gaps,
         conflicts=[*scope_issues, *_conflicts(rules)],
     )
+    if summary_only:
+        data["summaryOnly"] = True
+        data["summaryLimit"] = limit
     return json.loads(_encode({**data, "digest": _digest(data)}))
 
 
@@ -538,7 +559,7 @@ def render_contract(contract, *, include_request=True, include_skills=True):
     )
 
 
-def _check(rule, text, counts, records, positions, summary, body, request, documents, stored):
+def _check(rule, text, counts, records, positions, summary, body, request, documents, stored, layout, issues):
     kind = rule["kind"]
     if kind in COUNTS:
         actual = delivery_count(rule, records, positions, counts)
@@ -548,23 +569,36 @@ def _check(rule, text, counts, records, positions, summary, body, request, docum
             f"{label} {rule[key]}" for key, label in (("min", "至少"), ("max", "至多")) if key in rule
         )
         label = "净正文字数" if rule.get("metric") == "visible" else COUNTS[kind]
-        if rule.get("role"):
-            label += "（" + rule["role"] + "）"
-        if rule.get("evidence"):
-            names = {"source": "来源", "caption": "图注", "license": "许可"}
-            label += "（须有" + "、".join(names[k] for k in rule["evidence"]) + "）"
+        role = rule.get("role")
+        if role:
+            label = {"body": "正文", "cover": "封面"}.get(role, role) + label
         message = f"{label} {actual}，要求{bounds}"
-        if kind == "placements" and rule.get("evidence") and rule.get("min", 0) > 0:
-            expected_images = {
-                r["digest"]
-                for r in records
-                if r["kind"] == "image"
-                and r["role"] != "cover"
-                and r["role"] == rule.get("role", r["role"])
-            }
-            if len(expected_images) > actual:
-                valid = False
-                message += f"，还有 {len(expected_images) - actual} 张图片缺有效图位或逐图凭据"
+        if kind == "placements":
+            located = delivery_count({**rule, "evidence": []}, records, positions, counts)
+            incomplete = False
+            if rule.get("evidence") and rule.get("min", 0) > 0:
+                required = {r["digest"] for r, _ in layout if r["kind"] == "image" and (not role or r["role"] == role)}
+                incomplete = actual < len(required)
+                valid = valid and not incomplete
+            subject = "正文图" if role == "body" else "配图"
+            message = f"{subject}已定位 {located} 张"
+            if rule.get("evidence"):
+                message += f"，材料齐全 {actual} 张"
+            message += f"，要求{bounds} 张"
+            if incomplete and actual >= rule["min"]:
+                message += "，每张都需补齐材料"
+            if incomplete or actual < rule.get("min", 0):
+                issues.extend(image_issues(rule, layout))
+                names = {"source": "来源", "caption": "图注", "license": "许可说明"}
+                for issue in issues:
+                    fields = issue["fields"]
+                    fixes = ["请选择正文段落作为图位"] if "position" in fields else []
+                    missing = "、".join(names[k] for k in fields if k in names)
+                    if missing:
+                        fixes.append("请补充本次使用的许可依据" if missing == "许可说明" else "请核对" + missing)
+                    message += f"。{subject} {issue['number']} " + "，".join(fixes)
+                if not issues and located < rule.get("min", 0):
+                    message += "。请补充不同的图片并选择正文段落，同一张图只计一次"
     elif kind == "structure":
         from .generation_delivery import inspect_structure
 
@@ -726,7 +760,8 @@ def evaluate_contract(
         )
         else None
     )
-    records, counts, positions = inspect_delivery(artifacts, sources, placements, body, title, documents)
+    layout = []
+    records, counts, positions = inspect_delivery(artifacts, sources, placements, body, title, documents, layout=layout)
     counts["length"] = len("".join(body.split()))
     business = observe(contract, business_context) if valid else None
     identity = [contract.get("digest"), title, body, summary, records, sources, placements, revision]
@@ -767,6 +802,15 @@ def evaluate_contract(
             )
         )
 
+    if valid and contract.get("summaryOnly") and contract["summaryLimit"] is not None:
+        reply = re.sub(r"^\s*(?:\*\*)?(?:分享)?摘要(?:\*\*)?[：:]", "", body)
+        actual = sum(c.isalnum() for c in reply)
+        limit = contract["summaryLimit"]
+        checks.append(dict(
+            id="summary-limit", source="当次独立摘要委托", kind="summary", mode="hard",
+            status="passed" if actual <= limit else "blocked", actual=actual, expected={"max": limit},
+            message=f"独立摘要回复 {actual} 字，至多 {limit} 字",
+        ))
     if not valid:
         block("snapshot", "生成要求快照校验失败，请找回本轮原始快照")
     else:
@@ -777,7 +821,17 @@ def evaluate_contract(
         for item in records:
             if item["kind"] == "invalid":
                 if item["name"] == "visual_review.json":
-                    block("artifact", "请说明本篇实际配图的具体作用，并重新核对图类及每张正文图的原件摘要")
+                    block("artifact", "请说明配图在本篇中的作用，并重新核对图片类型和每张正文图的原图")
+                elif item["role"] in ("cover", "body") and Path(item["name"]).suffix.lower() in (
+                    ".png", ".jpg", ".jpeg", ".webp", ".gif",
+                ):
+                    if item["role"] == "cover":
+                        block("artifact", "封面无法读取，请重新选择图片")
+                    else:
+                        number = next(i for i, (image, _) in enumerate(layout, 1) if image is item)
+                        duplicate = any(r["role"] == "cover" and r["digest"] == item["digest"] and r["size"] for r in records)
+                        reason = "与封面重复，请另选图片" if duplicate else "无法读取，请重新选择图片"
+                        block("artifact", f"正文图 {number} " + reason)
                 else:
                     block(
                         "artifact",
@@ -785,6 +839,7 @@ def evaluate_contract(
                     )
         text = _fold(title + "\n" + body)
         for rule in contract["requirements"]:
+            issues = []
             status, actual, expected, message = _check(
                 rule,
                 text,
@@ -796,12 +851,15 @@ def evaluate_contract(
                 contract["request"],
                 documents,
                 stored,
+                layout,
+                issues,
             )
             if rule.get("rework") and status == "review":
                 message += "。未达标时" + rule["rework"]
             checks.append(
                 {
                     **{k: rule[k] for k in ("id", "kind", "mode", "source")},
+                    **({"imageIssues": issues} if issues else {}),
                     "status": status,
                     "actual": actual,
                     "expected": expected,

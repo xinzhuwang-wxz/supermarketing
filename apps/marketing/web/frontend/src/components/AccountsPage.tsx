@@ -62,22 +62,22 @@ export default function AccountsPage({ analyticsTarget, onAnalyticsTargetHandled
   const hasPlatformIdentity = binding?.state === 'authentication' && binding.actions.includes('identity')
   const scope = active && active.accountId + ':' + active.bindingGeneration
   return <div className="accounts-page">
-      <OperatingAccounts matrix={!!matrix && !analyticsTarget} onSelection={setSelection}
-        analyticsTarget={analyticsTarget} onAnalyticsTargetHandled={onAnalyticsTargetHandled}
-        sources={onManage => <SourceAccounts key={active?.accountId ?? 'none'} onManage={onManage} />}
-        analytics={active && binding && <>
-          <h3 id="account-statistics-readiness">当前经营账号统计读取条件</h3>
-          <p>绑定代次 {active.bindingGeneration}</p>
-          <AnalyticsReadiness key={scope} {...active} />
-          {active.platform === 'zhihu' && <ZhihuArticleComments key={'comments:' + scope}
-            accountId={active.accountId} generation={active.bindingGeneration}
-            allowed={binding.state === 'authentication' && binding.actions.includes('comment_read')} />}
-        </>}
-        migration={active && <DispatchCutover key={scope} account={active} />}
-        sessions={id => selection === null && <AccountCards key={'legacy:' + id} initialPlatform={id} prefix="/api" />}
-        connection={active && hasPlatformIdentity && <AccountCards key={scope + ':' + binding.actions.join(',')}
-          prefix={'/api/operating-accounts/' + active.accountId + '/auth/' + active.bindingGeneration}
-          actions={binding.actions} operatingName={active.displayName} />} />
+    <OperatingAccounts matrix={!!matrix && !analyticsTarget} onSelection={setSelection}
+      analyticsTarget={analyticsTarget} onAnalyticsTargetHandled={onAnalyticsTargetHandled}
+      sources={onManage => <SourceAccounts key={active?.accountId ?? 'none'} onManage={onManage} />}
+      analytics={active && binding && <>
+        <h3 id="account-statistics-readiness">当前经营账号统计读取条件</h3>
+        <p>{active.displayName} · {active.subject || '尚未绑定身份'}</p>
+        <AnalyticsReadiness key={scope} {...active} />
+        {active.platform === 'zhihu' && <ZhihuArticleComments key={'comments:' + scope}
+          accountId={active.accountId} generation={active.bindingGeneration}
+          allowed={binding.state === 'authentication' && binding.actions.includes('comment_read')} />}
+      </>}
+      migration={active && <DispatchCutover key={scope} account={active} />}
+      sessions={id => selection === null && <AccountCards key={'legacy:' + id} initialPlatform={id} prefix="/api" />}
+      connection={active && hasPlatformIdentity && <AccountCards key={scope + ':' + binding.actions.join(',')}
+        prefix={'/api/operating-accounts/' + active.accountId + '/auth/' + active.bindingGeneration}
+        actions={binding.actions} operatingName={active.displayName} />} />
   </div>
 }
 
@@ -90,7 +90,10 @@ type MpEnvironment = {
 }
 
 function AccountCards({ prefix, actions, operatingName, initialPlatform = '' }: {
-  prefix: string; actions?: string[]; operatingName?: string; initialPlatform?: string
+  prefix: string
+  actions?: string[]
+  operatingName?: string
+  initialPlatform?: string
 }) {
   const scoped = prefix !== '/api'
   const canIdentify = !scoped || actions?.includes('identity')
@@ -191,7 +194,7 @@ function AccountCards({ prefix, actions, operatingName, initialPlatform = '' }: 
     setMpChecking(true)
     readAccountApi<MpEnvironment>(prefix + '/accounts/wechat-oa/mp-login/status?environment=true',
       { signal: AbortSignal.timeout(8000) })
-      .then(status => {
+      .then((status) => {
         if (aliveRef.current && sequence === mpSequence.current) setMp(status)
       })
       .catch(() => {
@@ -233,7 +236,7 @@ function AccountCards({ prefix, actions, operatingName, initialPlatform = '' }: 
           setMpChecking(false)
         }
         if (scoped) {
-          setWhoami(previous => {
+          setWhoami((previous) => {
             const next = { ...previous }
             for (const item of list) {
               const prior = next[item.platform]
@@ -342,7 +345,7 @@ function AccountCards({ prefix, actions, operatingName, initialPlatform = '' }: 
       setSmsCode('')
       setSmsErr(e instanceof ApiError && e.status === 409 ? '验证已变化或正在处理，请等待最新状态后重新输入。'
         : scoped ? '提交验证码失败，请刷新经营账号确认授权后重试。'
-        : e instanceof Error ? e.message : '提交验证码失败')
+          : e instanceof Error ? e.message : '提交验证码失败')
     } finally {
       if (current()) setSmsBusy(false)
     }
@@ -552,7 +555,7 @@ function AccountCards({ prefix, actions, operatingName, initialPlatform = '' }: 
             !('accountFingerprint' in s && typeof s.accountFingerprint === 'string' && s.accountFingerprint)
           const message = browserFailed ? '本机浏览器不可用，请关闭后检查环境。原会话待核实。'
             : unidentified ? '已连接公众号后台，但身份尚未核实，请核对账号后再继续。'
-            : scoped ? '' : s.message
+              : scoped ? '' : s.message
           setQr(prev => prev && ({ ...prev, state: unidentified ? 'unverified' : s.state, message, qr: s.qr, qrTs: s.qrTs }))
           if (['success', 'expired', 'error'].includes(s.state)) {
             finished = true
@@ -598,7 +601,7 @@ function AccountCards({ prefix, actions, operatingName, initialPlatform = '' }: 
 
   const handleLogout = useCallback(async (a: AccountItem) => {
     if (!canLogout) return
-    if (!window.confirm(`确定退出「${a.name}」的登录？登录态将被清除，下次发布需重新扫码。`)) return
+    if (!window.confirm(`确定退出「${a.name}」的登录？本机登录记录将被清除，下次使用时需要重新登录。`)) return
     setLogoutBusy(a.platform)
     setErr('')
     try {
@@ -638,8 +641,8 @@ function AccountCards({ prefix, actions, operatingName, initialPlatform = '' }: 
     mpIdentity && mpIdentity !== 'loading' && mpIdentity.loggedIn && !whoamiErrors['wechat-oa']
   const mpLabel = mpChecking ? '检查环境中…' : mpChallenge ? '需管理员扫码' : mp?.browser === 'missing' ? '浏览器未安装'
     : mpUnavailable || mp?.launchFailed ? '浏览器不可用'
-    : mp?.state === 'expired' ? '扫码已超时'
-    : mpVerified ? '后台已核实' : '会话待核实'
+      : mp?.state === 'expired' ? '扫码已超时'
+        : mpVerified ? '后台已核实' : '会话待核实'
 
   const badge = (a: AccountItem) => {
     if (!a.supported) return <span className="badge">暂不支持</span>
@@ -652,7 +655,7 @@ function AccountCards({ prefix, actions, operatingName, initialPlatform = '' }: 
     return <span className="badge">{whoami[a.platform] ? '未登录' : '未连接'}</span>
   }
 
-  const visible = accounts.filter(a => {
+  const visible = accounts.filter((a) => {
     const identity = whoami[a.platform]
     if (![a.name, a.platform, identity && identity !== 'loading' ? identity.name || '' : ''].some(s => s.toLowerCase().includes(query.trim().toLowerCase()))) return false
     if (filter === 'all') return true
@@ -680,111 +683,109 @@ function AccountCards({ prefix, actions, operatingName, initialPlatform = '' }: 
     {reading && !accounts.length && <p role="status">正在读取平台账号…</p>}
     {!reading && !err && !accounts.length && <p>暂无平台账号记录。</p>}
     {shown.map((a) => {
-          const w = whoami[a.platform]
-          const info = w && w !== 'loading' ? w : null
-          const logged = effLoggedIn(a)
-          const heading = <div className="account-card-head">
-            {!scoped && <PlatformMark platform={a.platform} />}
-            <span className="account-card-name">{a.name}</span>
-            {a.backend === 'wechat-oa' ? <span className={mpVerified ? 'badge badge-ok' : 'badge'} role="status">{mpLabel}</span> : badge(a)}
-          </div>
-          const auditTime = <p>最近核验 · <VerificationTime ts={info?.ts} /></p>
-          const logout = (logged || (scoped && whoamiErrors[a.platform])) && canLogout && <details className="ac-danger">
-            <summary>退出登录</summary>
-            <p>这会清除本机的登录状态。下次使用时需要重新登录。</p>
-            <button className="sm-btn" disabled={logoutBusy === a.platform} onClick={() => handleLogout(a)}>
-              {logoutBusy === a.platform ? '退出中…' : '退出登录'}
-            </button>
-          </details>
+      const w = whoami[a.platform]
+      const info = w && w !== 'loading' ? w : null
+      const logged = effLoggedIn(a)
+      const heading = <div className="account-card-head">
+        {!scoped && <PlatformMark platform={a.platform} />}
+        <span className="account-card-name">{a.name}</span>
+        {a.backend === 'wechat-oa' ? <span className={mpVerified ? 'badge badge-ok' : 'badge'} role="status">{mpLabel}</span> : badge(a)}
+      </div>
+      const auditTime = <p>最近核验 · <VerificationTime ts={info?.ts} /></p>
+      const logout = (logged || (scoped && whoamiErrors[a.platform])) && canLogout && <details className="ac-danger">
+        <summary>退出登录</summary>
+        <p>这会清除本机的登录状态。下次使用时需要重新登录。</p>
+        <button className="sm-btn" disabled={logoutBusy === a.platform} onClick={() => handleLogout(a)}>
+          {logoutBusy === a.platform ? '退出中…' : '退出登录'}
+        </button>
+      </details>
           if (!a.supported && a.platform === 'douyin') return <div key={a.platform} className="account-card">
             {heading}
             <p>{a.note || '当前未安装抖音适配器，可在本地准备稿件。'}</p>
             <a className="sm-btn" href="#/publish/manual">打开人工审核发布</a>
           </div>
-          if (a.backend === 'wechat-oa') {
-            const name = operatingName || a.name
-            return <div key={a.platform} className="account-card" ref={mpPanel} tabIndex={-1}>
-              {heading}
-              {auditTime}
-              {scoped && <p>经营账号「{name}」的绑定仍在。</p>}
-              {mpChallenge ? <p>后台要求重新验证，请让「{name}」的公众号管理员用微信扫描登录二维码。</p>
-                : mpUnavailable || mp?.launchFailed ? <>
-                <p>请在运行本服务的电脑上恢复 Playwright 的 Chromium。浏览器启动失败时无法判断原会话是否有效。</p>
-                <details>
-                  <summary>如何恢复原会话</summary>
-                  <p>{mp?.configuredDirectory
-                    ? '先检查已配置的 PLAYWRIGHT_BROWSERS_PATH 目录是否可用。'
-                    : '使用原系统用户和项目 Python 环境检查浏览器缓存。'}
-                    缺少浏览器时，可在该环境执行 <code>python -m playwright install chromium</code>。</p>
-                  <p>保留原账号、绑定和浏览器资料目录。恢复后先检查环境，再点击登录，系统会优先尝试原会话。</p>
-                </details>
-              </>
-                : mpVerified ? <p>公众号后台会话已核实。{info?.name}</p>
+      if (a.backend === 'wechat-oa') {
+        const name = operatingName || a.name
+        return <div key={a.platform} className="account-card" ref={mpPanel} tabIndex={-1}>
+          {heading}
+          {auditTime}
+          {scoped && <p>经营账号「{name}」的绑定仍在。</p>}
+          {mpChallenge ? <p>后台要求重新验证，请让「{name}」的公众号管理员用微信扫描登录二维码。</p>
+            : mpUnavailable || mp?.launchFailed ? <>
+              <p>本机浏览器未能启动，暂时无法核实原登录状态。</p>
+              <details>
+                <summary>如何恢复登录</summary>
+                <p>请先在设置中打开「环境安装」，检查或安装完整的 Chromium 浏览器。
+                  {mp?.configuredDirectory && '如已指定浏览器目录，请管理员确认目录仍可使用。'}</p>
+                <p>保留原账号、绑定和浏览器资料。恢复后点击「检查本机环境」，再登录核对原账号。</p>
+              </details>
+            </>
+              : mpVerified ? <p>公众号后台会话已核实。{info?.name}</p>
                 : <p>{mp ? '点击登录后会先核对原会话。' : '暂时无法检查本机环境，请重试。'}
                   如后台要求扫码，请由「{name}」的公众号管理员用微信确认。</p>}
-              <div className="sm-actions account-login-actions">
-                <button type="button" className="sm-btn" onClick={inspectMp} disabled={mpChecking}>检查本机环境</button>
-                {scoped && canIdentify && <button type="button" className="sm-btn" disabled={w === 'loading'}
-                  onClick={() => runWhoami(a.platform)}>{w === 'loading' ? '校验中…' : '校验账号'}</button>}
-                {canLogin && <button type="button" className="sm-btn sm-btn--primary"
-                  disabled={mpChecking || !mp || (mpUnavailable && !mpChallenge) || busy === a.platform + ':mp' || w === 'loading'}
-                  onClick={() => void handleMpLogin({ ...a, name })}>
-                  {mpChallenge ? '继续扫码登录' : '登录并核对原会话'}
+          <div className="sm-actions account-login-actions">
+            <button type="button" className="sm-btn" onClick={inspectMp} disabled={mpChecking}>检查本机环境</button>
+            {scoped && canIdentify && <button type="button" className="sm-btn" disabled={w === 'loading'}
+              onClick={() => runWhoami(a.platform)}>{w === 'loading' ? '校验中…' : '校验账号'}</button>}
+            {canLogin && <button type="button" className="sm-btn sm-btn--primary"
+              disabled={mpChecking || !mp || (mpUnavailable && !mpChallenge) || busy === a.platform + ':mp' || w === 'loading'}
+              onClick={() => void handleMpLogin({ ...a, name })}>
+              {mpChallenge ? '继续扫码登录' : '登录并核对原会话'}
+            </button>}
+          </div>
+          {!canLogin && <p>当前绑定没有登录权限，请先核对授权。</p>}
+          {canManageCredentials && <button className="sm-btn" onClick={() => openCred(a)}>配置开发者凭证</button>}
+          {logout}
+        </div>
+      }
+      return (
+        <div key={a.platform} className="account-card">
+          {heading}
+          {auditTime}
+
+          {!scoped && whoamiErrors[a.platform] && (
+            <div className="account-card-note" role="status">未能确认当前账号状态，已保留原有记录。请重试校验。</div>
+          )}
+          {logged && info && (
+            <div className="account-identity">
+              <Avatar url={info.avatar} name={info.name || a.name} />
+              <span className="account-nick">{info.name || '（已登录）'}</span>
+            </div>
+          )}
+          {!logged && a.note && <div className="account-card-note">{a.note}</div>}
+
+          <div className="sm-actions account-login-actions">
+            {logged ? (
+              <>
+                <button className="sm-btn sm-btn--primary"
+                  disabled={busy === a.platform || busy === a.platform + ':mp' || w === 'loading'}
+                  onClick={() => runWhoami(a.platform)}>
+                  {w === 'loading' ? '校验中…' : whoamiErrors[a.platform] ? '重试校验' : '校验账号'}
+                </button>
+
+              </>
+            ) : (
+              <>
+                {canLogin && <button className="sm-btn sm-btn--primary"
+                  disabled={!a.supported || busy === a.platform || busy === a.platform + ':mp' || w === 'loading'}
+                  onClick={() => handleLogin(a)}>
+                  {(busy === a.platform || busy === a.platform + ':mp') ? '启动中…' : '登录'}
                 </button>}
-              </div>
-              {!canLogin && <p>当前绑定没有登录权限，请先核对授权。</p>}
-              {canManageCredentials && <button className="sm-btn" onClick={() => openCred(a)}>配置开发者凭证</button>}
-              {logout}
-            </div>
-          }
-          return (
-            <div key={a.platform} className="account-card">
-              {heading}
-              {auditTime}
-
-              {!scoped && whoamiErrors[a.platform] && (
-                <div className="account-card-note" role="status">未能确认当前账号状态，已保留原有记录。请重试校验。</div>
-              )}
-              {logged && info && (
-                <div className="account-identity">
-                  <Avatar url={info.avatar} name={info.name || a.name} />
-                  <span className="account-nick">{info.name || '（已登录）'}</span>
-                </div>
-              )}
-              {!logged && a.note && <div className="account-card-note">{a.note}</div>}
-
-              <div className="sm-actions account-login-actions">
-                {logged ? (
-                  <>
-                    <button className="sm-btn sm-btn--primary"
-                      disabled={busy === a.platform || busy === a.platform + ':mp' || w === 'loading'}
-                      onClick={() => runWhoami(a.platform)}>
-                      {w === 'loading' ? '校验中…' : whoamiErrors[a.platform] ? '重试校验' : '校验账号'}
-                    </button>
-
-                  </>
-                ) : (
-                  <>
-                    {canLogin && <button className="sm-btn sm-btn--primary"
-                      disabled={!a.supported || busy === a.platform || busy === a.platform + ':mp' || w === 'loading'}
-                      onClick={() => handleLogin(a)}>
-                      {(busy === a.platform || busy === a.platform + ':mp') ? '启动中…' : '登录'}
-                    </button>}
-                    {a.supported && (scoped || a.backend !== 'biliup') && (
-                      <button className="sm-btn"
-                        disabled={busy === a.platform || busy === a.platform + ':mp' || w === 'loading'}
-                        onClick={() => runWhoami(a.platform)}>
-                        {w === 'loading' ? '校验中…' : whoamiErrors[a.platform] ? '重试校验' : '校验账号'}
-                      </button>
-                    )}
-                  </>
+                {a.supported && (scoped || a.backend !== 'biliup') && (
+                  <button className="sm-btn"
+                    disabled={busy === a.platform || busy === a.platform + ':mp' || w === 'loading'}
+                    onClick={() => runWhoami(a.platform)}>
+                    {w === 'loading' ? '校验中…' : whoamiErrors[a.platform] ? '重试校验' : '校验账号'}
+                  </button>
                 )}
-              </div>
-              {!canLogin && !logged && <p>当前授权不包含登录权限。</p>}
-              {logout}
-            </div>
-          )
-        })}
+              </>
+            )}
+          </div>
+          {!canLogin && !logged && <p>当前授权不包含登录权限。</p>}
+          {logout}
+        </div>
+      )
+    })}
   </>
   return (
     <section className="platform-logins" aria-label="平台登录状态">
@@ -793,14 +794,14 @@ function AccountCards({ prefix, actions, operatingName, initialPlatform = '' }: 
       {scoped || !accounts.length ? detail : <AccountDirectory label="平台会话" searchLabel="搜索登录平台" placeholder="搜索昵称或平台"
         query={query} onQuery={setQuery} filter={filter} onFilter={setFilter} filterLabel="筛选登录状态"
         options={{ all: '全部状态', connected: '已登录', offline: '未连接', unknown: '待核实' }}
-        rows={ordered.map(a => {
+        rows={ordered.map((a) => {
           const w = whoami[a.platform]
           const nickname = w && w !== 'loading' && w.loggedIn ? w.name : ''
           return { id: a.platform, title: nickname || a.name, platform: a.platform,
             subtitle: nickname ? a.name : a.backend === 'wechat-oa' ? '公众号后台' : a.loggedIn ? '本机有登录记录' : '',
             status: a.backend === 'wechat-oa' ? <span className={mpVerified ? 'badge badge-ok' : 'badge'}>{mpLabel}</span> : badge(a) }
         })}
-        current={selected?.platform} onChoose={id => { setFocused(id); setDetailOpen(true) }}
+        current={selected?.platform} onChoose={(id) => { setFocused(id); setDetailOpen(true) }}
         detailOpen={detailOpen && !!selected} onBack={() => setDetailOpen(false)}>
         {detail}
       </AccountDirectory>}
@@ -814,7 +815,7 @@ function AccountCards({ prefix, actions, operatingName, initialPlatform = '' }: 
               color: qr.state === 'success' ? 'var(--green)'
                 : ['error', 'expired'].includes(qr.state) ? 'var(--red)' : 'var(--text-secondary)' }}>
               {/* 窗口登录（X）没有二维码，expired 表示「窗口登录超时」而非「二维码过期」 */}
-              {(qr.state === 'expired' && !qr.qr ? '登录超时/未完成' : STATE_LABEL[qr.state]) || qr.state}
+              {(qr.state === 'expired' && !qr.qr ? '登录超时/未完成' : STATE_LABEL[qr.state]) || '登录状态待确认'}
               {qr.message ? ` — ${qr.message}` : ''}
             </div>
             {qr.state === 'sms_required' ? (
@@ -842,7 +843,8 @@ function AccountCards({ prefix, actions, operatingName, initialPlatform = '' }: 
             ) : qr.state === 'qr_ready' && qr.qr ? (
               <>
                 {qr.platform === 'wechat-oa' && <p>原会话未能直接登录，请由「{operatingName || '微信公众号'}」的管理员使用微信扫码确认。</p>}
-                <img className="qr-img" src={scoped ? authQrUrl(prefix, qr.platform, qr.qr.includes('wechat-oa-mp'), qr.qrTs || qrNonce) : `/api/accounts/wechat-oa/mp-login/qr?v=${qr.qrTs || qrNonce}`} alt="登录二维码" />
+                <img className="qr-img" alt="登录二维码"
+                  src={authQrUrl(prefix, qr.platform, qr.platform === 'wechat-oa', qr.qrTs || qrNonce)} />
               </>
             ) : qr.state === 'scanned' ? (
               <div className="loading" style={{ padding: 40 }}><div className="spinner" />
@@ -862,7 +864,7 @@ function AccountCards({ prefix, actions, operatingName, initialPlatform = '' }: 
               <div style={{ fontSize: 13, color: 'var(--red)', padding: 30 }}>
                 {qr.message || '登录失败'}<br />
                 {qr.platform === 'wechat-oa' ? '请保留当前绑定，先在账号页检查本机环境。'
-                  : scoped ? '请刷新经营账号确认授权后重试。' : '请根据上方具体原因排查；可关闭后重试，日志在 outputs/_login/。'}
+                  : scoped ? '请刷新经营账号确认授权后重试。' : '请核对登录信息后关闭窗口重试。'}
               </div>
             ) : (
               <div className="loading" style={{ padding: 40 }}><div className="spinner" />准备二维码…</div>
@@ -879,15 +881,19 @@ function AccountCards({ prefix, actions, operatingName, initialPlatform = '' }: 
           <div className="modal" style={{ width: 420, maxWidth: '100%' }} onClick={e => e.stopPropagation()}>
             <h3 style={{ margin: '0 0 4px' }}>配置 {cred.name}</h3>
             <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 14, lineHeight: 1.6 }}>
-              公众号用官方接口发布，需填开发者凭证（公众平台 → 设置与开发 → 开发接口管理）。<br />
-              请将本服务器出口 IP 加入公众号「IP 白名单」，否则报 40164。文章发到<b>草稿箱</b>，群发请到 mp 后台确认。
+              <p>用于把文章存入公众号草稿箱。群发需管理员在公众号后台另行确认。</p>
+              <details>
+                <summary>管理员如何获取和验证凭证</summary>
+                <p>在微信公众平台的「设置与开发」中打开「开发接口管理」，核对开发者编号和密钥。</p>
+                <p>如提示地址不在白名单，请管理员把运行本服务的网络出口 IP 加入公众号的 IP 白名单后再验证。</p>
+              </details>
             </div>
             {credMsg && <div style={{ fontSize: 13, color: 'var(--green)', marginBottom: 10 }}>{credMsg}</div>}
-            <label htmlFor="login-appId" style={{ fontSize: 13, color: 'var(--text-secondary)' }}>AppID</label>
+            <label htmlFor="login-appId" style={{ fontSize: 13, color: 'var(--text-secondary)' }}>开发者编号（AppID）</label>
             <input className="sm-field" id="login-appId" value={credForm.appId} autoFocus
               onChange={e => setCredForm(f => ({ ...f, appId: e.target.value.trim() }))}
               placeholder="wx..." />
-            <label htmlFor="login-appSecret" style={{ fontSize: 13, color: 'var(--text-secondary)' }}>AppSecret</label>
+            <label htmlFor="login-appSecret" style={{ fontSize: 13, color: 'var(--text-secondary)' }}>开发者密钥（AppSecret）</label>
             <input className="sm-field" id="login-appSecret" value={credForm.appSecret} type="password" autoComplete="new-password"
               onChange={e => setCredForm(f => ({ ...f, appSecret: e.target.value.trim() }))}
               placeholder="开发者密钥（不会回显）" />
@@ -895,7 +901,7 @@ function AccountCards({ prefix, actions, operatingName, initialPlatform = '' }: 
             <input className="sm-field" id="login-author" value={credForm.author}
               onChange={e => setCredForm(f => ({ ...f, author: e.target.value }))}
               placeholder="文章署名" />
-            {credErr && <div style={{ color: 'var(--red)', fontSize: 13, marginTop: 8 }}>{credErr}</div>}
+            {credErr && <div role="alert" style={{ color: 'var(--red)', fontSize: 13, marginTop: 8 }}>{credErr}</div>}
             <div className="sm-actions">
               <button className="sm-btn sm-btn--primary" disabled={credBusy} onClick={submitCred}>
                 {credBusy ? '验证中…' : '保存并验证'}
@@ -921,8 +927,8 @@ function AccountDialog({ label, dismiss, children }: { label: string; dismiss: (
     }
   }, [])
   return <dialog className="account-dialog" onKeyDown={cycleDialogFocus} ref={ref} aria-label={label}
-    onCancel={e => { e.preventDefault(); dismiss() }}
-    onClick={e => { if (e.target === e.currentTarget) dismiss() }}>
+    onCancel={(e) => { e.preventDefault(); dismiss() }}
+    onClick={(e) => { if (e.target === e.currentTarget) dismiss() }}>
     {children}
   </dialog>
 }

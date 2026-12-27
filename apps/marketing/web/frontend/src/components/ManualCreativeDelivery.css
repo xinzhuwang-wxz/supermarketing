@@ -143,3 +143,40 @@ dialog.handoff-feedback {
   .handoff-feedback-content { padding: 12px 16px max(20px,env(safe-area-inset-bottom)); }
   .handoff-feedback > header > div { gap: 6px; }
 }
+
+.handoff-context {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 14px;
+  color: var(--text-secondary); font-size: 13px; margin-top: 6px; overflow-wrap: anywhere;
+}
+.handoff-body { gap: 14px; }
+.handoff-body .handoff-progress { padding-top: 0; }
+.handoff-body .handoff-source { display: grid; gap: 6px; min-width: 0; }
+.handoff-body .handoff-source > .sm-actions { flex-wrap: wrap; gap: 6px; }
+.manual-creative-delivery :is(.handoff-form,.handoff-form label,.handoff-heading,.handoff-fields) { min-width: 0; }
+.manual-creative-delivery .handoff-form > label { display: grid; gap: 6px; }
+.manual-creative-delivery .handoff-form .sm-field { box-sizing: border-box; width: 100%; min-width: 0; }
+.manual-creative-delivery .handoff-form textarea { min-height: 76px; resize: vertical; }
+.handoff-body .handoff-changes { white-space: pre-wrap; overflow-wrap: anywhere; }
+.handoff-body details summary { cursor: pointer; font-size: 14px; color: var(--text-secondary); }
+.handoff-heading { min-width: 0; display: grid; gap: 3px; overflow-wrap: anywhere; }
+.handoff-feedback > header .handoff-heading > span { white-space: normal; }
+.manual-creative-delivery .handoff-basis label {
+  justify-content: center; flex: 1; min-height: 42px; border-radius: var(--radius); background: var(--surface-2);
+}
+.manual-creative-delivery .handoff-basis label:has(:checked) { background: var(--accent-soft); color: var(--accent-end); }
+.manual-creative-delivery .handoff-basis legend { margin-bottom: 6px; }
+.manual-creative-delivery .handoff-basis { gap: 8px; }
+@container handoff (max-width: 480px) {
+  .handoff-title .sm-actions { gap: 0; }
+  .handoff-title .sm-btn { padding-inline: 5px; min-height: 40px; }
+  .handoff-body .handoff-submit { gap: 6px; }
+  .handoff-body .handoff-submit p:empty { display: none; }
+  .handoff-body .handoff-fields { gap: 12px 10px; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .handoff-body .handoff-fields label:has(+ label input[name=recipient]) { grid-column: 1/-1; }
+  .handoff-body .handoff-form .sm-field { font-size: 16px; min-height: 44px; }
+  .handoff-body .handoff-form textarea.sm-field { min-height: 72px; }
+  .handoff-body .handoff-result > .sm-btn { width: 100%; }
+}
+@container handoff (max-width: 335px) {
+  .handoff-body .handoff-fields { grid-template-columns: minmax(0,1fr); }
+}

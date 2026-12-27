@@ -1,6 +1,8 @@
+import { directlyReviewed } from './approval'
+import { matchesTaskOwner } from './manuscriptFocus'
 import { request } from './api';
 import { adaptPreview } from './manuscriptAdaptation';
-import type { GenerationResult, GenerationReview } from './generationContract';
+import { generationStatus, type GenerationResult, type GenerationReview } from './generationContract';
 
 export const channels = {
   'wechat-oa': { label: '公众号', url: 'https://mp.weixin.qq.com/', formats: ['article', 'video'] },
@@ -37,10 +39,12 @@ export type Variant = Draft & GenerationResult & {
   calendarStamp?: string; packagePath?: string; url?: string;
   mediaHashes?: string[];
   generationNeedsRevision?: boolean;
+  ownerEpoch?: number;
   creationAccountId?: string; editorialGeneration?: number | null;
   manualOnly?: boolean; publishTargetChosen?: boolean; publishTargetGeneration?: number | null; receiptSource?: string;
 };
 export type Manuscript = TextMedia & GenerationResult & {
+  creationReceipt?: { accountId?: string; bindingGeneration?: number | null; platform?: string }
   id: string; variants: Variant[]; source: string; sourceId: string; sourceVersion: string; metadata?: Record<string, unknown>;
   createdAt: string; updatedAt: string; latestId?: string; changedVariantId?: string; sourceBlock?: string;
   mediaHashes?: string[]; originalMediaHasCover?: boolean;
@@ -108,10 +112,30 @@ export function isHistory(version: Pick<Variant, 'platform' | 'format'>) {
   return !channels[version.platform]?.formats.some(format => format === version.format);
 }
 
-export function preferredVersion(versions: Variant[], id?: string) {
-  if (id === 'new') return undefined;
-  const active = versions.filter(v => !isHistory(v));
-  return versions.find(v => v.id === id) ?? active.findLast(v => v.platform === 'wechat-oa' && v.format === 'article' && !v.requestOnly) ?? active.findLast(v => v.format === 'image') ?? active.at(-1);
+export function belongsToAccount(row: Variant, account?: Account) {
+  const owners = [row.accountId, row.creationAccountId, row.generationContract?.accountId].filter(Boolean)
+  return !owners.length || owners.every(id => id === account?.accountId)
+}
+
+export function preferredVersion(versions: Variant[], id?: string, account?: Account) {
+  if (id === 'new') return undefined
+  const visible = versions.filter(v => belongsToAccount(v, account))
+  if (id) return visible.find(v => v.id === id)
+  const active = visible.filter(v => !isHistory(v))
+  const own = active.filter(v => account && v.accountId === account.accountId && !v.generationUnavailable)
+  const bound = own.filter(v => v.publishTargetChosen && !v.manualOnly && v.publishTargetGeneration === account?.bindingGeneration)
+  const article = (v: Variant) => v.platform === 'wechat-oa' && v.format === 'article' && !v.requestOnly
+  const latest = bound.findLast(article)
+  // Older imports may have created a second copy which was bound later. Never reorder distinct edits.
+  if (latest?.status === 'draft' && !latest.summary?.trim()) {
+    const complete = bound.findLast(row => article(row) && (row.status === 'draft' || row.status === 'reviewed') &&
+      !!row.summary?.trim() &&
+      row.title === latest.title && row.body === latest.body && !row.generationNeedsRevision && !row.coverMissing &&
+      matchesTaskOwner(row, account) && (directlyReviewed(row) || row.status === 'reviewed' && generationStatus(row) === 'passed'))
+    if (complete) return complete
+  }
+  return latest ?? own.findLast(article) ?? active.findLast(article) ??
+    own.findLast(v => v.format === 'image') ?? active.findLast(v => v.format === 'image') ?? own.at(-1) ?? active.at(-1)
 }
 
 export const isVideo = (path: string) => /\.(mp4|m4v|mov|webm|mkv|avi)$/i.test(path);

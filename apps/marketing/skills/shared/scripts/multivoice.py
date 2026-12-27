@@ -245,6 +245,10 @@ def cast_check(cast: dict, closed_source_configured: bool = False, *, for_dub=Fa
     if not lst:
         problems.append("cast 为空")
         return problems
+    if any(c.get("engine") == "local" for c in lst):
+        online = [str(c.get("name")) for c in lst if c.get("engine") != "local"]
+        if online:
+            problems.append("本机选角不能与在线音色混用。请用 cast add 为以下角色改选本机音色：" + "、".join(online))
     names = [c.get("name") for c in lst]
     if not for_dub and NARRATOR not in names and any(c.get('engine') != 'local' for c in lst):
         problems.append(f"缺「{NARRATOR}」条目（旁白必须单列一个音色）")
@@ -587,8 +591,6 @@ def _validate_local_cast(cast: dict, lines: list[dict]) -> None:
                 for line in lines if (line.get('text') or '').strip()}
     if not speakers:
         return
-    if any(entry.get('engine') != 'local' for entry in entries):
-        _die('本机选角不能与在线音色混用。')
     problems = cast_check(cast)
     known = {entry.get('name') for entry in entries}
     missing = sorted(speakers - known)
@@ -607,7 +609,7 @@ def _validate_cast(cast, lines, shots=None):
 
 def dub(cast_file: Path, lines_file: Path, out_mp3: Path,
         srt_out: Path | None = None, gap: float = DEFAULT_GAP,
-        proxy: str | None = None, allow_edge: bool = False) -> dict:
+        proxy: str | None = None, allow_edge: bool = False, *, with_speaker: bool = False) -> dict:
     _validate_gap(gap)
     if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
         _die("需要 ffmpeg/ffprobe（拼接多声线音轨与探测时长）")
@@ -636,7 +638,7 @@ def dub(cast_file: Path, lines_file: Path, out_mp3: Path,
         out_mp3.parent.mkdir(parents=True, exist_ok=True)
         _concat_audio(clips, gap, out_mp3)
 
-    srt_out.write_text(build_srt(plan, durations, gap), encoding="utf-8")
+    srt_out.write_text(build_srt(plan, durations, gap, with_speaker=with_speaker), encoding="utf-8")
     total = sum(durations) + gap * max(0, len(plan) - 1)
     return {"voice": str(out_mp3), "srt": str(srt_out), "lines": len(plan),
             "voices": sorted(voices_used), "duration": round(total, 1)}
@@ -1110,6 +1112,7 @@ def main() -> int:
     pd.add_argument("--lines", required=True, help="lines.json 路径（[{speaker,text,emotion}]）")
     pd.add_argument("-o", "--output", required=True, help="voice.mp3 输出路径")
     pd.add_argument("--srt", help="字幕输出路径（默认与 voice 同名 .srt）")
+    pd.add_argument("--with-speaker", action="store_true", help="字幕显示角色名，旁白只显示台词")
     pd.add_argument("--gap", type=float, default=DEFAULT_GAP, help=f"行间停顿秒（默认 {DEFAULT_GAP}）")
     pd.add_argument("--proxy", help="外网代理（默认读环境变量，edge-tts 需外网）")
     pd.add_argument("--allow-edge", dest="allow_edge", action="store_true",
@@ -1157,7 +1160,7 @@ def main() -> int:
         r = dub(Path(a.cast).expanduser(), Path(a.lines).expanduser(),
                 Path(a.output).expanduser(),
                 Path(a.srt).expanduser() if a.srt else None, a.gap, a.proxy,
-                allow_edge=a.allow_edge)
+                allow_edge=a.allow_edge, with_speaker=a.with_speaker)
         print(f"✅ 配音完成：{r['voice']}（{r['lines']} 行，{r['duration']}s，"
               f"{len(r['voices'])} 种声线）\n   字幕：{r['srt']}\n   声线：{'、'.join(r['voices'])}")
         return 0

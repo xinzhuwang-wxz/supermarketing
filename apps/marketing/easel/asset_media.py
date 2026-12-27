@@ -4,6 +4,7 @@ from io import BytesIO
 import json
 import math
 import subprocess
+from time import monotonic
 from uuid import uuid4
 import wave
 
@@ -24,6 +25,10 @@ def setup(db):
           analysis TEXT PRIMARY KEY REFERENCES parse, body TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS media_failure(
           asset TEXT PRIMARY KEY REFERENCES asset, spec TEXT NOT NULL, reason TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS media_recheck(
+          command TEXT PRIMARY KEY REFERENCES asset_command, asset TEXT REFERENCES asset,
+          account TEXT, generation INTEGER, created TEXT DEFAULT CURRENT_TIMESTAMP);
+        CREATE INDEX IF NOT EXISTS recheck_by_asset ON media_recheck(asset,account,generation);
         CREATE TABLE IF NOT EXISTS asset_intake(
           signature TEXT PRIMARY KEY, asset TEXT NOT NULL REFERENCES asset);
     """)
@@ -223,3 +228,73 @@ def inspect(directory, request, asset_id, baseline):
         )
         db.execute("INSERT INTO media_measurement VALUES(?,?)", (key, json.dumps(data)))
         return measurement(db, digest)
+
+
+def history(db, asset_id, account, generation):
+    return [
+        {**json.loads(row[0]), "created": row[1]}
+        for row in db.execute(
+            """SELECT c.receipt,r.created FROM media_recheck r
+               JOIN asset_command c ON c.id=r.command
+               WHERE r.asset=? AND r.account IS ? AND r.generation IS ?
+               ORDER BY r.rowid DESC LIMIT 20""",
+            (asset_id, account, generation),
+        )
+    ]
+
+
+def reanalyze(directory, request, asset_id, baseline):
+    """Repeat local measurement without replacing the shared immutable parse or human evidence."""
+    from . import asset_search, sku_library as sku
+
+    def verify(db, account):
+        asset = sku.allow(db, asset_id, "research", account)
+        if (baseline.assetVersion != asset["version"]
+                or baseline.accessVersion != asset_knowledge.access_version(db, asset)):
+            raise HTTPException(409, "素材或授权已变更，请重新读取")
+        return asset
+
+    key = str(baseline.commandId)
+    with asset_knowledge.scope(directory, request, baseline) as (db, account, _):
+        asset = verify(db, account)
+        digest = asset["digest"]
+        if db.execute("SELECT 1 FROM asset_command WHERE id=?", (key,)).fetchone():
+            return asset_knowledge.commit(db, asset, baseline, baseline, lambda: {})
+        content = load_blob(db, "blob", digest)
+
+    started = monotonic()
+    data = analyze(content)
+    elapsed = round((monotonic() - started) * 1000, 2)
+
+    with asset_knowledge.scope(directory, request, baseline) as (db, account, generation):
+        current = verify(db, account)
+        if current["digest"] != digest:
+            raise HTTPException(409, "原件已变化，请重新读取")
+        sku.verify_source_bytes(db, current)
+
+        def save():
+            prior = measurement(db, digest)
+            if not prior:
+                raise HTTPException(409, "请先完成本版技术分析")
+            active = sku.fragments(db, asset_id, "research", account)
+            return {
+                "analysisId": prior["id"],
+                "model": MODEL,
+                "spec": SPEC,
+                "parameters": PARAMETERS,
+                "summary": summarize(data),
+                "matches": data == {k: v for k, v in prior.items() if k not in ("id", "summary")},
+                "segments": data["segments"],
+                "elapsedMs": elapsed,
+                "externalCostCents": 0,
+                "corrections": [e["version"] for e in active if e.get("supersedes")],
+                "indexVersion": asset_search.version(db, current, account, generation, rebuild=True),
+            }
+
+        receipt = asset_knowledge.commit(db, current, baseline, baseline, save)
+        db.execute(
+            """INSERT OR IGNORE INTO media_recheck(command,asset,account,generation)
+               VALUES(?,?,?,?)""",
+            (key, asset_id, account, generation),
+        )
+        return receipt

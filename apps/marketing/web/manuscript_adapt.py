@@ -343,7 +343,7 @@ async def adapt_manuscript(data: AdaptRequest, accounts: AccountDirectory | None
         return result
     if contract:
         if contract["gaps"] or contract["conflicts"]:
-            raise HTTPException(422, "生成要求存在缺失或冲突，未请求模型。请先核对账号包和技能")
+            raise HTTPException(422, "生成要求存在缺失或冲突，未请求模型。" + "；".join(contract["conflicts"] + contract["gaps"]))
         if any(r["kind"] == "length" and r["mode"] == "hard" and r.get("min", 0) > _limits(data, contract)[1]
                for r in contract["requirements"]):
             raise HTTPException(422, "账号或技能要求的最低正文长度超出当前平台或本次写作上限，未请求模型")

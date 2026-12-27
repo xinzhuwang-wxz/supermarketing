@@ -401,11 +401,13 @@ class ProductionService:
 
 
 def routes(store):
-    from . import audio_desk, episode_desk
+    from . import audio_desk, episode_desk, production_batches, skill_records
 
     router = APIRouter(prefix="/production")
     router.include_router(audio_desk.routes(store))
     episode_desk.register(router, store, ProductionService)
+    skill_records.register(router, store, ProductionService)
+    production_batches.register(router, store, ProductionService)
 
     @router.post("/paper")
     def paper(request: Request, file: UploadFile, workspaceScope: str = Form(...)):

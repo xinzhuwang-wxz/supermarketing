@@ -85,7 +85,7 @@ function Inspection({ accountId, media, mediaTags, product, topic, onChange }: P
     </div>
     {error && <p role="alert">{error}</p>}
     {rows.length>0 && <>
-      <small>本机先筛掉短边不足 320 像素、比例超出 0.4–2.6、疑似二维码和细节不足的图片。检测可能误判，手选仍可保留。</small>
+      <details><summary>查看自动选图标准</summary><small>本机先筛掉短边不足 320 像素、比例超出 0.4–2.6、疑似二维码和细节不足的图片。检测可能误判，手选仍可保留。</small></details>
       <div className="ai-inspect-list">{rows.map((row)=>{
         const score = scores.find(s=>s.path===row.path)
         const selected = chosen.includes(row.path)
@@ -119,7 +119,7 @@ function Inspection({ accountId, media, mediaTags, product, topic, onChange }: P
         <small>仅点击确认后把勾选图片的缩略图和目标文字交给 {model}，最多 6 张，可能产生费用并留存模型会话。请先核对授权。</small>
         {scores.length>0 && <div className="ao-line"><button type="button" className={btn} disabled={!!busy || media.every((p,i)=>p===sorted[i])}
           onClick={()=>apply(sorted)}>按匹配度排序</button><small>已评分图片排在前面，保存配置后生效。</small></div>}
-      </> : !model && !busy && <small>当前未确认支持图片输入的 DSH 模型，已保留本机结果。</small>}
+      </> : !model && !busy && <small>暂时无法用模型比图，已保留本机检查结果。</small>}
     </>}
   </section>
 }

@@ -67,12 +67,24 @@ export function completedWeek(now = new Date()) {
 }
 
 type WorkSnapshot = {
-  accountId: string; publicationId: string; deliveryId: string | null; source: string; publishedAt?: string
+  accountId: string
+  publicationId: string
+  deliveryId: string | null
+  source: string
+  publishedAt?: string
 }
 type WorkReading = {
-  accountId: string; publicationId: string | null; deliveryId?: string | null; scope: string
-  source: string; observationBasis?: string; metric: string; revision: number
-  windowStart: string; windowEnd: string; observedAt: string
+  accountId: string
+  publicationId: string | null
+  deliveryId?: string | null
+  scope: string
+  source: string
+  observationBasis?: string
+  metric: string
+  revision: number
+  windowStart: string
+  windowEnd: string
+  observedAt: string
 }
 
 export function workWindow<T extends WorkReading>(
@@ -107,7 +119,7 @@ export function workWindow<T extends WorkReading>(
 export function publicationWindows(work: WorkSnapshot, now = Date.now()) {
   const start = Date.parse(work.publishedAt ?? '')
   if (!Number.isFinite(start) || start > now || !['manual', 'import'].includes(work.source)) return []
-  return [24, 168].map(hours => {
+  return [24, 168].map((hours) => {
     const end = start + hours * 3600000
     return { label: hours === 24 ? '24 小时' : '7 天', start: new Date(start).toISOString(),
       end: new Date(end).toISOString(), ready: end <= now }

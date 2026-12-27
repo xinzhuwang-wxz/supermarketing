@@ -47,6 +47,30 @@ def routes(web):
             raise HTTPException(403, "请切换至工作流所属账号")
         return FlowSchedules(web, FlowService(web, scope=scope))
 
+    @router.get("/notifications/{mid}")
+    def notification(mid: str, request: Request, response: Response):
+        from easel.editorial_receipts import readers
+        from .manuscripts import ManuscriptAPI
+
+        api = ManuscriptAPI(web)
+        with api._store() as store:
+            item = store.get(mid)
+            api._require_owner(item, request)
+            version = next((v for v in reversed(item["variants"]) if v["platform"] == "wechat-oa"), None)
+            if not version:
+                raise HTTPException(404, "未找到公众号稿件")
+            api._require_variant_owner(item, version, request)
+        response.headers["Cache-Control"] = "no-store"
+        reader = readers(web)
+        return dict(status=reader.notification(mid), events=getattr(reader, "notification_history", dict)().get(mid, []))
+
+    @router.get("/production/{schedule_id}/trace")
+    def production(schedule_id: str, request: Request, response: Response, accountId: str):
+        from .calendar_production import production_trace
+
+        response.headers["Cache-Control"] = "no-store"
+        return production_trace(web, service(request, accountId), accountId, schedule_id, request)
+
     @router.get("/{flow_id}/schedule")
     def read(flow_id: str, request: Request, response: Response, accountId: str = ""):
         response.headers["Cache-Control"] = "no-store"

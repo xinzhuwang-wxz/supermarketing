@@ -20,8 +20,8 @@ export function measuredSource(run: RecordedRun, feedback: View['feedback']) {
 }
 
 export const stepLabels: Record<string,string> = {
-  spacing:'清理行首尾空白',lead:'原文导读先行',abstract:'重点摘录',paragraph:'按句分段',
-  punctuation:'规范中文标点',pipeline:'整理后分段',editorial:'自定编排步骤',
+  spacing:'清理行首尾空白',direct:'删除固定寒暄开场',lead:'原文导读先行',abstract:'重点摘录',paragraph:'按句分段',
+  tutorial:'教程动作索引摘录',punctuation:'规范中文标点',pipeline:'整理后分段',editorial:'自定编排步骤',
 }
 export const objectTypes: Record<string,string> = { preference:'偏好',strategy:'策略',skill:'技能',workflow:'流程' }
 export function classification(value:string) {

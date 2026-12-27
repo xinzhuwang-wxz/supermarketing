@@ -23,6 +23,8 @@ SCHEMA = [
         priority INTEGER NOT NULL, entered REAL NOT NULL, deadline TEXT NOT NULL,
         resource TEXT NOT NULL, scope TEXT NOT NULL, attempt TEXT UNIQUE REFERENCES work_run_attempt(id),
         taken REAL, closed TEXT, FOREIGN KEY(run,node) REFERENCES work_run_node(run,key))""",
+    """CREATE TABLE IF NOT EXISTS work_queue_terms(
+        ticket TEXT PRIMARY KEY REFERENCES work_run_queue, due REAL, quote INTEGER)""",
     """CREATE UNIQUE INDEX IF NOT EXISTS work_queue_open ON work_run_queue(run,node) WHERE closed IS NULL""",
     """CREATE INDEX IF NOT EXISTS work_queue_service ON work_run_queue(resource,taken)""",
     """CREATE INDEX IF NOT EXISTS work_queue_waiting ON work_run_queue(resource) WHERE closed IS NULL""",
@@ -110,7 +112,14 @@ def command(store, db, run, node, data):
                entered,deadline,resource,scope) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
                (data["commandId"], rid, key, run["revision"], node["generation"], terms["controlEpoch"],
                 terms["inputs"], priority, now, deadline, node["kind"], scope))
+    due = datetime.fromisoformat(data["notBefore"]).timestamp() if data.get("notBefore") else None
+    quote = data.get("quoteCents")
+    if due is not None and due >= datetime.fromisoformat(deadline).timestamp():
+        plan.conflict("可领取时刻必须早于工作截止")
+    if due is not None or quote is not None:
+        db.execute("INSERT INTO work_queue_terms VALUES(?,?,?)", (data["commandId"], due, quote))
     store.event(db, rid, key, None, "enqueued", {
+        "notBefore": due, "quoteCents": quote,
         **terms, "ticketId": data["commandId"], "priority": priority, "entered": now,
         "deadline": deadline, "resource": node["kind"], "generation": node["generation"],
     })
@@ -149,11 +158,13 @@ def decisions(store, db, kind, account):
     served = dict(db.execute("""SELECT scope,COUNT(*) FROM work_run_queue
                                 WHERE resource=? AND taken>? GROUP BY scope""", (kind, now - 3600)))
     ranked, result = [], {}
-    for t in db.execute("""SELECT t.*,r.account,r.work,w.deadline AS actual
+    for t in db.execute("""SELECT t.*,r.account,r.work,w.deadline AS actual,c.due,c.quote
                            FROM work_run_queue t JOIN work_run r ON r.id=t.run
                            JOIN allocation_work w ON w.id=r.work
+                           LEFT JOIN work_queue_terms c ON c.ticket=t.id
                            WHERE t.resource=? AND t.closed IS NULL ORDER BY t.rowid""", (kind,)):
-        age = max(0, int((now - t["entered"]) // 300))
+        ready = max(t["entered"], t["due"] or 0)
+        age = max(0, int((now - ready) // 300))
         seconds = datetime.fromisoformat(t["deadline"]).timestamp() - now
         urgent = 0 < seconds <= 900
         share = shares.get(t["scope"], 1)
@@ -163,10 +174,17 @@ def decisions(store, db, kind, account):
         item = dict(ticketId=t["id"], priority=t["priority"], entered=t["entered"], deadline=t["deadline"],
                     aging=age, urgent=urgent, weight=share, recent=recent, score=score,
                     used=slot["used"], limit=slot["limit"], wait="")
+        if t["due"] is not None:
+            item["notBefore"] = t["due"]
+        if t["quote"] is not None:
+            item["quoteCents"] = t["quote"]
         if t["account"] == account:
             result[(t["run"], t["node"])] = item
         if seconds <= 0 or t["actual"] != t["deadline"]:
             item["wait"] = "截止已过或有变更，请退出队列并重新分配"
+            continue
+        if ready > now:
+            item["wait"] = "未到预约领取时刻，到时请刷新队列"
             continue
         if t["account"] in busy:
             item["wait"] = "本号同类步骤已占用，请核对领取记录或原请求，再刷新"
@@ -175,6 +193,13 @@ def decisions(store, db, kind, account):
         node = db.execute("SELECT * FROM work_run_node WHERE run=? AND key=?", (t["run"], t["node"])).fetchone()
         try:
             check(store, db, run, node)
+            if t["quote"] is not None:
+                costs = plan.fees(db, run["work"])
+                available = run["budget"] - costs["actual"] - costs["reserved"]
+                if costs["unbounded"]:
+                    plan.conflict("原请求费用未明，请先核账再核对报价")
+                if t["quote"] > available:
+                    plan.conflict(f"报价 {t['quote']} 分超过可用预算 {available} 分，请退队调整报价或修订预算")
             terms = control.claim_terms(db, run, node)
             if (t["revision"] != run["revision"] or t["epoch"] != terms["controlEpoch"]
                     or t["generation"] != node["generation"] or t["inputs"] != terms["inputs"]):
@@ -185,7 +210,7 @@ def decisions(store, db, kind, account):
         except (OSError, ValueError, KeyError, TypeError):
             item["wait"] = "原计划或材料暂不可读，请核对后刷新"
             continue
-        ranked.append(((-score, seconds, t["entered"]), t, item))
+        ranked.append(((-score, seconds, ready), t, item))
     heads = {}
     for _, ticket, item in sorted(ranked, key=lambda row: row[0]):
         owner = ticket["account"]

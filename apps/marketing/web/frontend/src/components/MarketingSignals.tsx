@@ -1,7 +1,11 @@
+import { YuanInput } from './YuanInput'
+import { formatFen, parseYuan, yuanText, savedYuan } from '../lib/money'
+import { requestLead } from '../lib/leadReturn'
+import { chatScope } from '../lib/store'
 import { ApiError } from '../lib/api'
 import { workStates } from './MatrixOperations'
 import { BriefDeadline } from './IdeaTimeZone'
-import { resolveWall, zonedStamp } from './zonedDeadline'
+import { resolveWall } from './zonedDeadline'
 import ContentStrategy from './ContentStrategy'
 import type { CampaignReturn } from './campaignReturn'
 import CampaignReview from './CampaignReview'
@@ -21,7 +25,7 @@ import CandidateMatches from './CandidateMatches'
 
 const api = '/api/marketing-signals'
 const fieldNames: Record<string,string> = { goal:'经营目标', audience:'目标受众', facts:'已确认事实与出处', deliverables:'必交成果',
-  budget_cents:'预算（分）', deadline:'截止时间', success:'成功判据' }
+  budget_cents:'预算', deadline:'截止时间', success:'成功判据' }
 type Campaign = {
   strategy?: { version: number; package: number; candidate: number; goal: string }
   idea:string
@@ -30,6 +34,7 @@ type Campaign = {
   facts:string
   deliverables:string
   changes:{
+    writer?:string
     version:number
     changed:string|null
     reason:string
@@ -130,8 +135,31 @@ type Sources = {
   radar_status: { name: string; status: string }[]
 }
 const states = { accepted:'接受', skipped:'跳过', merged:'合并', research: '保存研究', 'awaiting-material': '待补材料', deferred: '延后', closed: '结束' }
-const sourceNames: Record<string, string> = { trend: '热点', rss: 'RSS', radar: '雷达快照', import: '用户导入', batch: '封口批次', reply: '用户回复', feedback: '作品反馈' }
+const sourceNames: Record<string, string> = {
+  trend: '热点', rss: '订阅更新', radar: '潜客雷达', import: '手动登记', batch: '素材批次', reply: '用户回复', feedback: '作品反馈',
+}
 
+function entryName(row: Signal) {
+  return row.revisions.at(-1)?.evidence || sourceNames[row.source] || '待核对线索'
+}
+
+function evidenceSource(row: Revision) {
+  if (!row.publicationId) return row.sourceDescription
+  const labels: Record<string,string> = { simulation:'演练', import:'导入', manual:'手动记录' }
+  const [source, ...items] = row.sourceDescription.split(' · ')
+  if (!labels[source]) return row.sourceDescription
+  return [source !== 'simulation' && labels[source], ...items].filter(Boolean).join(' · ')
+}
+
+
+function zonedStamp(instant: string) {
+  const date = new Date(instant)
+  if (!Number.isFinite(date.valueOf())) return '时间待核对'
+  return date.toLocaleString('zh-CN', {
+    year:'numeric', month:'long', day:'numeric', hour:'2-digit', minute:'2-digit',
+    second:date.getSeconds() ? '2-digit' : undefined, hour12:false, timeZoneName:'short',
+  })
+}
 
 function submittedDeadline(values: Record<string, string>) {
   if (!values.deadlineInstant) throw new Error('请核对截止时间和时区')
@@ -153,9 +181,10 @@ function values(e: FormEvent<HTMLFormElement>) {
 
 const briefKeys = ['goal','audience','facts','deliverables','budget_cents','deadline','success'] as const
 type BriefKey = typeof briefKeys[number]
-type Draft = Pick<Campaign, BriefKey> & { reason: string }
+type Draft = Pick<Campaign, BriefKey> & { reason: string; writer:string }
 
-function briefValue(key:BriefKey, value:string|number) {
+function briefValue(key:string, value:string|number) {
+  if (key === 'budget_cents') return formatFen(typeof value === 'number' ? value : null)
   if (key === 'deadline') return zonedStamp(String(value))
   return value === '' ? '未填写' : value
 }
@@ -172,7 +201,8 @@ function ReviseBrief({ campaign, context, works, busy, act }: {
   const pending = works.filter(w => w.campaign === campaign.id && w.signal && w.state !== 'adopted')
   function readDraft(v:Record<string,string>): Draft {
     return { goal:v.goal, audience:v.audience, facts:v.facts, deliverables:v.deliverables,
-      success:v.success, reason:v.reason, budget_cents:Number(v.budget_cents), deadline:submittedDeadline(v) }
+      success:v.success, writer:v.writer.trim(), reason:v.reason,
+        budget_cents:parseYuan(v.budget_cents, 1e12)!, deadline:submittedDeadline(v) }
   }
   function save(base:Campaign, draft:Draft) {
     return act(async () => {
@@ -186,7 +216,7 @@ function ReviseBrief({ campaign, context, works, busy, act }: {
         setConflict({ base, draft, latest })
         throw new Error('简报版本冲突，请逐项核对后再保存。')
       }
-      return { message:'简报已修订。已保留原工作和已完成成果。' }
+      return { message:'简报已修订。原任务和已完成成果已保留。' }
     })
   }
   const changes = conflict ? briefKeys.filter(k => conflict.latest[k] !== conflict.draft[k]) : []
@@ -204,9 +234,11 @@ function ReviseBrief({ campaign, context, works, busy, act }: {
     }}><fieldset className="signal-fields" disabled={busy || !!conflict}><legend>修订第 {campaign.brief_version} 版</legend>
         <label>经营目标<input className="sm-field" required name="goal" defaultValue={campaign.goal}/></label>
         <BriefExtras fields={campaign}/>
-        <label>预算（分）<input className="sm-field" type="number" min={0} required name="budget_cents" defaultValue={campaign.budget_cents}/></label>
+        <label>预算（元）<YuanInput className="sm-field" maxFen={1e12} required
+          name="budget_cents" defaultValue={yuanText(campaign.budget_cents)}/></label>
         <BriefDeadline original={campaign.deadline}/>
         <label>成功判据<input className="sm-field" required name="success" defaultValue={campaign.success}/></label>
+        <label>简报填写人（选填）<input className="sm-field" name="writer" maxLength={120}/></label>
         <label>修订原因<input className="sm-field" required name="reason"/></label>
         <button className="sm-btn sm-btn--primary">保存新版本</button>
       </fieldset></form>
@@ -234,7 +266,7 @@ function ReviseBrief({ campaign, context, works, busy, act }: {
         <button className="sm-btn" type="button" onClick={()=>setConflict(undefined)}>返回编辑</button>
       </fieldset></form>}
     {(impact.length>0 || conflict) && <section aria-label="修订影响预览">
-      <strong>修订影响预览 · {pending.length} 项未采用工作</strong>
+      <strong>修订影响预览 · {pending.length} 项待确认任务</strong>
       <p>{(conflict ? changes : impact).map(k=>fieldNames[k]).join('、')} · 新版保存后可按账号复评。原有分配、反馈与已采用成果保留。</p>
       {pending.map(w=><p key={w.id}>{w.title} · {workStates[w.state || ''] || '待核对'}</p>)}
     </section>}
@@ -264,18 +296,19 @@ function Assignment({ ledger, required, initial, work, account, cause }: {
     s.source!=='batch'&&!s.key.startsWith('feedback-question:')&&!s.revisions.at(-1)?.withdrawn&&s.revisions.length)
   const selected=works.find(w=>w.id===chosenWork)
   return <>
-    <label>{required ? '归属活动' : '目标活动'}<select className="sm-field" name="campaign" required={required} value={campaign}
+    <label>{required ? '所属活动' : '目标活动'}<select className="sm-field" name="campaign" required={required} value={campaign}
       onChange={(event) => {setCampaign(event.target.value);setChosenWork('')}}>
-      <option value="">{required ? '请选择' : '待确认或按工作归属'}</option>
+      <option value="">{required ? '请选择' : '稍后确认或按作品关联'}</option>
       {ledger.campaigns.map(c => <option key={c.id} value={c.id}>{c.title} · {c.goal} · v{c.brief_version}</option>)}
     </select></label>
-    <label>{required ? '归属工作' : '原工作'}<select className="sm-field" name="work" key={campaign} value={chosenWork} onChange={e=>setChosenWork(e.target.value)}>
+    <label>{required ? '所属作品' : '原作品'}<select className="sm-field" name="work"
+      key={campaign} value={chosenWork} onChange={e=>setChosenWork(e.target.value)}>
       <option value="">{required ? '仅活动' : '未指定'}</option>
-      {chosenWork&&!selected&&<option value={chosenWork} disabled>原工作不可用，请重新选择</option>}
-      {works.map(w => <option key={w.id} value={w.id}>{w.title}{w.signal?' · 逐号工作':' · 活动起点'}</option>)}
+      {chosenWork&&!selected&&<option value={chosenWork} disabled>原作品不可用，请重新选择</option>}
+      {works.map(w => <option key={w.id} value={w.id}>{w.title}{w.signal?' · 账号作品':' · 活动起点'}</option>)}
     </select></label>
-    {selected?.signal&&<p>后续输入将追加到原工作，不另占制作名额。</p>}
-    {!required&&!!causes.length&&<label>由哪条信号触发（选填）
+    {selected?.signal&&<p>补充内容会关联到原作品，不额外占用制作名额。</p>}
+    {!required&&!!causes.length&&<label>关联哪条线索（选填）
       <select className="sm-field" key={campaign+chosenWork} name="causation" defaultValue={cause||''}>
         <option value="">独立观察</option>
         {causes.map(s=><option key={s.id} value={s.id+':'+s.revisions.at(-1)!.revision}>
@@ -285,7 +318,7 @@ function Assignment({ ledger, required, initial, work, account, cause }: {
   </>
 }
 
-const checkStates = { current:'与当前快照一致', changed:'来源已更正，请更新信号后复评', stale:'原快照过期，请回到来源查新',
+const checkStates = { current:'与当前来源一致', changed:'来源已更正，请更新线索后复评', stale:'原记录已过期，请回到来源更新',
   missing:'当前未找到可用原件，请核对来源和范围' }
 type Check = { state:keyof typeof checkStates; checked:string; fetched?:string; url?:string; idea?:string; href?:string }
 function ReferenceCheck({ signal,account,refresh }:{ signal:Signal; account?:PlanningAccount; refresh:()=>Promise<void> }) {
@@ -312,6 +345,7 @@ function ReferenceCheck({ signal,account,refresh }:{ signal:Signal; account?:Pla
     } catch(e) {setError(e instanceof Error?e.message:String(e))}
     finally {setBusy(false)}
   }
+  const scope = chatScope(account?.accountId ?? '', account?.bindingGeneration)
   const kind=signal.revisions.at(-1)?.referenceType
   const original=result?.href || ({ rss:'#/trends',trend:'#/trends',batch:'#/outputs',radar:'#/leadRadar',idea:'#/ideas' } as Record<string,string>)[kind || '']
   return <section>
@@ -324,7 +358,12 @@ function ReferenceCheck({ signal,account,refresh }:{ signal:Signal; account?:Pla
       }}>核对来源</button>
       {result?.state==='changed' && <button className="sm-btn" disabled={busy} onClick={()=>void update()}>保存更正版本</button>}
       {result?.idea ? <button className="sm-btn" onClick={()=>openSavedIdea(result.idea!)}>打开原选题</button> :
-        <a href={original}>回到来源</a>}
+        <a href={original} aria-disabled={kind === 'radar' && busy} onClick={(event) => {
+          if (kind === 'radar' && busy) { event.preventDefault(); return }
+          if (kind === 'radar' && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+            requestLead(scope ?? '', signal.id, result?.state === 'current' && !busy && !error)
+          }
+        }}>回到来源</a>}
       {result?.url && /^https?:\/\//i.test(result.url) && <a href={result.url} target="_blank" rel="noreferrer">打开原文</a>}
     </div>
   </section>
@@ -354,7 +393,11 @@ const access:Record<string,string>={ account:'账号专用',campaign:'活动范�
 
 function signalState(s:Signal,opportunity?:Opportunity){
   if(s.revisions.at(-1)?.withdrawn)return '原记录已撤回'
-  return states[opportunity?.state as keyof typeof states] || (s.work?'已关联原工作':s.campaign?'已归属活动':'待确认归属')
+  const status:Record<string,string> = {
+    accepted:'已采纳', skipped:'已跳过', merged:'已合并', research:'研究中', 'awaiting-material':'待补材料',
+    deferred:'已延后', closed:'已结束',
+  }
+  return status[opportunity?.state || ''] || (s.work?'已关联原作品':s.campaign?'已关联活动':'待确认归属')
 }
 
 function Evidence({ signal, opportunity,ledger,refresh }: {
@@ -396,8 +439,9 @@ function Evidence({ signal, opportunity,ledger,refresh }: {
     {error&&<p role="alert">{error}</p>}
     <nav className="event-destinations" aria-label="原目标">
       {campaign&&<a href={'#/ideas/campaign/'+campaign.id}>原活动 · {campaign.title}</a>}
-      {work?.signal&&<a href={'#/ideas/signal/'+work.signal+'/'+work.id}>回到原工作 · {work.title}</a>}
-      {previous&&previous.id!==signal.id&&<a href={'#/ideas/signal/'+previous.id}>前序信号 · {previous.revisions.at(-1)?.evidence.slice(0,50)}</a>}
+      {work?.signal&&<a href={'#/ideas/signal/'+work.signal+'/'+work.id}>查看原作品 · {work.title}</a>}
+      {previous&&previous.id!==signal.id&&
+        <a href={'#/ideas/signal/'+previous.id}>相关线索 · {previous.revisions.at(-1)?.evidence.slice(0,50)}</a>}
     </nav>
     {event?.attribution&&<p>修订 {event.attribution.ordinal} 时确认归属 · {localStamp(event.attribution.recorded)}</p>}
     {row&&<>
@@ -406,32 +450,36 @@ function Evidence({ signal, opportunity,ledger,refresh }: {
           {events.find(x=>x.revision===r.revision)?.arrivals[0]?.kind==='late'?' · 迟到':''} · {localStamp(r.received)}</option>)}
       </select></label>}
       <p>{(row.simulation||event?.simulation)&&'演练 · '}{sourceNames[signal.source]} · 修订 {row.revision}
-        {event&&' · '+access[event.scope]}{event?.owner&&' · 绑定 '+event.owner.generation}</p>
-      <strong>{row.evidence}</strong>
-      <p>{row.sourceDescription} · {row.purpose==='local-production'?'本地制作':'研究阅读'}</p>
+        {event&&' · '+access[event.scope]}</p>
+      {(row !== latest || row.evidence.length > 112) && <strong>{row.evidence}</strong>}
+      <p>{evidenceSource(row)} · {row.purpose==='local-production'?'本地制作':'研究阅读'}</p>
       <p>{row.fetched&&'采集 '+localStamp(row.fetched)+' · '}发生 {localStamp(event?.eventTime||row.observed)} · 接收 {localStamp(row.received)}</p>
       {row.gap&&<p>缺口 · {row.gap}</p>}{row.counterexample&&<p>反例 · {row.counterexample}</p>}
-      {event?.identityMethod==='evidence-time-scope/v1'&&<p>未提供编号，按来源、内容、时间和目标范围去重。</p>}
-      {previous?.id===signal.id&&event?.causationId&&<p>接续原信号修订 {event.causationId.split(':').at(-1)}</p>}
+      {previous?.id===signal.id&&event?.causationId&&<p>接续原线索修订 {event.causationId.split(':').at(-1)}</p>}
       {!!event?.coalesced.length&&<p>相同目标与证据已归并 {event.coalesced.length} 个来源事件，沿用本次处理。</p>}
       {event&&<ol className="arrival-list">{event.arrivals.slice().reverse().map((a,i)=><li key={a.seq??'legacy'+i}>
         <span>{arrivals[a.kind]||a.kind}</span><time dateTime={a.received}>{localStamp(a.received)}</time>
       </li>)}</ol>}
     </>}
-    <details><summary>来源编号与归属</summary>
+    <details><summary>查看来源记录</summary>
+      {event?.identityMethod==='evidence-time-scope/v1'&&<p>未提供编号，按来源、内容、时间和目标范围去重。</p>}
+      {event?.owner && <p>授权版本 · {event.owner.generation}</p>}
+      {history.map(h => h.account && <p key={h.id}>处理记录 {h.id} · {h.account} · 授权版本 {h.generation}</p>)}
       <p>{sourceNames[signal.source]} · {signal.key}</p>
-      <p>信号 {signal.id}{signal.work && ' · 原工作 ' + signal.work}{opportunity && ' · 机会 ' + opportunity.id}</p>
+      <p>线索 {signal.id}{signal.work && ' · 原工作 ' + signal.work}{opportunity && ' · 机会 ' + opportunity.id}</p>
       {event&&<p>事件 {event.id} · 摘要 {event.digest}{event.causationId&&' · 触发 '+event.causationId}</p>}
       {event?.coalesced.map(c=><p key={c.delivery+':'+c.revision}>归并来源 {c.delivery} · 修订 {c.revision}</p>)}
     </details>
-    {!!history.length&&<h4>机会处置</h4>}
-    {history.map(h => <p key={h.id}>{localStamp(h.changed)} · 处置 #{h.id} · {states[h.state as keyof typeof states]} · {h.reason}
+    {!!history.length&&<h4>处理决定</h4>}
+    {history.map(h => <p key={h.id}>{localStamp(h.changed)} · {states[h.state as keyof typeof states]} · {h.reason}
       {h.angle && ' · 角度 '+h.angle}{h.expected_value && ' · 预期价值 '+h.expected_value}
-      {h.brief_version && <> · 简报 v{h.brief_version} · 信号 v{h.signal_version} · {h.account ? '账号绑定 '+h.generation : '公共工作区'}</>}</p>)}
+      {h.brief_version && <> · 简报 v{h.brief_version} · 线索 v{h.signal_version} · {h.account ? '经营账号' : '公共工作区'}</>}</p>)}
   </section>
 }
 
-export default function MarketingSignals({ navigation, ideas, account, saved, remember, refresh, schedule }: {
+export default function MarketingSignals({ navigation, ideas, account, saved, remember, refresh, schedule, locked, newIdea }: {
+  newIdea?: () => void
+  locked: boolean
   refresh: () => Promise<void>
   schedule: (id: string) => void
   navigation: CampaignReturn
@@ -443,7 +491,8 @@ export default function MarketingSignals({ navigation, ideas, account, saved, re
   const [target, setTarget] = useState(() => taskDestination(window.location.hash))
   const [view, setView] = useState<View>(target?.signal ? 'signal' : saved?.view || 'campaign')
   const [queries, setQueries] = useState({ campaign: '', signal: '' })
-  const [open, setOpen] = useState(!!saved || !!target)
+  const [open, setOpen] = useState(!!saved || !!target?.campaign || !!target?.signal)
+  const [planning, plan] = useState(false)
   const [campaignPane, setCampaignPane] = useState<'works' | 'brief' | 'sources' | 'review'>('works')
   const [signalPane, setSignalPane] = useState<'plan' | 'evidence' | 'decision'>('plan')
   const [retained, setRetained] = useState(target?.campaign)
@@ -460,7 +509,10 @@ export default function MarketingSignals({ navigation, ideas, account, saved, re
   const briefDraft = useRef(saved?.view === 'brief')
   function capture(view: SignalDraft['view'], form: HTMLFormElement) {
     const fields = Object.fromEntries(new FormData(form)) as Record<string, string>
-    if (view === 'brief') briefDraft.current = true
+    if (view === 'brief') {
+      briefDraft.current = true
+      fields.budget_cents = String(parseYuan(fields.budget_cents, 1e12) ?? '')
+    }
     remember({ view, source: fields.source || source, fields })
   }
   const [error, setError] = useState('')
@@ -484,7 +536,7 @@ export default function MarketingSignals({ navigation, ideas, account, saved, re
     }).catch((e:unknown) => {
       if (seq !== epoch.current) return
       navigation.clear()
-      setLoadError(e instanceof Error ? e.message : '暂时无法读取活动与信号')
+      setLoadError(e instanceof Error ? e.message : '暂时无法读取活动与线索')
     })
   }, [navigation])
   useEffect(() => {
@@ -492,6 +544,7 @@ export default function MarketingSignals({ navigation, ideas, account, saved, re
       const next = taskDestination(window.location.hash)
       setTarget(next)
       if (next?.signal || next?.campaign) {
+        plan(false)
         setOpen(true)
         setVisited(true)
         setView(next.signal ? 'signal' : 'campaign')
@@ -586,7 +639,9 @@ export default function MarketingSignals({ navigation, ideas, account, saved, re
   const opportunities = new Map(ledger.opportunities.map(o => [o.signal, o]))
   const campaigns = new Map(ledger.campaigns.map(c => [c.id, c]))
   const campaignList = ledger.campaigns.filter(c => match(c.title, c.goal, c.id, c.success)).reverse()
-  const signalList = ledger.signals.filter(s => match(s.key, s.id, sourceNames[s.source], s.revisions.at(-1)?.evidence,
+  const priorSources: Record<string,string> = { rss:'RSS', radar:'雷达快照', import:'用户导入', batch:'封口批次' }
+  const signalList = ledger.signals.filter(s => match(s.key, s.id, sourceNames[s.source], priorSources[s.source],
+    signalState(s, opportunities.get(s.id)), s.revisions.at(-1)?.evidence,
     s.revisions.at(-1)?.sourceDescription, s.campaign && campaigns.get(s.campaign)?.title))
   const campaign = campaigns.get(target?.campaign ?? retained ?? '')
   const signal = current === 'signal' && target?.signal ? ledger.signals.find(s => s.id === target.signal) : undefined
@@ -624,20 +679,41 @@ export default function MarketingSignals({ navigation, ideas, account, saved, re
   const entries = current === 'campaign' ? campaignList.map(c => ({
     id: c.id, title: c.title, subtitle: c.goal, status: '第 ' + c.brief_version + ' 版',
   })) : signalList.map(s => ({
-    id: s.id, title: s.revisions.at(-1)?.evidence || s.key,
+    id: s.id, title: entryName(s),
     subtitle: [sourceNames[s.source], s.campaign && campaigns.get(s.campaign)?.title].filter(Boolean).join(' · '),
     status: signalState(s,opportunities.get(s.id)),
   }))
   const [workActions, setWorkActions] = useState<HTMLDivElement | null>(null)
   const focusedWork = !!target?.campaign && !!target.work
   const selectedPane = !opportunity || !origin || (destination && signalPane==='plan') ? 'evidence' : signalPane
-  const heading = current === 'campaign' ? '活动' : '信号'
+  const heading = current === 'campaign' ? '活动' : '线索'
   const shown = entries.filter(entry => !listState || entry.status === listState)
   const sourceSignals = campaign ? ledger.signals.filter(s => s.campaign === campaign.id) : []
-  return <section className="marketing-signals" ref={panel} data-focused={!!key} data-open={open} data-work={focusedWork}>
-    {account && !key && <div hidden={formOpen}>
-      <ContentStrategy account={account} ideas={ideas} refresh={refresh} schedule={schedule} brief={(fields) => {
+  return <section className="marketing-signals" ref={panel} data-focused={!!key} data-open={open || planning} data-work={focusedWork}>
+    {!key && <nav className="idea-sections" aria-label="选题视图">
+      <button type="button" aria-pressed={!open && !planning} disabled={busy}
+        onClick={() => { plan(false); setOpen(false) }}>选题 <small>{ideas.length}</small></button>
+      {(['campaign','signal'] as const).map((section) => {
+        const active = open && !planning && (section === 'campaign' ? current === 'campaign' || current === 'brief'
+          : current === 'signal' || current === 'ingest')
+        return <button type="button" key={section} aria-pressed={active} disabled={busy || locked} onClick={() => {
+          if (active) return
+          plan(false)
+          setOpen(true)
+          setVisited(true)
+          if (section === 'campaign' ? current !== 'brief' : current !== 'ingest') switchView(section)
+        }}>
+          {section === 'campaign' ? '活动' : '线索'}
+          {loaded && <small>{section === 'campaign' ? ledger.campaigns.length : ledger.signals.length}</small>}
+        </button>
+      })}
+      {account && <button type="button" disabled={busy || locked} aria-pressed={planning}
+        onClick={() => { plan(true); setOpen(false) }}>周计划</button>}
+    </nav>}
+    {account && <div hidden={!planning || !!key}>
+      <ContentStrategy open={planning && !key} account={account} ideas={ideas} refresh={refresh} schedule={schedule} brief={(fields) => {
         if (!briefDraft.current || window.confirm('替换当前未保存的活动简报？')) {
+          plan(false)
           setStrategyDraft(fields)
           briefDraft.current = true
           remember({ view: 'brief', source, fields })
@@ -648,27 +724,17 @@ export default function MarketingSignals({ navigation, ideas, account, saved, re
         }
       }}/>
     </div>}
-    {!key && <button type="button" className="planning-brief" aria-expanded={open} onClick={() => {
-      setVisited(true); setOpen(!open)
-    }}>
-      <span>活动与信号</span>
-      {loaded && <small>{ledger.campaigns.length} 个活动 · {ledger.signals.length} 条信号</small>}
-      <IconChevron size={16}/>
-    </button>}
     {(open || visited || key) && <div className="signal-console" hidden={!open && !key}>
       {!key && !formOpen && <div className="signal-tools">
-        <nav className="signal-tabs" aria-label="经营视图">
-          <button className="sm-btn" aria-pressed={current === 'campaign'} disabled={busy} onClick={() => switchView('campaign')}>活动</button>
-          <button className="sm-btn" aria-pressed={current === 'signal'} disabled={busy} onClick={() => switchView('signal')}>信号</button>
-        </nav>
+        <strong>{current === 'campaign' ? '活动简报与作品' : '选题线索'}</strong>
         <button className="sm-btn sm-btn--primary" disabled={busy} onClick={() => switchView(current === 'campaign' ? 'brief' : 'ingest')}>
-          <IconPlus size={15}/>{current === 'campaign' ? '从选题建立活动' : '登记经营信号'}
+          <IconPlus size={15}/>{current === 'campaign' ? '从选题建立活动' : '添加线索'}
         </button>
       </div>}
       {formOpen && <button className="signal-back sm-btn sm-btn--ghost" disabled={busy}
         onClick={() => { if (briefSeed) window.location.assign('#/ideas/campaign/' + briefSeed)
         else switchView(current === 'brief' ? 'campaign' : 'signal') }}>
-        <IconChevron size={15}/>{briefSeed ? '返回活动' : current === 'brief' ? '返回活动列表' : '返回信号列表'}
+        <IconChevron size={15}/>{briefSeed ? '返回活动' : current === 'brief' ? '返回活动列表' : '返回线索列表'}
       </button>}
       {key && <nav className="signal-crumb" aria-label="所在位置">
         <a className="signal-back" href={focusedWork ? '#/ideas/campaign/' + target.campaign : '#/ideas'}>
@@ -683,16 +749,17 @@ export default function MarketingSignals({ navigation, ideas, account, saved, re
       {loadError && <p role="alert">{loadError} <button className="sm-btn" onClick={() => void load()}>重试读取</button></p>}
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
-      {!loaded && !loadError && <p role="status">正在读取活动与信号…</p>}
+      {!loaded && !loadError && <p role="status">正在读取活动与线索…</p>}
       {loaded && <div className="signal-layout" hidden={formOpen}>
         {!key && <nav className="signal-index" aria-label={heading + '目录'}>
           <div className="signal-filter">
             <label><IconSearch size={16}/>
-              <input className="sm-field" type="search" value={query} aria-label="搜索活动或信号"
+              <input className="sm-field" type="search" value={query} aria-label="搜索活动或线索"
                 placeholder={current === 'campaign' ? '搜索活动、目标或成功判据' : '搜索来源、活动或观察内容'}
                 onChange={e => setQuery(e.target.value)}/>
             </label>
-            {current === 'signal' && <select className="sm-field" value={listState} aria-label="筛选信号状态" onChange={e => setListState(e.target.value)}>
+            {current === 'signal' && <select className="sm-field" value={listState}
+              aria-label="筛选线索状态" onChange={e => setListState(e.target.value)}>
               <option value="">全部状态</option>
               {[...new Set(entries.map(entry => entry.status))].map(name => <option key={name}>{name}</option>)}
             </select>}
@@ -711,13 +778,13 @@ export default function MarketingSignals({ navigation, ideas, account, saved, re
           </div>}
         </nav>}
         <div className="signal-detail" hidden={!key}>
-          {missing && <p role="alert">当前范围未找到指定活动或信号，请核对账号和原任务。</p>}
+          {missing && <p role="alert">当前范围未找到指定活动或线索，请核对账号和原任务。</p>}
           {campaign && <section hidden={!target?.campaign} key={campaign.id} id={'signal-target-' + campaign.id} data-creative-campaign={campaign.id}>
             {!focusedWork && <>
               <h3>{campaign.title}</h3>
               <p className="signal-description">{campaign.goal}</p>
               <nav className="signal-tabs" aria-label="活动内容">
-                {([['works','作品'],['brief','简报'],['sources','关联信号'],['review','活动复盘']] as const).map(([id,label]) =>
+                {([['works','作品'],['brief','简报'],['sources','关联线索'],['review','活动复盘']] as const).map(([id,label]) =>
                   <button key={id} className="sm-btn" aria-pressed={campaignPane === id} onClick={() => setCampaignPane(id)}>
                     {label}{id === 'sources' && ' ' + sourceSignals.length}
                   </button>)}
@@ -725,7 +792,7 @@ export default function MarketingSignals({ navigation, ideas, account, saved, re
             </>}
             <section hidden={campaignPane !== 'brief' || focusedWork} className="signal-brief">
               <h4>活动简报 · v{campaign.brief_version}</h4>
-              <p>预算 ¥{(campaign.budget_cents / 100).toFixed(2)} · 截止 {zonedStamp(campaign.deadline)}</p>
+              <p>预算 {formatFen(campaign.budget_cents)} · 截止 {zonedStamp(campaign.deadline)}</p>
               {campaign.strategy && <p>来自策略 v{campaign.strategy.version} · 候选 {campaign.strategy.candidate + 1}
                 {' · 账号包 v' + campaign.strategy.package + ' · ' + campaign.strategy.goal}</p>}
               <p>成功判据 · {campaign.success}</p>
@@ -733,7 +800,7 @@ export default function MarketingSignals({ navigation, ideas, account, saved, re
               {campaign.facts && <p>已核事实 · {campaign.facts}</p>}
               {campaign.deliverables && <p>必交成果 · {campaign.deliverables}</p>}
               {campaign.affected?.length > 0 && <section>
-                <strong>有 {campaign.affected.length} 项工作沿用旧简报，请重新匹配并调整分配</strong>
+                <strong>有 {campaign.affected.length} 项任务沿用旧简报，请重新匹配并调整分配</strong>
                 {campaign.affected.map(w => <p key={w.work}><a href={'#/ideas/signal/'+w.signal+'/'+w.work}>
                   {w.title} · 从第 {w.version} 版复评</a></p>)}
               </section>}
@@ -741,9 +808,12 @@ export default function MarketingSignals({ navigation, ideas, account, saved, re
                 <p>活动编号 · {campaign.id}</p>
                 {campaign.changes?.slice().reverse().map(change => <section key={change.version}>
                   <strong>第 {change.version} 版 · {change.reason}</strong>
-                  <p>{localStamp(change.changed)} · {change.account ? change.account+'（绑定 '+change.generation+'）' : '公共工作区'}</p>
+                  <p>填写人 · {change.writer || '未记录'} · {localStamp(change.changed)} · {
+                    change.account ? change.account === account?.accountId ? accountCaption(account) : '其他账号'
+                      : change.changed ? '公共工作区' : '账号未记录'}</p>
+                  {change.account && <details><summary>核对填写账号</summary>{change.account} · 授权版本 {change.generation}</details>}
                   {Object.entries(change.delta).map(([key, pair]) => <p key={key}>{fieldNames[key]} · {pair.map(v =>
-                    key === 'deadline' ? zonedStamp(String(v)) : v === '' ? '未填写' : v).join(' → ')}</p>)}
+                    briefValue(key,v)).join(' → ')}</p>)}
                 </section>)}
               </details>
               {campaign.editable && <ReviseBrief key={[campaign.id,campaign.brief_version,context.accountId,context.bindingGeneration].join(':')}
@@ -759,62 +829,63 @@ export default function MarketingSignals({ navigation, ideas, account, saved, re
                 targetVersion={target?.campaign === campaign.id ? target.version : undefined}/>
             </div>
             <div className="signal-related" hidden={campaignPane !== 'sources' || focusedWork}>
-              <button className="sm-btn" onClick={() => switchView('ingest', campaign.id)}>为此活动登记信号</button>
-              {!sourceSignals.length && <p>还没有关联信号，可以登记读者需求、热点或素材批次。</p>}
+              <button className="sm-btn" onClick={() => switchView('ingest', campaign.id)}>为此活动保存线索</button>
+              {!sourceSignals.length && <p>还没有关联线索，可以登记读者需求、热点或素材批次。</p>}
               {sourceSignals.map(s =>
                 <a className="signal-related-row" key={s.id} href={'#/ideas/signal/' + s.id}>
-                  <span>{s.revisions.at(-1)?.evidence || s.key}</span>
+                  <span>{entryName(s)}</span>
                   <small>{sourceNames[s.source]} · {signalState(s,opportunities.get(s.id))}</small>
                   <IconChevron size={15}/></a>)}
             </div>
           </section>}
           {signal && <article key={signal.id} id={'signal-target-' + signal.id} data-signal-key={signal.key}>
-            <h3>{(evidence?.evidence || signal.key).length > 112 ? (evidence?.evidence || signal.key).slice(0,112)+'…' : evidence?.evidence || signal.key}</h3>
+            <h3>{entryName(signal).length > 112 ? entryName(signal).slice(0,112)+'…' : entryName(signal)}</h3>
             <div className="signal-facts">
               <span>{sourceNames[signal.source]} · 修订 {evidence?.revision} · {evidence?.purpose === 'local-production' ? '本地制作' : '研究阅读'}</span>
               <span>{signalState(signal,opportunity)}</span>
             </div>
             {ledger.works.filter(w=>w.signal===signal.id&&(!target?.work||w.id===target.work)&&w.followups?.length).map(w=>
-              <nav key={w.id} className="event-destinations" aria-label={w.title+'后续输入'}>
-                <span>{w.title} · 后续输入</span>{w.followups?.map(f=><a href={f.href} key={f.signal}>
+              <nav key={w.id} className="event-destinations" aria-label={w.title+'后续记录'}>
+                <span>{w.title} · 后续记录</span>{w.followups?.map(f=><a href={f.href} key={f.signal}>
                   {ledger.signals.find(s=>s.id===f.signal)?.revisions.at(-1)?.evidence.slice(0,44)} · v{f.revision}</a>)}
               </nav>)}
-            {opportunity && <nav className="signal-tabs" aria-label="信号处理">
+            {opportunity && <nav className="signal-tabs" aria-label="线索处理">
               {origin && !destination && <button className="sm-btn" aria-pressed={selectedPane === 'plan'} onClick={() => setSignalPane('plan')}>匹配与分配</button>}
               <button className="sm-btn" aria-pressed={selectedPane === 'evidence'} onClick={() => setSignalPane('evidence')}>来源与证据</button>
-              <button className="sm-btn" aria-pressed={selectedPane === 'decision'} onClick={() => setSignalPane('decision')}>机会处置</button>
+              <button className="sm-btn" aria-pressed={selectedPane === 'decision'}
+                onClick={() => setSignalPane('decision')}>决定如何使用</button>
             </nav>}
             <section hidden={selectedPane !== 'evidence'}>
               {evidence?.publicationId && <p><a href={'#/improvements/publication/'+evidence.publicationId}>回到原作品与反馈</a>
                 {evidence.commentTime && ' · 评论原始时间 '+evidence.commentTime}</p>}
               {evidence?.referenceType && <ReferenceCheck key={signal.id+':'+evidence.revision} signal={signal} account={account} refresh={load}/>}
               {opportunity?.requiresRematch && <>
-                <p>来源组合或证据已修订，旧匹配保留为历史。请按最新信号重新匹配。</p>
+                <p>来源组合或证据已修订，旧匹配保留为历史。请按最新线索重新匹配。</p>
                 {ledger.works.filter(w=>w.signal===signal.id).map(w=><p key={w.id}>
-                  <a href={'#/ideas/signal/'+signal.id+'/'+w.id}>复评原工作 · {w.title}</a></p>)}
+                  <a href={'#/ideas/signal/'+signal.id+'/'+w.id}>重新评估原作品 · {w.title}</a></p>)}
               </>}
               {selectedPane==='evidence'&&<Evidence signal={signal} opportunity={opportunity} ledger={ledger} refresh={load}/>}
               {!evidence?.withdrawn && !signal.campaign && (ledger.campaigns.length ? <form onSubmit={(e) => {
                 const v = values(e)
                 void act(async () => {
                   await sendSignal('/' + signal.id + '/resolve', { campaign: v.campaign, work: v.work || null })
-                  return { message: '已确认原归属' }
+                  return { message: '已确认所属活动' }
                 })
               }}><fieldset className="signal-fields" disabled={busy}><legend>请确认归属</legend>
                   <Assignment ledger={ledger} required account={account?.accountId}/>
                   <button className="sm-btn sm-btn--primary">确认归属</button>
-                  {signal.clarification && <details><summary>待确认编号</summary>{signal.clarification}</details>}
+                  {signal.clarification && <details><summary>核对来源编号</summary>{signal.clarification}</details>}
                 </fieldset></form> : <button className="sm-btn" onClick={() => switchView('brief')}>先建立活动</button>)}
             </section>
             {opportunity && <>
               <section hidden={selectedPane !== 'decision'}>
                 {origin && <>
                   <p>目标 · {origin.goal} {origin.audience && ' · 受众 '+origin.audience}</p>
-                  <p>简报 v{origin.brief_version} · 预算 ¥{(origin.budget_cents/100).toFixed(2)} · 截止 {zonedStamp(origin.deadline)}</p>
+                  <p>简报 v{origin.brief_version} · 预算 {formatFen(origin.budget_cents)} · 截止 {zonedStamp(origin.deadline)}</p>
                   <p>核实缺口 · {evidence?.gap || '未登记'} · 反例 · {evidence?.counterexample || '未登记'}</p>
                   {origin.affected?.some(w => w.signal === signal.id) && <p role="status">简报已变化，请重新匹配并调整原分配。</p>}
                 </>}
-                {lastDecision && <p>处置理由 · {lastDecision.reason}{lastDecision.angle && ' · 角度 '+lastDecision.angle}
+                {lastDecision && <p>选择理由 · {lastDecision.reason}{lastDecision.angle && ' · 角度 '+lastDecision.angle}
                   {lastDecision.expected_value && ' · 预期价值 '+lastDecision.expected_value}</p>}
                 {allocation && <>
                   <p>{allocation.window} · 审核 {allocation.minutes} 分钟 · 每平台 {allocation.platform_cap} 件 · 每号 {allocation.frequency} 次</p>
@@ -823,23 +894,24 @@ export default function MarketingSignals({ navigation, ideas, account, saved, re
                 </>}
                 {destination && <a href={'#/ideas/signal/'+destination.signal}>已合入其他机会，查看原分配</a>}
                 {ledger.signals.filter(s => opportunity.members?.includes(s.id)).map(s =>
-                  <p key={s.id}><a href={'#/ideas/signal/'+s.id}>合并来源 · {s.revisions.at(-1)?.evidence || s.key}</a></p>)}
+                  <p key={s.id}><a href={'#/ideas/signal/'+s.id}>合并来源 · {entryName(s)}</a></p>)}
                 {!evidence?.withdrawn && origin?.editable && <div className="signal-history">
                   <form key={opportunity.history.length} onSubmit={(e) => { const v = values(e); void act(async () => {
                     await sendSignal('/opportunities/' + opportunity.id, { ...v,...context,expected_revision:lastDecision?.id ?? 0,
                       brief_version:origin.brief_version,signal_version:evidence?.revision })
-                    setMerge(''); return { message: '机会处置已保存' }
-                  }) }}><fieldset className="signal-fields" disabled={busy}><label>机会处置<select className="sm-field" name="state" defaultValue={destination ? 'research' : opportunity.state}
+                    setMerge(''); return { message: '处理决定已保存' }
+                  }) }}><fieldset className="signal-fields" disabled={busy}><label>处理决定<select className="sm-field"
+                      name="state" defaultValue={destination ? 'research' : opportunity.state}
                       onChange={e => setMerge(e.target.value==='merged' ? opportunity.id : '')}>
                       {Object.entries(states).map(([k,v]) => <option key={k} value={k} disabled={k==='merged' && (!candidates.length || signal.source==='batch' ||
                       signal.key.startsWith('feedback-question:') || !!opportunity.members.length || ledger.works.some(w=>w.signal===signal.id))}>{v}</option>)}</select></label>
                     {merge===opportunity.id && <label>合入同一活动的机会<select className="sm-field" required name="target" defaultValue="">
                       <option value="">请选择保留的机会</option>{candidates.map(s => <option key={s.id} value={opportunities.get(s.id)?.id}>
-                        {s.revisions.at(-1)?.evidence || s.key}</option>)}
+                        {entryName(s)}</option>)}
                     </select></label>}
                     <label>表达角度<input className="sm-field" name="angle" defaultValue={lastDecision?.angle}/></label>
                     <label>预期价值<input className="sm-field" name="expected_value" defaultValue={lastDecision?.expected_value}/></label>
-                    <label>处置理由<input className="sm-field" name="reason" required /></label><button className="sm-btn">保存处置</button>
+                    <label>选择理由<input className="sm-field" name="reason" required /></label><button className="sm-btn">保存决定</button>
                     </fieldset></form>
                 </div>}
               </section>
@@ -853,66 +925,75 @@ export default function MarketingSignals({ navigation, ideas, account, saved, re
         </div>
       </div>}
       {loaded && <div hidden={current !== 'brief'}>
-        {!ideas.length ? <p>请先在选题库新建选题。</p> : <form key={JSON.stringify(strategyDraft)} onChange={e => capture('brief', e.currentTarget)} onSubmit={(e) => {
-          const v = values(e); void act(async () => {
-            const result = await sendSignal<{ id: string }>('/campaigns', { ...v,
-              accountId: account?.accountId || '', bindingGeneration: account?.bindingGeneration,
-              ideaRevision: fromStrategy ? Number(resumed.strategyIdeaRevision) : ideas.find(i => i.id === v.idea)?.revision,
-              strategy: fromStrategy ? {
-                version: Number(resumed.strategyVersion), candidate: Number(resumed.strategyCandidate),
-              } : undefined,
-              deadline: submittedDeadline(v), budget_cents: Number(v.budget_cents) })
-            return { message: '活动简报已保存', href: '#/ideas/campaign/' + result.id }
-          })
-        }}><fieldset className="signal-fields" disabled={busy}><legend>活动简报</legend>
-            {fromStrategy && <div className="signal-wide">
-              {['strategyVersion', 'strategyCandidate', 'strategyIdeaRevision'].map(name =>
-                <input type="hidden" key={name} name={name} value={resumed[name]} />)}
-              策略 v{resumed.strategyVersion} · 候选 {Number(resumed.strategyCandidate) + 1} · 原选题「{ideas.find(i => i.id === resumed.idea)?.title || '已移除'}」
-              <input type="hidden" name="idea" value={resumed.idea} />
-              <button type="button" className="sm-btn" onClick={() => {
-                setStrategyDraft({})
-                briefDraft.current = false
-                remember()
-              }}>清空预填</button>
-            </div>}
-            {!fromStrategy && <label>原选题<select className="sm-field" name="idea" defaultValue={resumed.idea} required>
-              {resumed.idea && !ideas.some(i => i.id === resumed.idea) && <option value={resumed.idea} disabled>原选题已变化，请重新选择</option>}{ideas.map(i => <option key={i.id} value={i.id}>{i.title} · {i.accountId ? accountCaption(account) : '公共选题'}</option>)}</select></label>}
-            <label>经营目标<input className="sm-field" name="goal" defaultValue={resumed.goal} required /></label>
-            <BriefExtras fields={resumed}/>
-            <label>预算（分）<input className="sm-field" name="budget_cents" defaultValue={resumed.budget_cents} type="number" min={0} required /></label>
-            <BriefDeadline draft={resumed.deadline} draftZone={resumed.deadlineZone}/>
-            <label>成功判据<input className="sm-field" name="success" defaultValue={resumed.success} required /></label>
-            <button className="sm-btn sm-btn--primary">建立活动与简报</button>
-          </fieldset></form>}
+        {!ideas.length ? <div className="signal-empty"><p>活动需要关联一条选题。</p>
+          <button className="sm-btn sm-btn--primary" type="button" disabled={!newIdea}
+            onClick={() => { setOpen(false); newIdea?.() }}>新建选题</button></div>
+          : <form key={JSON.stringify(strategyDraft)} onChange={e => capture('brief', e.currentTarget)} onSubmit={(e) => {
+            const v = values(e); void act(async () => {
+              const result = await sendSignal<{ id: string }>('/campaigns', { ...v,
+                accountId: account?.accountId || '', bindingGeneration: account?.bindingGeneration,
+                ideaRevision: fromStrategy ? Number(resumed.strategyIdeaRevision) : ideas.find(i => i.id === v.idea)?.revision,
+                strategy: fromStrategy ? {
+                  version: Number(resumed.strategyVersion), candidate: Number(resumed.strategyCandidate),
+                } : undefined,
+                deadline: submittedDeadline(v), budget_cents: parseYuan(v.budget_cents, 1e12)! })
+              return { message: '活动简报已保存', href: '#/ideas/campaign/' + result.id }
+            })
+          }}><fieldset className="signal-fields" disabled={busy}><legend>活动简报</legend>
+              {fromStrategy && <div className="signal-wide">
+                {['strategyVersion', 'strategyCandidate', 'strategyIdeaRevision'].map(name =>
+                  <input type="hidden" key={name} name={name} value={resumed[name]} />)}
+                策略 v{resumed.strategyVersion} · 候选 {Number(resumed.strategyCandidate) + 1} · 原选题「{ideas.find(i => i.id === resumed.idea)?.title || '已移除'}」
+                <input type="hidden" name="idea" value={resumed.idea} />
+                <button type="button" className="sm-btn" onClick={() => {
+                  setStrategyDraft({})
+                  briefDraft.current = false
+                  remember()
+                }}>清空预填</button>
+              </div>}
+              {!fromStrategy && <label>关联选题<select className="sm-field" name="idea" defaultValue={resumed.idea} required>
+                {resumed.idea && !ideas.some(i => i.id === resumed.idea) && <option value={resumed.idea} disabled>原选题已变化，请重新选择</option>}{ideas.map(i => <option key={i.id} value={i.id}>{i.title} · {i.accountId ? accountCaption(account) : '公共选题'}</option>)}</select></label>}
+              <label>经营目标<input className="sm-field" name="goal" defaultValue={resumed.goal} required /></label>
+              <BriefExtras fields={resumed}/>
+              <label>预算（元）<YuanInput className="sm-field" name="budget_cents" maxFen={1e12}
+                defaultValue={savedYuan(resumed.budget_cents)} required /></label>
+              <BriefDeadline draft={resumed.deadline} draftZone={resumed.deadlineZone}/>
+              <label>成功判据<input className="sm-field" name="success" defaultValue={resumed.success} required /></label>
+              <label>简报填写人（选填）<input className="sm-field" name="writer" defaultValue={resumed.writer} maxLength={120}/></label>
+              <button className="sm-btn sm-btn--primary">建立活动与简报</button>
+            </fieldset></form>}
       </div>}
       {loaded && <div hidden={current !== 'ingest'}>
         <form onChange={e => capture('ingest', e.currentTarget)} onSubmit={(e) => { const v = values(e); void act(async () => {
           const r = await sendSignal<{ duplicate: boolean; id: string }>('/ingest', { ...v, causation:v.causation||undefined, source, accountId: account?.accountId || '', bindingGeneration: account?.bindingGeneration, revision: Number(v.revision),
             observed: new Date(v.observed).toISOString(), campaign: v.campaign || null, work: v.work || null })
-          return { message: r.duplicate ? '已查回重复或归并的信号，保留原归属' : '信号已保存', href: '#/ideas/signal/' + r.id }
-        }) }}><fieldset className="signal-fields" disabled={busy}><legend>信号来源</legend>
+          return { message: r.duplicate ? '已查回重复或归并的线索，保留原归属' : '线索已保存', href: '#/ideas/signal/' + r.id }
+        }) }}><fieldset className="signal-fields" disabled={busy}><legend>线索来源</legend>
             <label>来源类型<select className="sm-field" name="source" value={source} onChange={e => setSource(e.target.value)}>{Object.entries(sourceNames).map(([k,v]) => <option key={k} value={k}>{v}</option>)}</select></label>
             {fromCatalog ? <label>来源对象<select className="sm-field" key={source} name="key" defaultValue={resumed.key} required>
               <option value="">请选择</option>{source === 'radar' ? sources.radar.map(x => <option key={x.id} value={x.id}>{x.observer} · {x.title}</option>) :
-                sources.batches.map(x => <option key={x.id} value={x.id}>{x.batch} · {x.id.slice(0, 8)}</option>)}</select></label> :
+                sources.batches.map((x,i) => <option key={x.id} value={x.id}>{x.batch}
+                  {sources.batches.some(other => x !== other && x.batch === other.batch)
+                    && ' · 第 ' + (i+1) + ' 项'}</option>)}</select></label> :
               <label>来源编号（选填）<input className="sm-field" placeholder="原始链接或编号，留空按内容和时间去重" name="key" defaultValue={resumed.key} /></label>}
             <label>来源版本<input className="sm-field" name="revision" type="number" min="1" defaultValue={resumed.revision || '1'} required /></label>
             <label>观察时间<input className="sm-field" name="observed" defaultValue={resumed.observed} type="datetime-local" required /></label>
             <label>来源说明<input className="sm-field" name="sourceDescription" defaultValue={resumed.sourceDescription} maxLength={1000} required={!fromCatalog} readOnly={fromCatalog} placeholder={fromCatalog ? '按所选来源读取' : ''} /></label>
-            <label>观察内容<input className="sm-field" name="evidence" defaultValue={resumed.evidence} required={!fromCatalog} readOnly={fromCatalog} placeholder={fromCatalog ? '按所选来源读取' : ''} /></label>
-            <label>信号用途<select className="sm-field" name="purpose" defaultValue={resumed.purpose} key={String(research)}><option value="research">研究阅读</option>
+            <label className="signal-wide">观察内容<textarea className="sm-field" name="evidence" defaultValue={resumed.evidence}
+              required={!fromCatalog} rows={3} readOnly={fromCatalog} placeholder={fromCatalog ? '按所选来源读取' : '记录需求、事实或用户原话'} /></label>
+            <label>线索用途<select className="sm-field" name="purpose" defaultValue={resumed.purpose}
+              key={String(research)}><option value="research">研究阅读</option>
               {!research && <option value="local-production">本地制作</option>}</select></label>
             <Assignment key={briefSeed} ledger={ledger} initial={briefSeed} work={resumed.work} account={account?.accountId}
               cause={resumed.causation}/>
             <label>待核实内容<input className="sm-field" name="gap" defaultValue={resumed.gap} /></label><label>反例<input className="sm-field" name="counterexample" defaultValue={resumed.counterexample} /></label>
-            <button className="sm-btn sm-btn--primary">登记信号</button>
+            <button className="sm-btn sm-btn--primary">保存线索</button>
           </fieldset></form>
         {source === 'radar' && <>
-          {!sources.radar.length && <p>雷达暂无可用观察 <a href="#/leadRadar">查看监控对象</a></p>}
+          {!sources.radar.length && <p>暂时没有可用的潜客记录 <a href="#/leadRadar">查看监控对象</a></p>}
           {sources.radar_status.map((a,i) => <p key={i}>第三方监控 {a.name} · {radarStates[a.status] || a.status}</p>)}
         </>}
-        {source === 'batch' && !sources.batches.length && <p>暂无已封口批次 <a href="#/outputs">前往内容库</a></p>}
+        {source === 'batch' && !sources.batches.length && <p>暂无已整理的素材批次 <a href="#/outputs">前往内容库</a></p>}
       </div>}
     </div>}
   </section>

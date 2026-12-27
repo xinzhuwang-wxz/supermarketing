@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 from PIL import Image, __version__ as pillow_version
 from pydantic import BaseModel, Field, model_validator
 
-from . import asset_knowledge as knowledge, asset_batches, asset_media, asset_search
+from . import asset_knowledge as knowledge, asset_batches, asset_media, asset_search, asset_templates, asset_replay
 from .shared_objects import create_references, load_blob, store_blob
 
 
@@ -38,6 +38,7 @@ class Revision(BaseModel):
 class Evidence(BaseModel):
     model_config = {"str_strip_whitespace": True}
     method: str = Field(default="人工标注 v1", min_length=1, max_length=160)
+    certainty: Literal["推测", "已核事实"] | None = None
     confidence: float | None = Field(default=None, ge=0, le=1)
     supersedes: int | None = Field(default=None, ge=1)
     baseline: knowledge.Baseline | None = None
@@ -97,6 +98,8 @@ def connect(root: Path):
         create_references(db)
         knowledge.create_tables(db)
         asset_media.setup(db)
+        asset_search.setup(db)
+        asset_replay.setup(db)
         asset_batches.setup(db)
         with db:
             db.execute("BEGIN IMMEDIATE")
@@ -265,6 +268,15 @@ def routes(directory):
 
     router = APIRouter(prefix="/api/sku-library")
 
+    @router.post("/analysis-replays")
+    def replay_analysis(request: Request, plan: asset_replay.Plan):
+        return asset_replay.replay(directory, request, plan)
+
+    @router.post("/index-choice")
+    def index_choice(request: Request, command: asset_search.Change):
+        with knowledge.scope(directory, request, command) as (db, account, generation):
+            return asset_search.change(db, account, generation, command)
+
     @router.get("")
     def list_items(request: Request, response: Response, q: str = Query("", max_length=240)):
         response.headers["Cache-Control"] = "no-store"
@@ -301,6 +313,7 @@ def routes(directory):
                 if not asset["revoked"]:
                     measured=asset_media.measurement(db,asset["digest"])
                     asset["measurement"]=measured["summary"] if measured else None
+                    asset["accessVersion"]=knowledge.access_version(db,asset)
                     asset["analysisError"]=None if measured else asset_media.failure(db,item[0])
                 if terms and not labels and not decisions and not asset_search.matches(
                     terms, *(asset.get(key) for key in ("sku","variant","name","source","batch","transform","measurement"))
@@ -310,6 +323,8 @@ def routes(directory):
             batches={asset["batch"] for asset in visible}
             return {
                 "facts": [dict(x) for x in db.execute("SELECT * FROM facts ORDER BY sku,variant,version DESC")],
+                "replays":asset_replay.recent(db, account, generation),
+                "indexChoice":asset_search.choice(db, account, generation),
                 "assets":visible,"viewer":account,"generation":generation,
                 "batches": asset_batches.batches(db, batches, account, generation),
             }
@@ -459,9 +474,17 @@ def routes(directory):
                         asset_batches.received(db, commandId, asset_id, batch, account, bindingGeneration)
         return {"id": asset_id}
 
+    @router.post("/assets/{asset_id}/template")
+    def apply_template(request: Request, asset_id: str, change: asset_templates.Apply | asset_templates.Frame):
+        return asset_templates.apply(directory, request, asset_id, change)
+
     @router.post("/assets/{asset_id}/inspect")
     def inspect_asset(request: Request,asset_id: str,baseline: knowledge.Baseline):
         return asset_media.inspect(directory,request,asset_id,baseline)
+
+    @router.post("/assets/{asset_id}/reanalyze")
+    def reanalyze_asset(request: Request, asset_id: str, baseline: knowledge.Baseline):
+        return asset_media.reanalyze(directory, request, asset_id, baseline)
 
     @router.post("/assets/{asset_id}/scope")
     def change_scope(request: Request,asset_id: str, change: ReaderChange):
@@ -555,6 +578,12 @@ def routes(directory):
     @router.get("/assets/{asset_id}/original")
     def original(request: Request, asset_id: str):
         asset, data = read_original(request, asset_id)
+        if asset["mime"].startswith(("video/", "audio/")):
+            from .media_tasks import artifact_response
+
+            response = artifact_response(BytesIO(data), len(data), asset["name"], request.headers.get("range", ""))
+            response.headers["Content-Type"] = asset["mime"]
+            return response
         return Response(data, media_type=asset["mime"], headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})
 
     @router.get("/assets/{asset_id}/original-integrity")
@@ -634,6 +663,8 @@ def routes(directory):
                     "assessments":knowledge.assessments(db,asset_id,account,generation,history=True) if readable else [],
                     "measurement":asset_media.measurement(db,asset["digest"]) if readable else None,
                     "analysisError":asset_media.failure(db,asset_id) if readable else None,
+                    "rechecks":asset_media.history(db,asset_id,account,generation) if readable else [],
+                    "indexVersion":asset_search.version(db,asset,account,generation) if readable else None,
                     "history":history,"asset": {**effective_asset(db,asset,account),**acl}, "readable": readable, "writable": not acl["owner"] or acl["owner"]==account,
                     "revisions": [dict(x) for x in db.execute("SELECT * FROM revision WHERE asset=? ORDER BY version", (asset_id,))],
                     "uses":knowledge.uses(db,asset,account,generation,active,readable),

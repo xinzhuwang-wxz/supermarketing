@@ -51,13 +51,13 @@ function Item({ item, selected, choose }: { item: Readback; selected: boolean; c
     </label>
     <span className="wc-history-status" data-status={item.status}>{states[item.status]}</span>
     <div className="wc-history-meta">
-      第 {item.originalGeneration} 代 · {item.observedAt ? '核实于 ' + time(item.observedAt) : '存稿于 ' + time(item.originalAt)}
+      {item.originalGeneration === item.bindingGeneration ? '本次绑定' : '重新绑定前'} · {item.observedAt ? '核实于 ' + time(item.observedAt) : '存稿于 ' + time(item.originalAt)}
       {typeof item.titleMatched === 'boolean' && (item.titleMatched ? ' · 标题相符' : ' · 标题有变')}
     </div>
     <details>
       <summary>核实依据</summary>
       <WeChatObservation result={item} />
-      <details><summary>原操作编号</summary><code>{item.operationId}</code></details>
+      <details><summary>存稿编号</summary><code>{item.operationId}</code></details>
     </details>
   </div>
 }
@@ -93,11 +93,11 @@ export default function WeChatDraftHistory({ accountId, bindingGeneration, displ
     pending.current = controller
     const { signal } = controller
     const scope = { accountId, bindingGeneration }
-    return readPage(scope, signal, positions.at(-1), batch?.ids).then(result => {
+    return readPage(scope, signal, positions.at(-1), batch?.ids).then((result) => {
       if (signal.aborted) return
       if (batch) {
         const updated = new Map(result.items.map(item => [item.operationId, item]))
-        const items = batch.page.items.flatMap(item => {
+        const items = batch.page.items.flatMap((item) => {
           if (!batch.ids.includes(item.operationId)) return [item]
           const next = updated.get(item.operationId)
           if (!next) return []
@@ -118,7 +118,7 @@ export default function WeChatDraftHistory({ accountId, bindingGeneration, displ
       if (signal.aborted) return
       const status = (cause as { status?: number })?.status
       setError(status === 403 || status === 409 || (cause instanceof Error && cause.message === 'scope')
-        ? '无法核对当前账号、绑定或原操作，请返回渠道条件核对授权'
+        ? '无法确认公众号或存稿记录，请返回渠道条件核对授权'
         : '暂时无法读取草稿去向，请刷新本机记录后再核对')
     }).finally(() => {
       if (pending.current === controller) {
@@ -162,7 +162,7 @@ export default function WeChatDraftHistory({ accountId, bindingGeneration, displ
     </div>
     <h3 tabIndex={-1} ref={header}>草稿去向 · {displayName}</h3>
     {report && <p role="status" className="wc-history-report">{report}</p>}
-    <p>当前第 {bindingGeneration} 代。仅列有存稿回执且公众号主体指纹匹配的原操作，旧代次审批不会续用。标题相符仅表示标题一致，正文和图片尚未比对。</p>
+    <p>只显示本公众号的存稿记录。重新绑定前的审批已失效，标题相符的稿件仍需核对正文和图片。</p>
     {busy && <div className="wc-history-bar">
       <span role="status">{busy === 'local' ? '正在读取本机记录…' : '正在只读核实公众号后台…'}</span>
       <button type="button" className="sm-btn" onClick={cancel}>停止等待</button>
@@ -176,13 +176,14 @@ export default function WeChatDraftHistory({ accountId, bindingGeneration, displ
         <select aria-label="筛选草稿状态" className="sm-field" value={filter.status}
           onChange={event => change({ ...filter, status: event.target.value })}>
           <option value="">全部状态</option>
-          {Object.entries(states).map(([key, label]) => <option key={key} value={key}>{label} · {page.items.filter(row => row.status === key).length}</option>)}
+          {Object.entries(states).map(([key, label]) => <option key={key}
+            value={key}>{label} · {page.items.filter(row => row.status === key).length}</option>)}
         </select>
-        <select className="sm-field" aria-label="筛选存稿代次" value={filter.generation}
+        <select className="sm-field" aria-label="筛选存稿时间范围" value={filter.generation}
           onChange={event => change({ ...filter, generation: event.target.value })}>
-          <option value="">全部代次</option>
-          <option value="current">当前代次</option>
-          <option value="previous">同主体旧代次</option>
+          <option value="">全部存稿</option>
+          <option value="current">本次绑定后</option>
+          <option value="previous">重新绑定前</option>
         </select>
       </div>
       <div className="wc-history-bar wc-history-selection">
@@ -195,7 +196,7 @@ export default function WeChatDraftHistory({ accountId, bindingGeneration, displ
       {rows.map(item => <Item key={item.operationId} item={item} selected={checked.includes(item.operationId)}
         choose={() => setChecked(previous => previous.includes(item.operationId)
           ? previous.filter(id => id !== item.operationId) : [...previous, item.operationId])}/>)}
-      {!rows.length && <p role="status">{page.items.length ? '本页没有匹配的原稿' : '本页暂无符合条件的存稿回执'}</p>}
+      {!rows.length && <p role="status">{page.items.length ? '本页没有匹配的原稿' : '本页暂无符合条件的存稿记录'}</p>}
       {(cursors.length > 1 || page.nextCursor) && <div className="wc-history-bar">
         <button type="button" className="sm-btn" disabled={cursors.length === 1} onClick={() => load(cursors.slice(0, -1))}>上一页</button>
         <span>第 {cursors.length} 页 · 仅筛选本页</span>

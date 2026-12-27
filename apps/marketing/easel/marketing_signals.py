@@ -62,6 +62,7 @@ def _ingest_payload(fields: dict) -> str:
 
 
 class Brief(BaseModel):
+    writer: str = Field(default="", max_length=120)
     accountId: str | None = None
     bindingGeneration: int | None = Field(default=None, ge=0, strict=True)
     ideaRevision: int | None = Field(default=None, ge=1, strict=True)
@@ -309,7 +310,33 @@ def routes(root: Path, ideas, radar, active=lambda request: None, *, directory=N
     from . import source_references
     from . import campaign_review
     campaign_review.register(router,root,database,ideas,active,context,_overview)
-    source_references.routes(router,database,ideas,active,context,sources,trend_snapshot)
+    def continue_batch(db, viewer, event, sid):
+        # Resolve the parent from the sealed manifest, never from a client-selected campaign.
+        visible = {item["id"] for item in visible_batches(root,viewer)}
+        if event not in visible:
+            raise HTTPException(404, "当前账号无法读取补件")
+        with closing(sqlite3.connect((root/"sku-library.sqlite3").resolve().as_uri()+"?mode=ro",uri=True)) as sku:
+            parent = sku.execute("""SELECT p.id,m.owner,m.generation FROM event e
+                JOIN batch_plan m ON m.batch=e.batch JOIN event p ON p.batch=json_extract(m.settings,'$.supplement')
+                WHERE e.id=? AND p.id!=e.id""", (event,)).fetchone()
+        if not parent or parent[0] not in visible or (parent[1],parent[2] or 0)!=context(viewer):
+            raise HTTPException(409, "请用登记补件的原账号和绑定核对两批素材")
+        origin = db.execute("SELECT * FROM signal WHERE source='batch' AND key=?", (parent[0],)).fetchone()
+        if not origin or not origin["campaign"] or origin["campaign"] in _campaign_scope(db,ideas,viewer)[0]:
+            raise HTTPException(409, "请先在当前账号确认原批次的活动归属")
+        if signal_owners(db).get(origin["id"],context(viewer))!=context(viewer):
+            raise HTTPException(404, "当前账号没有原批次信号")
+        _require_current_source(db,origin["id"])
+        campaign, work = origin["campaign"], origin["work"]
+        signal_events.verify_work_target(db,work,campaign,viewer)
+        current = db.execute("SELECT campaign,work FROM signal WHERE id=?",(sid,)).fetchone()
+        if current[0] and tuple(current)!=(campaign,work):
+            raise HTTPException(409, "补件已有其他目标，请核对原归属")
+        if work and viewer:
+            db.execute("INSERT OR IGNORE INTO signal_owner VALUES(?,?,?)",(sid,*context(viewer)))
+        register_target(db,sid,campaign,work)
+
+    source_references.routes(router,database,ideas,active,context,sources,trend_snapshot,continue_batch)
 
     @router.get("/sources")
     def source_list(request: Request):
@@ -348,7 +375,7 @@ def routes(root: Path, ideas, radar, active=lambda request: None, *, directory=N
                     raise HTTPException(409, "预算低于已预留金额，请先调整原分配")
             fields = {key:getattr(b,key) for key in BRIEF_FIELDS}
             fields["deadline"] = b.deadline.isoformat()
-            return save_brief(db, current, fields, b.reason.strip(), viewer, b.bindingGeneration)
+            return save_brief(db, current, fields, b.reason.strip(), viewer, b.bindingGeneration,writer=b.writer)
 
     @router.post("/campaigns")
     def campaign(b: CreateBrief, request: Request):
@@ -374,7 +401,7 @@ def routes(root: Path, ideas, radar, active=lambda request: None, *, directory=N
                        (cid,b.idea,idea["title"],*values))
             content_strategy.link(db, directory, idea, b, cid)
             baseline = db.execute("SELECT * FROM campaign WHERE id=?", (cid,)).fetchone()
-            save_brief(db, baseline, {k:getattr(b,k) for k in EXTRA}, "建立活动", *context(active(request)), initial=True)
+            save_brief(db, baseline, {k:getattr(b,k) for k in EXTRA}, "建立活动", *context(active(request)), initial=True,writer=b.writer)
             if idea.get("accountId"):
                 db.execute("INSERT INTO campaign_owner VALUES(?,?)", (cid,idea["accountId"]))
             db.execute("INSERT INTO work_ref VALUES(?,?,?)",(str(uuid4()),cid,idea["title"]))
@@ -593,7 +620,7 @@ def work_brief(db, work_id):
     return {"campaign":campaign["id"], "brief_version":campaign["brief_version"], **_brief(db,campaign)}
 
 
-def save_brief(db, current, changes, reason, viewer, generation, initial=False):
+def save_brief(db, current, changes, reason, viewer, generation, initial=False, *, writer=""):
     db.execute('''CREATE TABLE IF NOT EXISTS brief_snapshot(campaign TEXT REFERENCES campaign,version INTEGER,
         body TEXT,reason TEXT,account TEXT,generation INTEGER,changed TEXT,PRIMARY KEY(campaign,version))''')
     cid, version = current["id"],current["brief_version"]
@@ -611,6 +638,10 @@ def save_brief(db, current, changes, reason, viewer, generation, initial=False):
                    (after["goal"],after["success"],after["budget_cents"],after["deadline"],version,cid))
     db.execute("INSERT INTO brief_snapshot VALUES(?,?,?,?,?,?,?)",
                (cid,version,json.dumps(after,ensure_ascii=False),reason,viewer,generation,datetime.now(timezone.utc).isoformat()))
+    if writer.strip():
+        db.execute("""CREATE TABLE IF NOT EXISTS brief_writer(campaign TEXT,version INTEGER,writer TEXT NOT NULL,
+                   PRIMARY KEY(campaign,version),FOREIGN KEY(campaign,version) REFERENCES brief_snapshot)""")
+        db.execute("INSERT INTO brief_writer VALUES(?,?,?)",(cid,version,writer.strip()))
     return {"id":cid,"brief_version":version}
 
 
@@ -748,11 +779,14 @@ def _overview(db, root, ideas, viewer, generation):
         changes = []
         if _table(db,"brief_snapshot"):
             previous = {}
+            writers = dict(db.execute("SELECT version,writer FROM brief_writer WHERE campaign=?",(cid,))) if _table(db,"brief_writer") else {}
             for snap in db.execute("SELECT * FROM brief_snapshot WHERE campaign=? ORDER BY version",(cid,)):
                 body = json.loads(snap["body"])
                 delta = {k:[previous[k],v] for k,v in body.items() if k in previous and previous[k]!=v}
                 changes.append({"version":snap["version"], "reason":snap["reason"], "changed":snap["changed"],
                                 "account":snap["account"],"generation":snap["generation"],"delta":delta})
+                if snap["version"] in writers:
+                    changes[-1]["writer"] = writers[snap["version"]]
                 previous = body
         affected = [{"work":w["id"],"version":versions[w["id"]],"signal":w["signal"],"title":w["title"]}
                     for w in visible_works if w["campaign"] == cid and w["id"] in versions and

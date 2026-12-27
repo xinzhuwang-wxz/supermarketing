@@ -7,7 +7,7 @@ import { useWorkspaceScope } from '../lib/workspaceScope'
 import PlanningLinkFields from './PlanningLinkFields'
 import { renderMarkdown } from '../lib/sanitize'
 import { IconChevron, IconIdea, IconSkills } from './icons'
-import { openSavedIdea } from './discovery'
+import { breakdownNote, openSavedIdea } from './discovery'
 import './Discovery.css'
 import './BreakdownPage.css'
 
@@ -26,9 +26,9 @@ type Previous = { input: string; analysis: Analysis | null; saved: string; links
 
 function failure(error: unknown, saving: boolean) {
   const message = error instanceof Error ? error.message : ''
-  if (message && !/failed to fetch|networkerror|load failed|network request failed/i.test(message)) return message
+  if (/[一-龥]/.test(message) && !/Traceback|Error:|failed to fetch|networkerror|load failed/i.test(message)) return message
   return saving ? '未确认是否已保存。请先查看选题库，避免重复保存。'
-    : '未收到拆解结果。请检查工作台连接和模型服务，核对本次请求后再试。'
+    : '未收到拆解结果。请检查工作台连接和模型服务，核对处理记录后再试。'
 }
 
 // In-memory only. A workspace remount must not move a private source or result to another owner.
@@ -36,8 +36,9 @@ const drafts = new Map<string, Previous>()
 
 export default function BreakdownPage({ persona }: BreakdownPageProps) {
   const scope = useWorkspaceScope()
-  const [account, generation] = scope.split('_')
-  const accountId = scope === 'local' ? '' : account
+  const separator = scope.lastIndexOf('_')
+  const accountId = scope === 'local' ? '' : scope.slice(0, separator)
+  const generation = scope.slice(separator + 1)
   const draft = drafts.get(scope)
   const [input, setInput] = useState(draft?.input ?? '')
   const [analysis, setAnalysis] = useState<Analysis | null>(draft?.analysis ?? null)
@@ -58,6 +59,16 @@ export default function BreakdownPage({ persona }: BreakdownPageProps) {
     else drafts.delete(scope)
   }, [scope, input, analysis, saved, links])
   const busy = loading || saving
+  const [reviewSource, setReviewSource] = useState(false)
+  const compare = useRef<HTMLDialogElement>(null)
+  const compareTrigger = useRef<HTMLButtonElement>(null)
+  const reviewVisible = reviewSource && !!analysis
+  useEffect(() => {
+    const modal = compare.current
+    if (!modal || !reviewVisible) return
+    modal.showModal()
+    return () => modal.close()
+  }, [reviewVisible])
   const result = analysis?.text ?? ''
   useEffect(()=>{
     setSections(Array.from(reading.current?.querySelectorAll('h2,h3')||[],h=>h.textContent||''))
@@ -66,8 +77,8 @@ export default function BreakdownPage({ persona }: BreakdownPageProps) {
     const section=reading.current?.querySelectorAll<HTMLElement>('h2,h3')[index]
     if(!section)return
     section.tabIndex=-1
-    section.focus({preventScroll:true})
-    section.scrollIntoView({block:'start'})
+    section.focus({ preventScroll:true })
+    section.scrollIntoView({ block:'start' })
   }
   const outdated = !!analysis && (input !== analysis.input || persona !== analysis.persona)
   useEffect(() => {
@@ -148,7 +159,11 @@ export default function BreakdownPage({ persona }: BreakdownPageProps) {
     setSaving(true)
     setSaveError('')
     try {
-      const idea = await createIdea({ ...links, accountId, bindingGeneration: accountId ? Number(generation) : undefined, title: `拆解模板：${firstLine}`, note: analysis.text, source: '爆款拆解', status: 'pending' })
+      const idea = await createIdea({
+        ...links, accountId, bindingGeneration: accountId ? Number(generation) : undefined,
+        title: `拆解模板：${firstLine}`, note: breakdownNote(analysis.text, analysis.input),
+        source: '爆款拆解', status: 'pending',
+      })
       setSaved(idea.id)
       setToast('已存入选题库')
     } catch (e) {
@@ -162,10 +177,10 @@ export default function BreakdownPage({ persona }: BreakdownPageProps) {
         <h1 className="page-title sm-mobile-title">爆款拆解</h1>
         {result&&<nav className="sm-actions bd-jumps" aria-label="拆解阅读">
           <button className="sm-btn" onClick={()=>source.current?.focus()}>回到原文</button>
-          <button className="sm-btn" onClick={()=>{heading.current?.focus();heading.current?.scrollIntoView({block:'start'})}}>定位拆解</button>
+          <button className="sm-btn" onClick={()=>{heading.current?.focus();heading.current?.scrollIntoView({ block:'start' })}}>定位拆解</button>
         </nav>}
       </div>
-      <p className="bd-intro">看开头如何吸引读者，梳理段落节奏，再提炼写作模板和 3 个延伸选题。</p>
+      {!result && <p className="bd-intro">从开头和段落节奏入手，提炼写作模板和 3 个延伸选题。</p>}
       <ResearchSamples key={scope} text={input}/>
       <div className={'breakdown-body bd-layout' + (result ? ' has-result' : '')}>
         <section className="bd-source">
@@ -175,7 +190,7 @@ export default function BreakdownPage({ persona }: BreakdownPageProps) {
           </div>
           <textarea id="breakdown-source" className="sm-field" value={input} disabled={busy} required
             aria-describedby="bd-service" placeholder="粘贴标题和正文，保留原有分段。也可以先试填一篇示例。"
-            onChange={e => { setInput(e.target.value); setPrevious(null); setError('') }} />
+            onChange={(e) => { setInput(e.target.value); setPrevious(null); setError('') }} />
           <div className="bd-line">
             <div className="sm-actions">
               {(input || result) && <button className="sm-btn sm-btn--ghost" disabled={busy} onClick={() => replace('')}>清空</button>}
@@ -186,7 +201,7 @@ export default function BreakdownPage({ persona }: BreakdownPageProps) {
               <IconSkills size={15} />{loading ? '拆解中…' : result ? '重新拆解' : '开始拆解'}
             </button>
           </div>
-          <p id="bd-service">{accountId ? '当前经营账号专用' : '本地工作区'} · 点击拆解后将原文发送给当前模型，可能产生费用。{persona && `当前画像：${persona}`}</p>
+          <p id="bd-service">{accountId ? '当前经营账号专用' : '本地工作区'} · 开始拆解后会把原文发送给当前模型，可能产生费用。{persona && `当前画像：${persona}`}</p>
           {loading && <div className="loading" role="status"><div className="spinner" />AI 正在拆解…</div>}
           {error && <div className="notice-error" role="alert">{error}</div>}
         </section>
@@ -202,6 +217,7 @@ export default function BreakdownPage({ persona }: BreakdownPageProps) {
         {result && <section className="breakdown-result bd-reading">
           <div className="bd-line">
             <h2 className="sm-section-title" ref={heading} tabIndex={-1}>拆解结果</h2>
+            <button className="sm-btn sm-btn--ghost" ref={compareTrigger} onClick={() => setReviewSource(true)}>核对原文</button>
             {saved && <SourceReference key={saved} source="idea" objectId={saved} disabled={outdated || busy}/>}
             {saved ? <button className="sm-btn" onClick={() => openSavedIdea(saved)}>打开已存选题</button>
               : <button className="sm-btn sm-btn--primary" disabled={outdated || busy} onClick={saveToIdeas}>
@@ -212,6 +228,7 @@ export default function BreakdownPage({ persona }: BreakdownPageProps) {
               if(window.confirm('恢复本次拆解使用的原文？当前修改会被替换。'))setInput(analysis.input)
             }}>恢复拆解时的原文</button>}</p>}
           {saveError && <div className="notice-error" role="alert">{saveError}</div>}
+          {!saved && <p>原文与分析将一起存入{accountId ? '当前账号的选题库' : '公共选题库，各账号均可查看'}。</p>}
           <div className="bd-links">
             <PlanningLinkFields value={links} accountReadOnly readOnly={!!saved || busy}
               onChange={patch => setLinks(previous => ({ ...previous, ...patch }))} />
@@ -221,6 +238,18 @@ export default function BreakdownPage({ persona }: BreakdownPageProps) {
           <div ref={reading} className="skill-body-md" dangerouslySetInnerHTML={{ __html: renderMarkdown(result) }} />
         </section>}
       </div>
+      {reviewVisible && <dialog className="bd-compare" ref={compare} aria-labelledby="bd-compare-heading"
+        onClose={() => { setReviewSource(false); compareTrigger.current?.focus({ preventScroll: true }) }}
+        onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close() }}>
+        <section>
+          <header className="bd-line">
+            <h2 id="bd-compare-heading">本次拆解使用的原文</h2>
+            <button className="sm-btn" onClick={() => compare.current?.close()}>返回结果</button>
+          </header>
+          {outdated && <p role="status">当前输入或画像已修改，以下内容对应上一次拆解。</p>}
+          <p className="bd-exact" tabIndex={0}>{analysis.input}</p>
+        </section>
+      </dialog>}
       {toast && <div className="toast ok" role="status">{toast}</div>}
     </div>
   )

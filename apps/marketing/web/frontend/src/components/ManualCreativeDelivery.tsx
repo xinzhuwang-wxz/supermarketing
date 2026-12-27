@@ -7,7 +7,7 @@ import { IconArchive, IconCheck, IconCopy, IconRefresh, IconChart, IconFile } fr
 import { cycleDialogFocus } from '../lib/navigationFocus'
 import './ManualCreativeDelivery.css'
 
-type Delivery = {
+export type Delivery = {
   deliveryId: string
   accountId: string
   accountName: string
@@ -36,10 +36,59 @@ type Delivery = {
     recipient: string
     declaredOn: string
     recordedAt: string
+    platformChanges?: string
     link: string
   }[]
 }
-type Props = { account: string; work: string; version: string; review: string | null; approved: boolean; expanded?: boolean; onChanged?: () => void }
+type Props = {
+  account: string
+  work: string
+  version: string
+  review: string | null
+  approved: boolean
+  historical?: boolean
+  expanded?: boolean
+  onChanged?: () => void
+}
+
+function ApprovedCopy({ delivery }: { delivery: Delivery }) {
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const body = delivery.files?.find(file => file.key === 'body')
+  if (!body) return null
+  async function copy() {
+    setBusy(true)
+    setMessage('')
+    try {
+      const result = await request<{ body: string; sha256: string }>(
+        '/api/manual-deliveries/' + delivery.deliveryId + '/approved-text')
+      if (result.sha256 !== body?.sha256) throw Error('正文与交接包不一致，请刷新核对。')
+      const article = document.createElement('article')
+      for (const [index, block] of result.body.trimEnd().split(/\n\n/).entries()) {
+        const heading = index === 0 && block.startsWith('# ')
+        const element = document.createElement(heading ? 'h1' : 'p')
+        element.style.whiteSpace = 'pre-wrap'
+        element.textContent = heading ? block.slice(2) : block
+        article.append(element)
+      }
+      await navigator.clipboard.write([new ClipboardItem({
+        'text/html': new Blob([article.outerHTML], { type: 'text/html' }),
+        'text/plain': new Blob([result.body], { type: 'text/plain' }),
+      })])
+      setMessage('已复制标题和正文，图片与音视频请从交接包上传。')
+    } catch (error) {
+      setMessage(error instanceof ApiError ? error.message : '复制失败，请下载交接包核对正文。')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return <>
+    <button className="sm-btn" type="button" disabled={busy} onClick={() => void copy()}>
+      {busy ? '正在核对正文…' : '复制富文本'}
+    </button>
+    {message && <p role="status">{message}</p>}
+  </>
+}
 
 function DeliveryArchive({ delivery, onServed }: { delivery: Delivery; onServed: (id: string, at: string) => void }) {
   const [attempt, setAttempt] = useState(0)
@@ -90,7 +139,7 @@ function DeliveryArchive({ delivery, onServed }: { delivery: Delivery; onServed:
       }
       setResult({
         error: false,
-        message: archive.rebuilt ? '原交付包已恢复，摘要与原记录一致。' : '原交付包摘要校验通过。',
+        message: archive.rebuilt ? '已恢复交付包，文件与原件一致。' : '交付包与原件一致。',
       })
     } catch (cause) {
       if (!signal.aborted)
@@ -124,6 +173,11 @@ function DeliveryArchive({ delivery, onServed }: { delivery: Delivery; onServed:
   </div>
 }
 
+function accountCaption(delivery:Delivery) {
+  const platform=PLATFORMS.find(item=>item.key===delivery.platform)?.label
+  return platform&&!delivery.accountName.includes(platform)?platform+' · '+delivery.accountName:delivery.accountName
+}
+
 function localTime(value: string) {
   if (!value || !Number.isFinite(Date.parse(value))) return '时间待核'
   return new Date(value).toLocaleString('zh-CN', {
@@ -131,7 +185,7 @@ function localTime(value: string) {
   })
 }
 
-function CopyValue({value, label}: {value: string; label: string}) {
+function CopyValue({ value, label }: { value: string; label: string }) {
   const [state, setState] = useState<'idle'|'copied'|'manual'>('idle')
   useEffect(() => {
     if (state !== 'copied') return
@@ -149,7 +203,7 @@ function CopyValue({value, label}: {value: string; label: string}) {
   </>
 }
 
-function HandoffHistory({delivery: d}:{delivery:Delivery}) {
+export function HandoffHistory({ delivery: d }:{ delivery:Delivery }) {
   const dialog = useRef<HTMLDialogElement>(null)
   return <>
     <button type="button" className="sm-btn sm-btn--ghost" aria-haspopup="dialog"
@@ -161,7 +215,7 @@ function HandoffHistory({delivery: d}:{delivery:Delivery}) {
       </header>
       <div className="sm-inspector-body">
         <h4>{d.title} · v{d.versionNumber}</h4>
-        <p>{d.accountName} · {PLATFORMS.find(item=>item.key===d.platform)?.label || d.platform} · 绑定第 {d.bindingGeneration} 代</p>
+        <p>{accountCaption(d)}</p>
         <ol>
           <li><span>已生成交接包</span><time>{localTime(d.createdAt)}</time></li>
           {d.archiveServedAt && <li><span>文件传送完成</span><time>{localTime(d.archiveServedAt)}</time></li>}
@@ -169,29 +223,32 @@ function HandoffHistory({delivery: d}:{delivery:Delivery}) {
             <span>{event.action === 'handoff' ? event.actor + ' 交给 ' + event.recipient :
               event.actor + (d.simulation ? ' 登记了演练' : ' 确认人工发表')}</span>
             <time>{event.declaredOn} · 记录于 {localTime(event.recordedAt)}</time>
-            {event.link && <span className="handoff-code">{event.link}</span>}
+            {event.platformChanges && <span className="handoff-code">平台改动 · {event.platformChanges}</span>}
+            {event.link && <CopyValue value={event.link} label="作品链接"/>}
           </li>)}
         </ol>
-        <dl>
-          <div><dt>交付方式</dt><dd>{d.policy === 'manual' ? '人工交接' : d.policy}</dd></div>
-          <div><dt>交付编号</dt><dd className="handoff-code">{d.deliveryId}</dd></div>
-          <div><dt>审阅编号</dt><dd className="handoff-code">{d.reviewId}</dd></div>
-          {d.platformVerification && <div><dt>平台核实</dt><dd>{d.platformVerification.source} · {d.platformVerification.workId}</dd></div>}
-          <div><dt>ZIP 摘要</dt><dd className="handoff-code">{d.archiveSha256}</dd></div>
-        </dl>
-        <CopyValue value={d.archiveSha256} label="文件摘要"/>
-        {!!d.files?.length && <details><summary>文件清单 · {d.files.length}</summary>
-          {d.files.map(item=><div className="handoff-file" key={item.key}><span>{item.name}</span>
-            <span className="handoff-code">{item.sha256}</span></div>)}
-        </details>}
+        <details><summary>操作编号与文件校验</summary>
+          <dl>
+            <div><dt>交付方式</dt><dd>{d.policy === 'manual' ? '人工交接' : d.policy}</dd></div>
+            <div><dt>交付编号</dt><dd className="handoff-code">{d.deliveryId}</dd></div>
+            <div><dt>审阅编号</dt><dd className="handoff-code">{d.reviewId}</dd></div>
+            {d.platformVerification && <div><dt>平台核实</dt><dd>{d.platformVerification.source} · {d.platformVerification.workId}</dd></div>}
+            <div><dt>ZIP 摘要</dt><dd className="handoff-code">{d.archiveSha256}</dd></div>
+          </dl>
+          <CopyValue value={d.archiveSha256} label="文件摘要"/>
+          {!!d.files?.length && <details><summary>文件清单 · {d.files.length}</summary>
+            {d.files.map(item=><div className="handoff-file" key={item.key}><span>{item.name}</span>
+              <span className="handoff-code">{item.sha256}</span></div>)}
+          </details>}
+        </details>
       </div>
     </dialog>
   </>
 }
 
-function DeliveryProgress({delivery:d}:{delivery:Delivery}) {
+function DeliveryProgress({ delivery:d }:{ delivery:Delivery }) {
   const completed = d.manualConfirmed && d.workLink ? 3 : d.handoffState === 'handed_off' ? 2 : 1
-  const steps = ['生成交接包','确认交接',d.simulation ? '演练回填' : '发表登记']
+  const steps = ['生成交接包','确认交接',d.linkPending ? '补齐链接' : '发表登记']
   return <ol className="handoff-progress" aria-label="交付进度">
     {steps.map((label,i)=><li key={label} data-done={i<completed} aria-current={i===completed?'step':undefined}>
       <span>{i<completed ? <IconCheck size={13} strokeWidth={2.2}/> : i+1}</span>
@@ -202,8 +259,12 @@ function DeliveryProgress({delivery:d}:{delivery:Delivery}) {
 
 type Write = (path:string, body: Record<string,unknown>) => Promise<void>
 
-function Declaration({delivery:d, write, approved, busy}:{
-  delivery:Delivery; write:Write; approved:boolean; busy:boolean
+function Declaration({ delivery:d, write, approved, busy, historical }:{
+  historical?:boolean
+  delivery:Delivery
+  write:Write
+  approved:boolean
+  busy:boolean
 }) {
   const [basis, setBasis] = useState(d.manualConfirmed ? d.simulation ? 'simulation' : 'manual' : '')
   const handoff = d.handoffState === 'prepared'
@@ -211,18 +272,19 @@ function Declaration({delivery:d, write, approved, busy}:{
   const date = new Date()
   const today = [date.getFullYear(), String(date.getMonth() + 1).padStart(2,'0'), String(date.getDate()).padStart(2,'0')].join('-')
   if (handoff && !approved) return <p role="status">本版审批已失效，请回到审阅区确认最新版本。</p>
-  return <form className="handoff-form" onSubmit={event=>{
+  return <form className="handoff-form" onSubmit={(event)=>{
     event.preventDefault()
     const f = new FormData(event.currentTarget)
     void write('/api/manual-deliveries/' + d.deliveryId + '/declarations', {
       action:handoff?'handoff':'confirm', platform:d.platform, actor:formText(f, 'actor'), on:formText(f, 'on'),
       recipient:handoff?formText(f, 'recipient'):'', link:handoff?'':formText(f, 'link'),
+      platformChanges:handoff?'':formText(f, 'platformChanges').trim(),
       simulation:!handoff && basis==='simulation',
     })
   }}>
     <div className="handoff-description">
-      <h4>{handoff?'登记接收人':d.linkPending?'补齐作品链接':'发表情况'}</h4>
-      {!handoff && !d.manualConfirmed && <p>首次登记后类型固定。保存只更新工作台记录。</p>}
+      <h4>{handoff?'登记接收人':d.linkPending?'补齐作品链接':'登记发表情况'}</h4>
+      {!handoff && !d.manualConfirmed && <p>仅保存记录。首次保存后无法更换类型。</p>}
     </div>
     {!handoff && !d.manualConfirmed && <fieldset className="handoff-basis">
       <legend>发表记录类型</legend>
@@ -240,15 +302,20 @@ function Declaration({delivery:d, write, approved, busy}:{
       {!handoff && <label className="handoff-url">{d.linkPending?'补记作品链接地址':'作品链接（可稍后补）'}
         <input className="sm-field" name="link" type="url" placeholder="粘贴该平台的作品链接" required={d.linkPending} maxLength={4096}/>
       </label>}
+      {!handoff && <label className="handoff-url">平台改动（选填）
+        <textarea name="platformChanges" className="sm-field" maxLength={4000}
+          placeholder="如改了标题、替换了封面"/>
+      </label>}
     </div>
     <div className="handoff-submit">
-      <p>{handoff && !d.archiveServedAt ? '先下载完整交接包' : basis==='simulation'?'仅用于演练，不计入经营结果。':null}</p>
-      <button className="sm-btn sm-btn--primary" disabled={busy || handoff && !d.archiveServedAt}>{busy?'保存中…':next}</button>
+      <p>{handoff && !d.archiveServedAt ? '先下载完整交接包' : basis==='simulation'?'不会发布到平台，不计入经营数据。':null}</p>
+      <button className="sm-btn sm-btn--primary" disabled={busy || handoff && !d.archiveServedAt}>
+        {busy?'保存中…':historical?'第 '+d.versionNumber+' 版 · '+next:next}</button>
     </div>
   </form>
 }
 
-function FeedbackHistory({delivery,visible}:{delivery:Delivery;visible:boolean}) {
+function FeedbackHistory({ delivery,visible }:{ delivery:Delivery;visible:boolean }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [visited,visit] = useState(false)
   useEffect(()=>{
@@ -262,12 +329,20 @@ function FeedbackHistory({delivery,visible}:{delivery:Delivery;visible:boolean})
     <button type="button" className="sm-btn sm-btn--primary" aria-haspopup="dialog" onClick={()=>{
       visit(true)
       dialog.current?.showModal()
-    }}><IconChart size={16}/>{delivery.simulation?'查看演练反馈':'查看作品反馈'}</button>
-    <dialog className="handoff-feedback" aria-label="交付与作品反馈" ref={dialog} onKeyDown={cycleDialogFocus}>
+    }}><IconChart size={16}/>查看作品反馈</button>
+    <dialog className="handoff-feedback" aria-label="交付与作品反馈" ref={dialog} onKeyDown={cycleDialogFocus}
+      onClick={(event) => {
+        // A link back to this exact version does not emit hashchange. Restore focus to the opener.
+        if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+        const link = (event.target as Element).closest<HTMLAnchorElement>('a[href^="#/"]')
+        if (!link || link.target || link.href !== window.location.href) return
+        event.preventDefault()
+        event.currentTarget.close()
+      }}>
       <header>
-        <div><strong title={delivery.title}>{delivery.title}</strong>
-          <span>v{delivery.versionNumber}</span>
-          {delivery.simulation && <span className="handoff-demo">本机演练</span>}
+        <div><div className="handoff-heading"><strong title={delivery.title}>{delivery.title}</strong>
+          <span>{delivery.accountName} · 第 {delivery.versionNumber} 版</span></div>
+        {delivery.simulation && <span className="handoff-demo">本机演练</span>}
         </div>
         <button type="button" className="sm-btn sm-btn--ghost" aria-label="关闭反馈并返回交付"
           onClick={()=>dialog.current?.close()}>关闭</button>
@@ -279,10 +354,11 @@ function FeedbackHistory({delivery,visible}:{delivery:Delivery;visible:boolean})
   </>
 }
 
-export default function ManualCreativeDelivery({ account, work, version, review, approved, expanded, onChanged }: Props) {
+export default function ManualCreativeDelivery({ account, work, version, review, approved, historical, expanded, onChanged }: Props) {
   const base = '/api/creatives/works/' + work + '/manual-deliveries'
   const [visited, visit] = useState(!!expanded)
   const [selected, select] = useState('')
+  const [editingHistory,setEditingHistory] = useState('')
   const [loading, setLoading] = useState(true)
   const [failure, fail] = useState('')
   const [ready, setReady] = useState(false)
@@ -295,12 +371,12 @@ export default function ManualCreativeDelivery({ account, work, version, review,
   const epoch = useRef(0)
   const reload = useCallback(() => {
     const seq = ++epoch.current
-    return request<Delivery[]>(base).then(rows => {
+    return request<Delivery[]>(base).then((rows) => {
       if (seq !== epoch.current) return
       if (rows.some(item=>item.accountId !== account)) throw Error('交付账号已更改，请重新选择原账号。')
       setItems(rows)
       setReady(true)
-    }).catch(error => {
+    }).catch((error) => {
       if (seq === epoch.current) fail(error instanceof Error ? error.message : '读取交付记录失败')
     }).finally(() => {
       if (seq === epoch.current) setLoading(false)
@@ -316,6 +392,7 @@ export default function ManualCreativeDelivery({ account, work, version, review,
   }, [open, reload])
   async function write(path: string, body: Record<string, unknown>) {
     if (pendingRequest.current || loading) return
+    if (historical && (body.action!=='confirm'||!editingHistory||path!=='/api/manual-deliveries/'+editingHistory+'/declarations')) return
     pendingRequest.current = true
     fail('')
     const seq = epoch.current
@@ -334,7 +411,8 @@ export default function ManualCreativeDelivery({ account, work, version, review,
       if (seq === epoch.current) {
         setItems(current => [row, ...current.filter(x => x.deliveryId !== row.deliveryId)])
         select(row.deliveryId)
-        setMessage(row.simulation ? '已保存演练记录' : row.manualConfirmed ? '已保存发表声明' :
+        setEditingHistory('')
+        setMessage(row.simulation ? '已保存' : row.manualConfirmed ? '已保存发表声明' :
           row.handoffState === 'handed_off' ? '已登记交接' : '交接包已就绪')
         onChanged?.()
       }
@@ -356,15 +434,17 @@ export default function ManualCreativeDelivery({ account, work, version, review,
   }, [])
   const rows = items.filter(d => d.versionId === version)
   const active = rows.find(d=>d.deliveryId===selected) ?? rows.find(d=>d.reviewId===review) ?? rows[0]
-  const eligible = approved && !!review
+  const eligible = !historical && approved && !!review
   const canPrepare = eligible && !rows.some(d=>d.reviewId===review)
   const complete = !!active?.manualConfirmed && !!active.workLink
   const disabled = loading || busy
+  const readOnly = historical && active?.deliveryId!==editingHistory
   const content = <>
     <header className="handoff-title">
-      <h3 className="sm-section-title">{!active ? '准备交付' : complete ?
-        active.simulation ? '回填完成' : '已回填作品' : active.linkPending ? '待补链接' :
-        active.handoffState === 'handed_off' ? '待登记发表情况' : active.archiveServedAt ? '待确认交接' : '交接包已就绪'}</h3>
+      <h3 className="sm-section-title">{!active ? historical?'历史交付':'准备交付' :
+        historical?'第 '+active.versionNumber+' 版 · 历史交付' : complete ?
+          '已登记' : active.linkPending ? '待补链接' :
+            active.handoffState === 'handed_off' ? '待登记发表情况' : active.archiveServedAt ? '待确认交接' : '交接包已就绪'}</h3>
       {active?.simulation && <span className="handoff-demo">本机演练</span>}
       <div className="sm-actions">
         {active && <HandoffHistory delivery={active} />}
@@ -377,42 +457,86 @@ export default function ManualCreativeDelivery({ account, work, version, review,
     {loading && <p role="status">正在读取交付记录…</p>}
     {failure ? <p role="alert">{failure}</p> : message && <p className="handoff-saved" role="status"><IconCheck size={14}/>{message}</p>}
     {rows.length > 1 && <label className="handoff-selection">交接批次
-      <select className="sm-field" value={active?.deliveryId} disabled={disabled} onChange={event=>{
+      <select className="sm-field" value={active?.deliveryId} disabled={disabled} onChange={(event)=>{
         setMessage('')
+        setEditingHistory('')
         select(event.target.value)
       }}>
-        {rows.map(item=><option key={item.deliveryId} value={item.deliveryId}>
+        {rows.map((item,index)=><option key={item.deliveryId} value={item.deliveryId}>
           {localTime(item.createdAt)} · {item.simulation?'演练':item.manualConfirmed?'已登记':item.handoffState==='handed_off'?'已交接':'备包'}
-          {item.reviewId===review?' · 当前审核':''} · {item.deliveryId.slice(0,6)}
+          {item.reviewId===review?' · 当前审核':''} · 第 {rows.length-index} 批
         </option>)}
       </select>
     </label>}
     {ready && canPrepare && <div className="handoff-start">
       <div><IconArchive size={22}/><span>{active?'本次审核还未生成交接包':'将已审正文和素材打包，交给发布人'}</span></div>
       <button type="button" className="sm-btn sm-btn--primary" disabled={disabled}
-        onClick={()=>void write(base,{versionId:version,reviewId:review})}>{busy?'正在生成…':'生成交接包'}</button>
+        onClick={()=>void write(base,{ versionId:version,reviewId:review })}>{busy?'正在生成…':'生成交接包'}</button>
     </div>}
     {ready && !active && !eligible && <div className="handoff-start">
-      <div><IconArchive size={22}/><span>本版暂无交接包。审核通过后可打包交付。</span></div>
+      <div><IconArchive size={22}/><span>{historical?'该历史版本没有交接包。':'本版暂无交接包。审核通过后可打包交付。'}</span></div>
     </div>}
     {active && <div key={active.deliveryId} data-manual-delivery={active.deliveryId}>
       <div className="handoff-body">
-        <DeliveryProgress delivery={active}/>
+        <div className="handoff-context">
+          <span>{accountCaption(active)}</span>
+          <span>第 {active.versionNumber} 版{active.manualPublishedOn && ' · '+active.manualPublishedOn}</span>
+        </div>
+        {!complete && <DeliveryProgress delivery={active}/>}
+        {historical&&<div className="handoff-history-note">
+          <p>{readOnly?'仅核对':'正在补记'}第 {active.versionNumber} 版的交接记录，不影响当前稿。</p>
+          {active.events.filter(event=>event.action==='handoff').map((event,i)=>
+            <p key={i}>{event.declaredOn} · {event.actor} 交给 {event.recipient}</p>)}
+          {active.handoffState==='handed_off'&&<button type="button" className="sm-btn"
+            disabled={disabled} aria-expanded={!readOnly} onClick={()=>setEditingHistory(readOnly?active.deliveryId:'')}>
+            {readOnly?'补记第 '+active.versionNumber+' 版'+(complete?'平台改动':'发表情况'):'取消补记'}
+          </button>}
+        </div>}
         {complete && <section className="handoff-result">
           <div>
             <h4>{active.simulation ? '作品链接已保存' : active.platformVerification ? '平台已核实' : '人工已确认'}</h4>
-            <p>{active.simulation ? '仅供演练，不计入实际经营结果。' : '平台核实：' + (active.platformVerification ? '已核实' : '未核实')}</p>
+            <p>{active.simulation ? '未向平台发布，不计入经营数据。' : '平台核实：' + (active.platformVerification ? '已核实' : '未核实')}</p>
           </div>
           <FeedbackHistory delivery={active} visible={expanded ?? true}/>
           <div className="handoff-link">
-            {active.simulation ? <span title={active.workLink}>演练链接</span>
-              : <a href={active.workLink} title={active.workLink} target="_blank" rel="noreferrer">打开平台作品</a>}
+            {active.simulation ? null
+              : <a href={active.workLink} target="_blank" rel="noreferrer">打开平台作品</a>}
             <CopyValue key={active.workLink} value={active.workLink} label="链接"/>
           </div>
         </section>}
+        {!readOnly && active.handoffState==='handed_off' && !complete &&
+          <Declaration key={String(active.manualConfirmed)} delivery={active} write={write}
+            busy={disabled} approved={eligible} historical={historical}/>}
+        {active.manualConfirmed && <p className="handoff-changes">平台改动 · {
+          active.events.findLast(event => event.platformChanges)?.platformChanges || '未记录'}</p>}
+        {complete && !readOnly && <details open={!!historical}>
+          <summary>补记平台改动</summary>
+          <form className="handoff-form" key={active.events.length} onSubmit={(event) => {
+            event.preventDefault()
+            const form = new FormData(event.currentTarget)
+            void write('/api/manual-deliveries/' + active.deliveryId + '/declarations', {
+              platform:active.platform, action:'confirm', actor:formText(form,'actor'), on:active.manualPublishedOn,
+              link:active.workLink, simulation:active.simulation, platformChanges:formText(form,'platformChanges'),
+            })
+          }}>
+            <label>补记人<input className="sm-field" name="actor" required maxLength={100}/></label>
+            <label>实际改动<textarea className="sm-field" name="platformChanges" required maxLength={4000}/></label>
+            <button type="submit" className="sm-btn sm-btn--primary" disabled={disabled}>
+              {historical?'第 '+active.versionNumber+' 版 · 保存补记':'保存补记'}
+            </button>
+          </form>
+        </details>}
         {(eligible && active.reviewId===review || active.handoffState==='handed_off') &&
-          <DeliveryArchive delivery={active} onServed={onServed}/>}
-        {!complete && <Declaration key={active.handoffState + ':' + active.manualConfirmed} delivery={active}
+          <div className="handoff-source">
+            <DeliveryArchive delivery={active} onServed={onServed}/>
+            <div className="sm-actions">
+              {active.files?.some(file=>file.key==='body') &&
+                <a href={'/api/creatives/versions/'+active.versionId+'/files/body'} target="_blank" rel="noreferrer"
+                  className="sm-btn sm-btn--ghost"><IconFile size={16}/>查看交付原文</a>}
+              {eligible && active.reviewId===review && <ApprovedCopy delivery={active}/>}
+            </div>
+          </div>}
+        {!historical && active.handoffState==='prepared' && <Declaration delivery={active}
           write={write} busy={disabled} approved={eligible && active.reviewId===review}/>}
       </div>
 
@@ -421,7 +545,7 @@ export default function ManualCreativeDelivery({ account, work, version, review,
   if (expanded !== undefined) {
     return open ? <section className="manual-creative-delivery" aria-label="人工交付" hidden={!expanded}>{content}</section> : null
   }
-  return <details className="manual-creative-delivery" onToggle={e=>{
+  return <details className="manual-creative-delivery" onToggle={(e)=>{
     if (e.target===e.currentTarget && e.currentTarget.open) visit(true)
   }}>
     <summary>已审作品的人工交付</summary>

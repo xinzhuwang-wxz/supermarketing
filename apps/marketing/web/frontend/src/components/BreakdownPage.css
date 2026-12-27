@@ -59,3 +59,26 @@
   .breakdown-page .bd-layout .bd-source textarea.sm-field {min-height:200px}
   .breakdown-page .bd-layout .bd-reading {border-top:1px solid var(--border);padding-top:18px}
 }
+
+.breakdown-page .bd-compare {
+  width: min(680px, calc(100% - 28px)); max-height: 85dvh; padding: 0;
+  margin: auto; background: var(--surface); color: var(--text); border-radius: var(--radius-lg);
+  border: 1px solid var(--border); box-shadow: var(--shadow-lg);
+}
+.breakdown-page .bd-compare::backdrop { background: rgb(15 23 42 / 38%); }
+.breakdown-page .bd-compare section { padding-inline: clamp(14px, 4vw, 24px); }
+.breakdown-page .bd-compare header {
+  padding-block: 14px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--surface);
+}
+.breakdown-page .bd-compare h2 { font-size: 16px; font-weight: 500; }
+.breakdown-page .bd-compare [role=status] { color: var(--amber); margin-top: 12px; font-size: 14px; }
+.breakdown-page .bd-exact { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 16px; line-height: 1.9; margin: 18px 0 24px; }
+.breakdown-page .bd-reading .skill-body-md { font-size: 15px; line-height: 1.85; }
+.breakdown-page .bd-reading .bd-line { align-items: center; }
+.breakdown-page .bd-reading .bd-line h2 { margin-right: auto; }
+.breakdown-page .bd-outline { flex-wrap: wrap; gap: 4px; }
+.breakdown-page .bd-outline .sm-btn { padding-inline: 8px; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+.breakdown-page .bd-source .notice-error { margin-top: 12px; overflow-wrap: anywhere; }
+@media(max-width:768px) {
+  .breakdown-page .bd-reading > .bd-line .sm-btn { padding-inline: 8px; font-size: 13px; }
+}

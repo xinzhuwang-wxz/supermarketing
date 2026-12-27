@@ -1,5 +1,7 @@
 // Modified by SuperMarketing contributors. See NOTICE for changes and upstream terms.
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
+import { cycleDialogFocus } from '../lib/navigationFocus'
+import './OnboardingWizard.css'
 import { buildProfile, profileBuildStatus } from '../lib/api'
 
 const PLATFORMS = ['小红书', '抖音', 'B站', '视频号', '公众号', '微博', '知乎', '今日头条']
@@ -42,12 +44,29 @@ const EMPTY: FormState = {
 const STEPS = ['基础信息', '社媒链接', '运营意图', '偏好与红线']
 
 export default function OnboardingWizard({ onClose, onCreated, returnToList }: OnboardingWizardProps) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const node = dialog.current!
+    const trigger = document.activeElement
+    node.showModal()
+    return () => {
+      node.close()
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true })
+    }
+  }, [])
   const [step, setStep] = useState(0)
   const [form, setForm] = useState<FormState>(EMPTY)
   const [submitting, setSubmitting] = useState(false)
   const [phase, setPhase] = useState<'form' | 'enhancing'>('form')
   const [error, setError] = useState('')
 
+  useEffect(() => {
+    if (!submitting) {
+      const node = dialog.current
+      node?.querySelector<HTMLElement>('input, textarea, .sm-btn--primary')?.focus({ preventScroll: true })
+      node?.scrollTo(0, 0)
+    }
+  }, [step, submitting, phase])
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setForm(f => ({ ...f, [k]: v }))
 
   const togglePlatform = (p: string) =>
@@ -118,27 +137,28 @@ export default function OnboardingWizard({ onClose, onCreated, returnToList }: O
     border: '1px solid var(--border)',
     background: 'var(--bg-elev)',
     color: 'var(--text)',
-    fontSize: 14,
+    fontSize: 16,
     fontFamily: 'inherit',
   }
   const label: React.CSSProperties = { display: 'block', marginTop: 16, fontSize: 13, color: 'var(--text-secondary)' }
 
   const chip = (active: boolean): React.CSSProperties => ({
     padding: '6px 13px',
-    borderRadius: 999,
+    borderRadius: 'var(--radius)',
     fontSize: 13,
     cursor: 'pointer',
     border: '1px solid var(--border)',
-    background: active ? 'var(--accent-gradient)' : 'var(--bg-elev)',
-    color: active ? '#fff' : 'var(--text)',
+    background: active ? 'var(--accent-soft)' : 'var(--bg-elev)',
+    color: active ? 'var(--accent-end)' : 'var(--text)',
   })
 
   return (
-    <div className="overlay">
-      <div className="modal" style={{ width: 560, maxWidth: '100%', maxHeight: '90vh', overflowY: 'auto' }}>
+    <dialog className="modal profile-wizard" ref={dialog} aria-label="新建创作画像" onKeyDown={cycleDialogFocus}
+      onCancel={(e) => { e.preventDefault(); if (!submitting) onClose() }}>
+      <div>
         {/* 头部 + 进度 */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h2 style={{ margin: 0, fontSize: 20 }}>配置账号画像</h2>
+          <h2 style={{ margin: 0, fontSize: 20 }}>新建创作画像</h2>
           <button
             aria-label="关闭画像配置"
             onClick={onClose}
@@ -160,7 +180,7 @@ export default function OnboardingWizard({ onClose, onCreated, returnToList }: O
               <div
                 style={{ height: 4, borderRadius: 2, background: i <= step ? 'var(--accent-start)' : 'var(--border)' }}
               />
-              <div style={{ fontSize: 11, color: i === step ? 'var(--text)' : 'var(--text-secondary)', marginTop: 4 }}>
+              <div style={{ fontSize: 13, color: i === step ? 'var(--text)' : 'var(--text-secondary)', marginTop: 4 }}>
                 {s}
               </div>
             </div>
@@ -170,19 +190,19 @@ export default function OnboardingWizard({ onClose, onCreated, returnToList }: O
         {submitting ? (
           <div style={{ padding: '48px 0', textAlign: 'center', color: 'var(--text-secondary)' }}>
             <div className="spinner" style={{ margin: '0 auto 16px' }} />
-            正在创建画像基线…
+            正在保存画像…
           </div>
         ) : phase === 'enhancing' ? (
           <div style={{ padding: '40px 0', textAlign: 'center', color: 'var(--text-secondary)' }}>
             <div className="spinner" style={{ margin: '0 auto 16px' }} />
-            <div style={{ color: 'var(--text)', fontSize: 15, marginBottom: 6 }}>画像已创建 ✓　AI 正在后台增强…</div>
+            <div style={{ color: 'var(--text)', fontSize: 15, marginBottom: 6 }}>画像已创建，AI 正在补充资料…</div>
             <span style={{ fontSize: 12 }}>
               正在尝试抓取社媒链接并完善各维度，可能需要 1-2 分钟。
               <br />
               {returnToList ? '可以先返回画像列表，增强会在后台继续。' : '也可以现在就进去用，增强会在后台继续。'}
             </span>
             <div style={{ marginTop: 20 }}>
-              <button className="btn btn-primary" onClick={() => onCreated(form.name.trim())}>
+              <button className="sm-btn sm-btn--primary" onClick={() => onCreated(form.name.trim())}>
                 {returnToList ? '返回画像列表' : '先进去用'}
               </button>
             </div>
@@ -192,7 +212,7 @@ export default function OnboardingWizard({ onClose, onCreated, returnToList }: O
             {step === 0 && (
               <>
                 <label style={label} htmlFor="profile-name">
-                  画像名 *（一个人设 = 一个画像，可跨多平台）
+                  画像名称（必填）
                 </label>
                 <input
                   id="profile-name"
@@ -233,10 +253,10 @@ export default function OnboardingWizard({ onClose, onCreated, returnToList }: O
             {step === 1 && (
               <>
                 <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 12 }}>
-                  贴上各平台主页链接，AI 会尽力分析你已发的内容和风格（抓不到会跳过，可留空）。
+                  填写公开主页后，AI 可尝试从已发布内容中提取风格。留空即可按表单创建。
                 </p>
                 {form.platforms.length === 0 && (
-                  <p style={{ fontSize: 13, color: 'var(--text-secondary)' }}>（未选平台，可直接下一步）</p>
+                  <p style={{ fontSize: 13, color: 'var(--text-secondary)' }}>尚未选择运营平台，可跳过此步。</p>
                 )}
                 {form.platforms.map(p => (
                   <div key={p}>
@@ -269,7 +289,7 @@ export default function OnboardingWizard({ onClose, onCreated, returnToList }: O
             {step === 2 && (
               <>
                 <label style={label} htmlFor="profile-direction">
-                  想做什么方向的内容 *（越具体越好）
+                  内容方向（必填）
                 </label>
                 <input
                   id="profile-direction"
@@ -347,23 +367,23 @@ export default function OnboardingWizard({ onClose, onCreated, returnToList }: O
               </>
             )}
 
-            {error && <div style={{ color: 'var(--red)', fontSize: 13, marginTop: 12 }}>{error}</div>}
+            {error && <div role="alert" style={{ color: 'var(--red)', fontSize: 13, marginTop: 12 }}>{error}</div>}
           </div>
         )}
 
         {/* 底部按钮 */}
         {phase === 'form' && !submitting && (
           <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 20 }}>
-            <button className="btn" onClick={() => (step === 0 ? onClose() : setStep(step - 1))}>
+            <button className="sm-btn" onClick={() => (step === 0 ? onClose() : setStep(step - 1))}>
               {step === 0 ? '取消' : '上一步'}
             </button>
             {step < STEPS.length - 1 ? (
-              <button className="btn btn-primary" onClick={() => canNext && setStep(step + 1)} disabled={!canNext}>
+              <button className="sm-btn sm-btn--primary" onClick={() => canNext && setStep(step + 1)} disabled={!canNext}>
                 下一步
               </button>
             ) : (
               <button
-                className="btn btn-primary"
+                className="sm-btn sm-btn--primary"
                 onClick={submit}
                 disabled={!form.name.trim() || !form.direction.trim()}
               >
@@ -373,6 +393,6 @@ export default function OnboardingWizard({ onClose, onCreated, returnToList }: O
           </div>
         )}
       </div>
-    </div>
+    </dialog>
   )
 }

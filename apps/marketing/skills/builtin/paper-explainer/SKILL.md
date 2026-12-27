@@ -49,7 +49,7 @@ assets/                  paper.pdf / parsed/ / asset-library.json / script.md
    （看 pdfplumber / MinerU token / 代理；缺 pdfplumber 则 `pip install pdfplumber`）。
 2. **拉论文**：`paper_ingest.py fetch --paper <id/url/本地pdf> -o outputs/论文简称/assets/paper.pdf`。
 3. **解析**：`paper_ingest.py parse -i outputs/论文简称/assets/paper.pdf -o outputs/论文简称/assets/parsed/`
-   （有 `MINERU_API_TOKEN` 走 MinerU 含公式/图表结构化，否则 pdfplumber 纯文本 + 尽力抽图）。
+   默认使用 pdfplumber 在本机提取文字，已安装 PyMuPDF 时尝试提取图片。仅当用户明确同意将本篇完整 PDF 上传至 MinerU 做公式和图表结构化解析时，才为本次 parse 添加 `--allow-mineru-upload`。用户已明确指定本篇使用 MinerU 时，直接加此参数，无需再次询问。仅配置 `MINERU_API_TOKEN` 时仍在本地解析。
 
 ### 2. 结构化提炼（你来做，核心）
 

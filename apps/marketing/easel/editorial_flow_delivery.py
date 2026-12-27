@@ -331,6 +331,15 @@ def deliver(ctx, inputs, config):
         events = ledger.setdefault("events", {})
         gaps = list(inputs["gaps"])
         returned = list(inputs["returned"])
+        for held in inputs.get("needsRevision", []):
+            returned.append(
+                dict(
+                    event=held["story"]["event"],
+                    story={k: v for k, v in held["story"].items() if k not in {"previous", "lineup", "manualDraft"}},
+                    history=held["history"],
+                    reason=held["history"][-1]["review"]["reason"],
+                )
+            )
         qualified = inputs["qualified"]
         zero_reason = inputs["zeroReason"]
         checks = DeliveryCheck(ledger.get("rounds", {}), inputs, shared_refresh(ctx))

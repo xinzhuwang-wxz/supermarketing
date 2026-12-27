@@ -112,7 +112,11 @@ def access_version(db, asset):
 
 def commit(db, asset, baseline, body, save):
     key = str(baseline.commandId)
-    signature = digest([asset["id"], baseline.model_dump(), body.model_dump()])
+    payload = body.model_dump()
+    # Keep signatures of commands submitted before annotation certainty was available.
+    if payload.get("certainty") is None:
+        payload.pop("certainty", None)
+    signature = digest([asset["id"], baseline.model_dump(), payload])
     previous = db.execute("SELECT * FROM asset_command WHERE id=?", (key,)).fetchone()
     if previous:
         if previous["signature"] != signature:

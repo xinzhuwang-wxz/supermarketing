@@ -5,7 +5,12 @@ import { IdeaDialog } from './IdeaDraft'
 import { openSavedIdea } from './discovery'
 
 export default function DiscussionIdea({ object, account, sessionId, turnId, question, reply }: {
-  object: ChatObject; account: string; sessionId: string; turnId: string; question?: string; reply: string
+  object: ChatObject
+  account: string
+  sessionId: string
+  turnId: string
+  question?: string
+  reply: string
 }) {
   const [title, setTitle] = useState(() => question?.trim().split('\n')[0].slice(0, 120) || object.title)
   const [note, setNote] = useState(reply)
@@ -58,15 +63,15 @@ export default function DiscussionIdea({ object, account, sessionId, turnId, que
     </button>
     {!open && error && <p role="alert">{error}</p>}
     {open && <IdeaDialog title="确认选题与工作要求" close={() => setOpen(false)} busy={busy}>
-      <form onSubmit={event => { event.preventDefault(); void submit(true) }}>
-        <p>{account}{ref.bindingGeneration != null ? ' · 第 ' + ref.bindingGeneration + ' 代' : ' · 公共选题，所有账号可见'}</p>
+      <form onSubmit={(event) => { event.preventDefault(); void submit(true) }}>
+        <p>{account}{ref.bindingGeneration == null && ' · 公共选题，所有账号可见'}</p>
         <p>来源「{object.title}」{ref.revision && ' · v' + ref.revision}</p>
         <fieldset disabled={busy}>
           <label className="field-label" htmlFor="idea-title">选题标题</label>
           <input required className="sm-field field" id="idea-title" value={title} onChange={event => setTitle(event.target.value)} />
           <label className="field-label" htmlFor="idea-note">工作要求</label>
           <textarea required className="sm-field field" id="idea-note" rows={7} value={note} onChange={event => setNote(event.target.value)} />
-          <p>保存到选题库的「待做」，可从详情回到本条讨论。原任务和授权保持不变。</p>
+          <p>保存到选题库的「待做」，可从详情回到本条讨论。</p>
           {error && <p role="alert">{error}</p>}
           <footer>
             <button className="sm-btn" type="button" onClick={() => setOpen(false)}>取消</button>

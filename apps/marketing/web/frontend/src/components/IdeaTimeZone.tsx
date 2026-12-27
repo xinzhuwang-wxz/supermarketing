@@ -2,6 +2,10 @@ import { useState } from 'react'
 import { deviceZone, resolveWall, wallTime } from './zonedDeadline'
 
 const common = ['Asia/Shanghai', 'Asia/Tokyo', 'Europe/London', 'America/New_York', 'America/Los_Angeles', 'UTC']
+const names:Record<string,string> = {
+  'Asia/Shanghai':'北京时间', 'Asia/Tokyo':'东京时间', 'Europe/London':'伦敦时间',
+  'America/New_York':'纽约时间', 'America/Los_Angeles':'洛杉矶时间', UTC:'协调世界时（UTC）',
+}
 const zones = [...new Set([...common, ...Intl.supportedValuesOf('timeZone')])]
 
 export function ZoneChoice({ value, change, disabled, label = '排期时区' }: {
@@ -14,7 +18,7 @@ export function ZoneChoice({ value, change, disabled, label = '排期时区' }: 
     <select aria-label={label} className="sm-field" style={{ maxWidth: '100%' }} value={value} disabled={disabled}
       onChange={event => change(event.target.value)}>
       {!zones.includes(value) && <option>{value}</option>}
-      {zones.map(zone => <option key={zone}>{zone}</option>)}
+      {zones.map(zone => <option value={zone} key={zone}>{names[zone] || zone}</option>)}
     </select>
   </label>
 }

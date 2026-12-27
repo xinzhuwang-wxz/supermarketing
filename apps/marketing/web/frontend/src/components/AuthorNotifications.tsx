@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { onAccountBindingChange, onAccountSelectionChange, request } from '../lib/api'
+import { accountChoices } from './accountChoices'
 import { PLATFORMS } from '../lib/publicationPlatforms'
 import type { OperatingAccount } from './OperatingAccounts'
 import './AuthorNotifications.css'
@@ -58,7 +59,7 @@ function Directory() {
   useEffect(() => {
     const reload = () => { setKey(''); setActive(null); setDirty(false); refresh(n => n + 1) }
     const stopSelection = onAccountSelectionChange(reload)
-    const stopBinding = onAccountBindingChange(id => { if (id === key) reload() })
+    const stopBinding = onAccountBindingChange((id) => { if (id === key) reload() })
     return () => { stopSelection(); stopBinding() }
   }, [key])
   const account = accounts?.find(a => a.accountId === key)
@@ -70,8 +71,8 @@ function Directory() {
           if (canSwitch()) {setDirty(false); setKey(e.target.value)}
         }}>
           {!accounts?.length && <option value="">{accounts ? '请先添加经营账号' : '读取中…'}</option>}
-          {accounts?.map(a=>(
-            <option key={a.accountId} value={a.accountId}>{a.displayName} · {platforms[a.platform]} · {a.accountId.slice(0,6)}</option>
+          {accountChoices(accounts??[]).map(({ account:a,label })=>(
+            <option key={a.accountId} value={a.accountId}>{label}</option>
           ))}
         </select>
       </label>
@@ -83,11 +84,16 @@ function Directory() {
       <button className={button} onClick={()=>{if (canSwitch()) {setDirty(false); refresh(x=>x+1)}}}>刷新通知</button>
     </div>
     {error && <p role="alert">{error}</p>}
-    {account && key === active && <Panel key={key+retry+":"+account.bindingGeneration} generation={account.bindingGeneration} accountId={key} dirty={dirty} setDirty={setDirty} />}
+    {account && key === active && <Panel key={key+retry+':'+account.bindingGeneration} generation={account.bindingGeneration} accountId={key} dirty={dirty} setDirty={setDirty} />}
   </div>
 }
 
-function Panel({ accountId, generation, dirty, setDirty }:{ accountId:string;generation:number;dirty:boolean;setDirty:(value:boolean)=>void }) {
+function Panel({ accountId, generation, dirty, setDirty }:{
+  accountId:string
+  generation:number
+  dirty:boolean
+  setDirty:(value:boolean)=>void
+}) {
   const [box,setBox] = useState<Inbox>()
   const [prefs,setPrefs] = useState<Profile>()
   const [hook,setHook] = useState('')
@@ -129,20 +135,22 @@ function Panel({ accountId, generation, dirty, setDirty }:{ accountId:string;gen
       <label>发布回填后的群消息
         <textarea className="field" rows={2} value={prefs.custom} maxLength={240} onChange={e=>edit({ custom:e.target.value })}/>
       </label>
-      <label>群机器人渠道
-        <select className="field" value={prefs.channel} onChange={(e)=>{setHook('');setSecret('');edit({ channel:e.target.value as Profile['channel'] })}}>
-          <option value="wecom">企业微信</option><option value="dingtalk">钉钉</option>
-        </select>
-      </label>
-      <label>官方机器人 Webhook
-        <input className="field" type="password" autoComplete="off" value={hook} maxLength={600}
-          onChange={(e)=>{setHook(e.target.value);setDirty(true)}}
-          placeholder={configured ? '已保存，留空沿用' : (prefs.channel==='wecom'?'qyapi.weixin.qq.com':'oapi.dingtalk.com')}/>
-      </label>
-      {prefs.channel==='dingtalk' && <label>钉钉签名密钥（可选）
-        <input type="password" className="field" autoComplete="off" value={secret} maxLength={180} onChange={(e)=>{setSecret(e.target.value);setDirty(true)}}
-          placeholder={configured && !hook && box.signed ? '已保存，留空沿用' : '更换机器人时需重新填写签名'}/>
-      </label>}
+      <details open={prefs.enabled} className="an-setup"><summary>配置群机器人</summary>
+        <label>群机器人渠道
+          <select className="field" value={prefs.channel} onChange={(e)=>{setHook('');setSecret('');edit({ channel:e.target.value as Profile['channel'] })}}>
+            <option value="wecom">企业微信</option><option value="dingtalk">钉钉</option>
+          </select>
+        </label>
+        <label>群机器人地址
+          <input className="field" type="password" autoComplete="off" value={hook} maxLength={600}
+            onChange={(e)=>{setHook(e.target.value);setDirty(true)}}
+            placeholder={configured ? '已保存，留空沿用' : (prefs.channel==='wecom'?'qyapi.weixin.qq.com':'oapi.dingtalk.com')}/>
+        </label>
+        {prefs.channel==='dingtalk' && <label>钉钉签名密钥（可选）
+          <input type="password" className="field" autoComplete="off" value={secret} maxLength={180} onChange={(e)=>{setSecret(e.target.value);setDirty(true)}}
+            placeholder={configured && !hook && box.signed ? '已保存，留空沿用' : '更换机器人时需重新填写签名'}/>
+        </label>}
+      </details>
       <div className="an-row">
         <button className={button+' btn-primary'} disabled={!dirty && !box.paused} onClick={()=>save()}>{saving ? '正在保存…':'保存通知设置'}</button>
         {(box.configured || box.bindingChanged) && <button className={button} onClick={()=>save(true)}>停用并清除机器人</button>}
@@ -153,7 +161,8 @@ function Panel({ accountId, generation, dirty, setDirty }:{ accountId:string;gen
     <strong>本机预览 · {box.items.length} 条</strong>
     {!box.items.length && <p>该账号暂时没有待审核、到期或已回填的稿件。</p>}
     {box.items.map(item=><section className="an-item" key={item.id}>
-      <p>{preview(item)}</p>
+      <p>{item.kind==='published'?[item.text.split('\n')[0],prefs.custom].filter(Boolean).join('\n'):item.text}</p>
+      {item.kind==='published'&&item.link&&<p>复制通知时会附上作品链接。</p>}
       <div className="an-row">
         <a href={'#/manuscripts/'+item.sourceId+(item.variantId?'/'+item.variantId:'')}>查看稿件</a>
         <button className={button} onClick={async()=>{
@@ -163,6 +172,6 @@ function Panel({ accountId, generation, dirty, setDirty }:{ accountId:string;gen
       </div>
     </section>)}
     {!!box.history.length && <details><summary>群通知回执</summary>{box.history.map(row=>
-      <p key={row.id}>{row.at.slice(0,16).replace('T',' ')} · {names[row.kind]} · {row.success?'机器人已接收':'待核实，未自动重发'}</p>)}</details>}
+      <p key={row.id}>{new Date(row.at).toLocaleString('zh-CN')} · {names[row.kind]} · {row.success?'机器人已接收':'待核实，未自动重发'}</p>)}</details>}
   </>
 }

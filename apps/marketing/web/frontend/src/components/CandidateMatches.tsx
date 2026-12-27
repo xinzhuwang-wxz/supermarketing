@@ -1,3 +1,5 @@
+import { YuanInput } from './YuanInput'
+import { formatFen, parseYuan, yuanText } from '../lib/money'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CampaignReturn } from './campaignReturn'
 import type { PlanningAccount } from './planningAccount'
@@ -6,12 +8,39 @@ import { request } from '../lib/api'
 import { recheckAssets, type CaptureTrace } from './MatrixOperations'
 import { discoveryFilter } from './discovery'
 import { orderAccounts } from './signalView'
+import { accountCaption } from './planningAccount'
+import type { Overview } from '../lib/accountOverview'
 import { accountChoices } from './accountChoices'
 import './MatrixOperations.css'
 
-const names: Record<string,string> = { eligible: '可选', missing_material: '缺材料', hard_excluded: '硬约束排除',
-  unsuitable: '不适合', deferred_budget: '预算延期', not_evaluated: '未深评', out_of_scope: '本次范围外' }
-type Account = { bindingGeneration?: number; accountId: string; displayName: string; platform: string }
+const names: Record<string,string> = { eligible: '可选', missing_material: '缺材料', hard_excluded: '不符合要求',
+  unsuitable: '不适合', deferred_budget: '预算延期', not_evaluated: '未评估', out_of_scope: '本次范围外' }
+type Account = {
+  bindingGeneration?: number
+  accountId: string
+  displayName: string
+  platform: string
+  bound: boolean
+  overview?: Overview
+}
+
+function candidateLabels(accounts: Account[]) {
+  const duplicates = new Map<string,number>()
+  const named = accounts.map(row => {
+    duplicates.set(row.displayName, (duplicates.get(row.displayName) ?? 0) + 1)
+    const profile = row.overview
+    const hint = profile?.positioning || profile?.brand || profile?.group ||
+      (profile ? '账号包 v' + profile.version : '未设账号包')
+    return [accountCaption(row), hint, row.bound ? '已绑定' : '未绑定'].join(' · ')
+  })
+  const counts = new Map<string,number>()
+  for (const name of named) counts.set(name, (counts.get(name) ?? 0) + 1)
+  return new Map(accountChoices(accounts).map(({ account, label }, index) => {
+    const duplicate = (duplicates.get(account.displayName) ?? 0) > 1
+    const display = !duplicate || counts.get(named[index]) !== 1 ? label : named[index]
+    return [account.accountId, display]
+  }))
+}
 type Asset = { id: string; name: string; sku: string; variant: string; version: number; revoked: number }
 type Decision = {
   account: string
@@ -102,17 +131,19 @@ export default function CandidateMatches({ opportunity, targetWork, targetRun, n
   const [busy,setBusy] = useState(false)
   const [error, setError] = useState('')
   const run = runs.find(r => r.id === chosen) ?? runs[0]
+  const display = candidateLabels(accounts)
   const matchesQuery = discoveryFilter(search)
-  const matches = orderAccounts(run?.decisions.filter(d => matchesQuery(d.name, names[d.effective], d.reason, d.account)) ?? [], active)
+  const matches = orderAccounts(run?.decisions.filter(d =>
+    matchesQuery(d.name, names[d.effective], d.reason, d.account, display.get(d.account))) ?? [], active)
   const reload = useCallback(async () => {
     const generation = ++epoch.current
-    const [a,b,c] = await Promise.all([request<{ accounts: Account[]; active: string | null }>('/api/operating-accounts'),
+    const [a,b,c] = await Promise.all([request<{ accounts: Account[]; active: string | null }>('/api/operating-accounts?overview=true'),
       request<{ assets: Asset[] }>('/api/sku-library'), request<Run[]>(base)])
     if (generation !== epoch.current) return
     const current = a.accounts.find(item => item.accountId === a.active)
     if ((a.active ?? undefined) !== owner?.accountId || current?.bindingGeneration !== owner?.bindingGeneration) {
       navigation.candidates.delete(key)
-      throw new Error('账号或绑定已变化，请重新打开信号。')
+      throw new Error('账号或权限已变化，请重新打开线索。')
     }
     const saved = navigation.candidates.get(key)
     if (saved && initial.current) {
@@ -157,7 +188,7 @@ export default function CandidateMatches({ opportunity, targetWork, targetRun, n
       const assets = recheckAssets(original, traces.filter(t => t.shot.campaignId === inputs.campaign), available)
       setTab('conditions')
       setPreset({ inputs, account, assets, key: epoch.current })
-      const name = accounts.find(a => a.accountId === account)?.displayName ?? account
+      const name = display.get(account) ?? '所选账号'
       setNotice('仅复评 ' + name + '，请核对素材和预算后运行匹配' +
         (inputs.restrictedMaterials || original.some(id => !available.has(id)) ? '。已移除当前不可用的原素材' : ''))
     }).finally(() => window.requestAnimationFrame(() => form.current?.querySelector('input')?.focus()))
@@ -171,21 +202,24 @@ export default function CandidateMatches({ opportunity, targetWork, targetRun, n
     const r = await request<Run>(path, { method: 'POST', headers: { 'Content-Type':'application/json' }, body: JSON.stringify(body) })
     await reload(); setChosen(r.id); setSearch('')
   }
+  const material = (id: string, position: number) => assets.find(item => item.id === id)?.name || '素材 ' + (position + 1)
   const view = run ? tab : 'conditions'
-  const options = accountChoices(accounts).map(({ account:a, label }) => <option key={a.accountId} value={a.accountId}>{label}{a.accountId === active ? ' · 当前账号' : ''}</option>)
+  const options = accounts.map(a => <option key={a.accountId} value={a.accountId}>
+    {display.get(a.accountId)}{a.accountId === active ? ' · 当前账号' : ''}
+  </option>)
   const controls = <div className="signal-tools">
     <div className="discovery-segments" role="group" aria-label="匹配与分配">
       <button aria-pressed={view==='conditions'} disabled={busy} onClick={() => setTab('conditions')}>匹配条件</button>
       <button aria-pressed={view==='candidates'} disabled={!run || busy} onClick={() => setTab('candidates')}>查看候选账号</button>
-      <button aria-pressed={view==='assignment'} disabled={!run || busy} onClick={() => setTab('assignment')}>分配逐号工作</button>
+      <button aria-pressed={view==='assignment'} disabled={!run || busy} onClick={() => setTab('assignment')}>分配任务</button>
     </div>
     {runs.length > 0 && <label>查看匹配版本<select value={run.id} disabled={busy} onChange={(e) => {
       setChosen(e.target.value); setExpanded(''); setSearch(''); setBasis(false); setEvidence(false)
     }}>
-      {runs.map((r,i) => <option key={r.id} value={r.id}>v{runs.length-i} · {r.inputs.topic || r.inputs.sku || '按信号匹配'}</option>)}
+      {runs.map((r,i) => <option key={r.id} value={r.id}>v{runs.length-i} · {r.inputs.topic || r.inputs.sku || '按线索匹配'}</option>)}
     </select></label>}
   </div>
-  return <section className="candidate-matches" aria-label="候选匹配与逐号分配">
+  return <section className="candidate-matches" aria-label="候选账号与分工">
     {ready && controls}
     {!ready && !error && <p role="status">正在读取候选账号…</p>}
     {error && <p role="alert">{error} <button className="sm-btn" disabled={busy} onClick={() => void execute(reload)}>刷新匹配记录</button></p>}
@@ -194,70 +228,82 @@ export default function CandidateMatches({ opportunity, targetWork, targetRun, n
       e.preventDefault(); const f = new FormData(e.currentTarget)
       void execute(async () => {
         await save(base, { topic: f.get('topic'), audience:f.get('audience'), sku:f.get('sku'), assets:f.getAll('asset'),
-          focus:f.getAll('focus'), expand:f.getAll('expand'), k:Number(f.get('k')), budget_cents:Number(f.get('budget')) })
+          focus:f.getAll('focus'), expand:f.getAll('expand'), k:Number(f.get('k')), budget_cents:parseYuan(String(f.get('budget'))) })
         setTab('candidates'); setNotice('候选判断已保存')
       })
-    }}><fieldset className="signal-fields" disabled={busy}><legend>候选召回条件</legend>
+    }}><fieldset className="signal-fields" disabled={busy}><legend>匹配条件</legend>
         <details className="signal-wide"><summary>素材与主题规则</summary>
           <p>在账号包图文规则中填写「必需素材：镜头名称」，在反例中填写「禁区：禁止主题」，多项用分号分隔。</p>
         </details>
         <label>匹配主题 <input name="topic" defaultValue={preset?.inputs.topic} /></label><label>目标 SKU <input name="sku" defaultValue={preset?.inputs.sku} /></label>
-        <label>受众线索 <input name="audience" defaultValue={preset?.inputs.audience} /></label><label>深评名额 <input required name="k" type="number" min="0" max="1000" defaultValue={preset?.inputs.k ?? 12} /></label>
-        <label>可用预算（分） <input required name="budget" type="number" min="0" defaultValue={preset?.inputs.budget_cents ?? 0} /></label>
+        <label>受众线索 <input name="audience" defaultValue={preset?.inputs.audience} /></label><label>评估账号上限 <input
+          required name="k" type="number" min="0" max="1000" defaultValue={preset?.inputs.k ?? 12} /></label>
+        <label>可用预算（元） <YuanInput required name="budget" defaultValue={yuanText(preset?.inputs.budget_cents)} /></label>
         <label>可取用原件 <select name="asset" multiple defaultValue={preset?.assets}>{assets.map(a => <option key={a.id} value={a.id} disabled={!!a.revoked}>
-          {a.name} · {a.sku} · v{a.version} · {a.id.slice(0,8)}{a.revoked ? ' 已撤权' : ''}</option>)}</select></label>
+          {a.name} · {a.sku} · v{a.version}{a.variant && ' · ' + a.variant}{a.revoked ? ' 已撤权' : ''}</option>)}</select></label>
         <label>仅复评所选账号 <select name="focus" multiple defaultValue={preset ? [preset.account] : []} required={!!preset}>{options}</select></label>
-        <label>人工扩大候选 <select name="expand" multiple defaultValue={preset?.inputs.expand?.filter(id => id === preset.account)}>{options}</select></label>
+        <label>额外纳入的账号 <select name="expand" multiple
+          defaultValue={preset?.inputs.expand?.filter(id => id === preset.account)}>{options}</select></label>
         {preset && <button type="button" className="btn btn-sm" onClick={() => {setPreset(undefined);setNotice('')}}>清空复评条件</button>}
         <button className="sm-btn sm-btn--primary">运行候选匹配</button>
       </fieldset></form>}
     {run && <>
       <details className="signal-history" open={basis}>
         <summary onClick={(e) => { e.preventDefault(); setBasis(!basis) }}
-        >信号 v{run.inputs.signal_revision} · 有效预算 {run.inputs.effective_budget_cents} 分 · 查看匹配依据</summary>
-        <p>匹配 {run.id} · {run.strategy}</p>
-        <p>依据简报 v{run.inputs.brief_version ?? 1} · 机会决定 {run.inputs.decisionRevision || '初始'} · 信号 v{run.inputs.signal_revision}</p>
-        <p>素材版本 {run.inputs.assets.map(a => a.id.slice(0,8)+' v'+a.version+'（事实 v'+a.fact_version+'，'+(a.allowed?'可制作':'不可制作')+'）').join('、') || '无'}</p>
+        >线索 v{run.inputs.signal_revision} · 可用预算 {formatFen(run.inputs.effective_budget_cents)} · 查看匹配依据</summary>
+        <details><summary>核对匹配记录</summary>{run.id} · {run.strategy}</details>
+        <p>依据简报 v{run.inputs.brief_version ?? 1} · 机会决定 {run.inputs.decisionRevision || '初始'} · 线索 v{run.inputs.signal_revision}</p>
+        <p>素材版本 {run.inputs.assets.map((a,i) =>
+          material(a.id,i)+' v'+a.version+'（事实 v'+a.fact_version+'，'+(a.allowed?'可制作':'不可制作')+'）').join('、') || '无'}</p>
       </details>
       {run.inputs.restrictedMaterials && <p>部分素材受限，仅显示当前账号可查看的版本。</p>}
       <div hidden={view!=='assignment'}>
-        <WorkAllocation key={JSON.stringify([run.id,target])} opportunity={opportunity} run={run.id} accounts={run.decisions}
+        <WorkAllocation key={JSON.stringify([run.id,target])} opportunity={opportunity} run={run.id} accounts={run.decisions.map(d => ({
+          ...d, name:display.get(d.account) || d.name,
+        }))}
           active={active} visible={view==='assignment'} targetWork={targetWork} targetRun={targetRun} prepare={prepare} matching={busy}
           signal={run.inputs.signal} campaign={run.inputs.campaign} />
       </div>
       <div hidden={view!=='candidates'}>
-        {run.decisions.every(d => d.effective !== 'eligible') && <p>当前无可选账号，逐号原因见下方。</p>}
+        {run.decisions.every(d => d.effective !== 'eligible') && <p>没有符合条件的账号。展开账号查看原因。</p>}
         <label>查找候选账号 <input className="sm-field" type="search" value={search}
           placeholder="账号、状态或原因" onChange={e=>setSearch(e.target.value)}/></label>
         <p>{matches.length} / {run.decisions.length} 个账号 · 本轮可选 {run.decisions.filter(d=>d.effective==='eligible').length}
           {' '}· 缺材料 {run.decisions.filter(d=>d.effective==='missing_material').length}
-          {' '}· 硬约束排除 {run.decisions.filter(d=>d.effective==='hard_excluded').length}</p>
+          {' '}· 不符合要求 {run.decisions.filter(d=>d.effective==='hard_excluded').length}</p>
         {!matches.length && <p>没有匹配的账号 <button className="sm-btn" onClick={() => setSearch('')}>清除筛选</button></p>}
         {orderAccounts(run.decisions, active).map(d => <section key={d.account} data-candidate={d.account} hidden={!matches.includes(d)}>
           <button ref={expanded === d.account ? row : null} className="signal-row" aria-expanded={expanded === d.account}
             onClick={() => { setExpanded(expanded === d.account ? '' : d.account); setEvidence(false) }}>
-            <span>{d.name}{active === d.account && ' · 当前账号'}</span>
-            <small>{names[d.effective]} · 包 v{d.package_version}</small>
+            <span>{display.get(d.account) || d.name}{active === d.account && ' · 当前账号'}</span>
+            <small>{names[d.effective]}
+              {d.package_version > 0 && !display.get(d.account)?.includes('账号包 v'+d.package_version) &&
+                ' · 账号包 v' + d.package_version}</small>
           </button>
           <div hidden={expanded !== d.account}>
-            {d.revision>0 && <p>原判断 · {names[d.status]} → 当前 · {names[d.effective]}</p>}
-            <p>{d.cold_start ? '冷启动 · ' : ''}{d.recalled?'已召回':'未召回'} · {d.evaluated?'已深评':'未深评'} · {d.reason}</p>
+            {d.revision>0 && d.status !== d.effective && <p>原判断 · {names[d.status]} → 当前 · {names[d.effective]}</p>}
+            <p>{d.cold_start ? '新账号 · ' : ''}{d.recalled?'已入选':'未入选'} · {d.evaluated?'已评估':'未评估'} · {d.reason}</p>
             <details open={expanded === d.account && evidence}>
               <summary onClick={(e) => { e.preventDefault(); setEvidence(!evidence) }}>查看账号依据</summary>
-              {d.asset_refs && <p>本号可用素材 {d.asset_refs.map(a => a.id.slice(0,8)+' v'+a.version+(a.whole?' 整件':' 限片段 '+a.fragments.join(','))).join('、') || '无'}</p>}
-              <p>召回来源 {d.sources.join('、') || '无'} · {d.privateEvidence ? '切换至本号查看匹配证据和反例' :
+              {d.asset_refs && <p>该账号可用素材 {d.asset_refs.map((a,i) =>
+                material(a.id,i)+' v'+a.version+(a.whole?' 整件':' 限片段 '+a.fragments.join(','))).join('、') || '无'}</p>}
+              <p>入选依据 {d.sources.join('、') || '无'} · {d.privateEvidence ? '切换至本号查看匹配证据和反例' :
                 <>证据 {d.evidence.join('；') || '无匹配'} · 反例 {d.counterexamples.join('、') || '无命中'}</>}</p>
             </details>
             {d.status !== 'out_of_scope' && <button type="button" className="btn btn-sm" disabled={busy}
-              onClick={() => void prepare(run.id, d.account, null)}>带入本号复评条件</button>}
+              onClick={() => void prepare(run.id, d.account, null)}>用此账号重新评估</button>}
             {!['hard_excluded','out_of_scope'].includes(d.status) && <form onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget)
               void execute(async () => { await save(base+'/'+run.id+'/'+d.account+'/correct', {
                 expected:d.revision, disposition:f.get('disposition'), reason:f.get('reason') }); setNotice('该账号的纠正已保存') })
-            }}><fieldset className="signal-fields" disabled={busy}><label>纠正判断 <select name="disposition" defaultValue={d.effective}>
-                {['eligible','missing_material','unsuitable','deferred_budget'].filter(s => s !== 'eligible' ||
+            }}><fieldset className="signal-fields" disabled={busy}><label>调整判断
+                <select className="sm-field" name="disposition" defaultValue={d.effective}>
+                  {['eligible','missing_material','unsuitable','deferred_budget'].filter(s => s !== 'eligible' ||
             (d.evaluated && d.status !== 'missing_material' && run.inputs.effective_budget_cents > 0)).map(s => <option key={s} value={s}>{names[s]}</option>)}</select></label>
-              <label>纠正理由 <input name="reason" required /></label><button className="btn btn-sm">保存账号纠正</button></fieldset></form>}
-            {d.history.map(h => <p key={h.revision}>纠正 v{h.revision} · {names[h.disposition]} · {h.reason}</p>)}
+              <label>调整原因 <input className="sm-field" name="reason" required />
+              </label><button className="btn btn-sm">保存调整</button></fieldset></form>}
+            {d.history.length > 0 && <details><summary>查看调整记录 · {d.history.length}</summary>
+              {d.history.map(h => <p key={h.revision}>第 {h.revision} 次调整 · {names[h.disposition]} · {h.reason}</p>)}
+            </details>}
           </div>
         </section>)}
       </div>

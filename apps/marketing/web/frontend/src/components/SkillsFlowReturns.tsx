@@ -15,7 +15,13 @@ const rows = (value:unknown):Fields[] => Array.isArray(value)
 const field = (value:unknown):Fields => rows([value])[0] || {}
 const lines = (value:unknown):string[] => Array.isArray(value) ? value.filter(x => typeof x === 'string') : []
 
-function Evidence({story}:{story:Fields}) {
+function reasonText(review:Fields) {
+  const reason=returnReason(review)
+  if(!reason.startsWith('待补件'))return reason
+  return reason.replaceAll('图片数（body）','正文图数量').replaceAll('图片数（cover）','封面图数量')
+}
+
+function Evidence({ story }:{ story:Fields }) {
   const sources = rows(story.sources)
   return <details>
     <summary>核对原始材料 · {sources.length} 条</summary>
@@ -29,7 +35,7 @@ function Evidence({story}:{story:Fields}) {
   </details>
 }
 
-function Reasons({review}:{review:Fields}) {
+function Reasons({ review }:{ review:Fields }) {
   const checks = rows(review.findings)
   const issues = rows(review.issues)
   return <>
@@ -45,15 +51,17 @@ function Reasons({review}:{review:Fields}) {
   </>
 }
 
-export default function SkillsFlowReturns({run,repair,busy}:{
-  run:Run; repair:(data:Fields)=>void; busy:boolean
+export default function SkillsFlowReturns({ run,repair,busy }:{
+  run:Run
+  repair:(data:Fields)=>void
+  busy:boolean
 }) {
   const owner = useContext(FlowDraftScope)
   const [openHistory, setOpenHistory] = useState<Record<string, boolean>>({})
   const waiting = run.steps.find(s => s.waitId && s.waitId === run.waitId && s.status === 'waiting')
   const packet = field(waiting?.inputs.editorial)
   const receipt = waiting?.inputs.editorialRef
-  const current = owner?.accountId === run.accountId && owner.generation === (run as Run & {bindingGeneration?:number}).bindingGeneration
+  const current = owner?.accountId === run.accountId && owner.generation === (run as Run & { bindingGeneration?:number }).bindingGeneration
   const liveReview = !run.trial && packet.stage === 'review' && field(packet.config).method === 'article'
   const steps = run.steps.filter(s => s.status === 'completed' && s.flowId === run.flowId)
   const previous = (kind:string) => field(steps.findLast(s => run.snapshot.nodes?.[s.nodeId]?.kind === kind)?.output?.editorial)
@@ -86,7 +94,7 @@ export default function SkillsFlowReturns({run,repair,busy}:{
       return <article key={storage?.digest || i} className="sf-story">
         <h4>{scalarText(draft.title) || scalarText(story.topic) || '第 '+(i+1)+' 篇'}</h4>
         {record && <small>原审稿 · 第 {history.length} 版</small>}
-        {record ? <p>退回原因 · {returnReason(reason)}</p> : <Reasons review={last ? reason : {reason:row.reason}}/>}
+        {record ? <p>退回原因 · {reasonText(reason)}</p> : <Reasons review={last ? reason : { reason:row.reason }}/>}
         {record && <ReturnImages record={record} review={reason} revision={history.length}/>}
         {storage && Array.isArray(draft.paragraphs) && draft.paragraphs.length > 0 &&
           draft.paragraphs.every(line=>typeof line==='string') && Array.isArray(story.sources) &&
@@ -100,7 +108,7 @@ export default function SkillsFlowReturns({run,repair,busy}:{
         {reason.generationReport ? <RequirementsCheck {...(reason as GenerationResult)}
           label={record ? '原交稿检查（只读）' : '交稿检查'} defaultOpen={false}/> : null}
         <Evidence story={story}/>
-        <details onToggle={e => {
+        <details onToggle={(e) => {
           const open = e.currentTarget.open
           if (storage) setOpenHistory(current => ({ ...current, [storage.digest!]: open }))
         }}>

@@ -268,3 +268,15 @@
 .pack-form .package-requirements .req-filter { align-items: center; margin-block: 14px; color: var(--text-secondary); font-size: 13px; }
 .pack-form .req-filter label { display: flex; align-items: center; gap: 12px; margin: 0; }
 .pack-form .req-filter select { margin-top: 0; width: auto; }
+
+.pack-form .package-requirements details.req-item { padding-block: 4px; margin-block: 0; }
+.pack-form .package-requirements details.req-item[open] { padding-bottom: 18px; }
+.pack-form .req-item > summary { gap: 12px; padding-block: 12px; }
+.pack-form .req-item > summary > span:first-of-type { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pack-form .req-item > summary small { display: block; color: var(--text-secondary); margin-top: 4px; font-size: 13px; }
+.pack-form .req-item > summary strong { font-weight: 500; color: var(--text); }
+.pack-form .req-item > summary .req-mode { white-space: nowrap; }
+@media (min-width: 851px) {
+  .profile-page:has(.pack-form) { padding-bottom: 0; }
+  .profile-page .package-workspace { padding-bottom: 32px; }
+}

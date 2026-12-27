@@ -3,7 +3,7 @@ import type { AccountAnalytics, AnalyticsArticle, WechatCount, WechatPeriod, Wec
 import './WechatAnalytics.css'
 
 const windows = [['day', '昨日'], ['week', '7 日'], ['month', '30 日'], ['year', '365 日']] as const
-const labels = {read_uv: '阅读人数', share_uv: '分享人数', read_pv: '阅读次数', share_pv: '分享次数'}
+const labels = { read_uv: '阅读人数', share_uv: '分享人数', read_pv: '阅读次数', share_pv: '分享次数' }
 const number = (n?: number | null) => n == null ? '缺数据' : n.toLocaleString('zh-CN')
 
 function Articles({ articles, period }: { articles: AnalyticsArticle[]; period: WechatPeriod }) {
@@ -15,8 +15,9 @@ function Articles({ articles, period }: { articles: AnalyticsArticle[]; period: 
     const id = article.articleId || (article.messageId && article.index ? article.messageId + '-' + article.index : '')
     return <li key={index}>
       {/^https?:\/\//i.test(article.url) ? <a href={article.url} target="_blank" rel="noreferrer">{title} ↗</a> : title}
-      <p>{[day, id && '文章 ' + id, hint].filter(Boolean).join(' · ')}</p>
+      <p>{[day, hint].filter(Boolean).join(' · ')}</p>
       <div>{article.stat || '未提供列表计数'}</div>
+      {id&&<details><summary>文章编号</summary>{id}</details>}
     </li>
   })}</ol>
 }
@@ -27,7 +28,7 @@ function Days({ data, period, fields }: { data: AccountAnalytics; period: Wechat
   return <div className="wx-days">
     <table className="insight-table" aria-label="北京时间每日账号合计">
       <thead><tr><th>日期</th>{fields.map(field => <th key={field}>{labels[field]}</th>)}</tr></thead>
-      <tbody>{Array.from({length: period.days}, (_, i) => {
+      <tbody>{Array.from({ length: period.days }, (_, i) => {
         const date = new Date(start + i * 86400000).toISOString().slice(0, 10)
         return <tr key={date}><th scope="row">{date}</th>
           {fields.map(field => <td key={field}>{number(byDate.get(date)?.[field])}</td>)}
@@ -51,7 +52,7 @@ export default function WechatAnalytics({ data }: { data: AccountAnalytics }) {
     <h4>{data.nickname || data.name}</h4>
     {data.warning && <p role="status">{data.warning}</p>}
     <p>粉丝 {number(data.followers)} · 已发表记录 {number(data.posts)}
-      {data.fetched_at ? ' · 采集于 ' + new Date(data.fetched_at * 1000).toLocaleString('zh-CN', {timeZone: 'Asia/Shanghai'}) : ''}
+      {data.fetched_at ? ' · 采集于 ' + new Date(data.fetched_at * 1000).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) : ''}
     </p>
     <div className="insight-windows" role="group" aria-label="公众号统计天数">
       {windows.map(([key, label]) => <button key={key} type="button" aria-pressed={selected === key}
@@ -73,9 +74,9 @@ export default function WechatAnalytics({ data }: { data: AccountAnalytics }) {
       {showDays && <Days data={data} period={period} fields={metrics.flatMap(m => m.key === 'days' ? [] : [m.key])}/>}
     </details>
     <details>
-      <summary>粉丝快照对比与发表记录</summary>
+      <summary>粉丝变化与发表记录</summary>
       {([['较上次', previous], ['较 ' + period.days + ' 天前', baseline]] as const).map(([key, snapshot]) => {
-        return <p key={key}>{key} · {snapshot?.followers == null ? '无可比较快照'
+        return <p key={key}>{key} · {snapshot?.followers == null ? '缺少历史数据'
           : '相隔 ' + snapshot.since_days + ' 天，粉丝净变化 ' + number(snapshot.followers)}</p>
       })}
       {data.publish_metrics?.map(m => <p key={m.label}>{m.label} · {number(m.value)}</p>)}

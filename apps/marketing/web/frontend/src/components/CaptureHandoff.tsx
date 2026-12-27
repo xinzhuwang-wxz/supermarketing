@@ -1,11 +1,11 @@
-import {useState} from 'react'
-import {request} from '../lib/api'
-import {workStates,type WorkChoice} from './MatrixOperations'
+import { useState } from 'react'
+import { request } from '../lib/api'
+import { workStates,type WorkChoice } from './MatrixOperations'
 import './CaptureHandoff.css'
 
-import {handoffState,type Trace} from './captureHandoffState'
+import { handoffState,type Trace } from './captureHandoffState'
 
-export default function CaptureHandoff({works,openShot}:{works:WorkChoice[];openShot:(shot:string)=>void}){
+export default function CaptureHandoff({ works,openShot }:{ works:WorkChoice[];openShot:(shot:string)=>void }){
   const [work,setWork]=useState('')
   const [rows,setRows]=useState<Trace[]>()
   const [busy,setBusy]=useState(false)
@@ -21,20 +21,20 @@ export default function CaptureHandoff({works,openShot}:{works:WorkChoice[];open
     }catch(e){setError(e instanceof Error?e.message:String(e))}
     finally{setBusy(false)}
   }
-  const history=(rows||[]).map(row=>{
+  const history=(rows||[]).map((row)=>{
     const accepted=row.receipts.find(r=>r.semanticPass)
-    return {...row,accepted,delivery:accepted?.deliveries.find(d=>d.work===work)}
+    return { ...row,accepted,delivery:accepted?.deliveries.find(d=>d.work===work) }
   })
   const waiting=history.filter(r=>r.accepted&&(!r.delivery||['waiting','rights_denied','expired'].includes(r.delivery.status)))
-  return <section className="handoff-check" aria-label="按受益工作查回交接">
+  return <details className="handoff-check"><summary>查回验收与交接</summary>
     <div className="handoff-controls">
-      <label>查回验收与交接
-        <select className="sm-field" aria-label="查回受益工作" disabled={busy} value={work} onChange={e=>{
+      <label>关联任务
+        <select className="sm-field" aria-label="查回关联任务" disabled={busy} value={work} onChange={(e)=>{
           setWork(e.target.value);setRows(undefined);setError('');setPending(false)
         }}>
-          <option value="">选择本号受益工作</option>
-          {works.map(w=><option key={w.id} value={w.id}>{w.title} · {workStates[w.state||'']||'状态待核'}
-            {works.filter(x=>x.title===w.title).length>1?' · '+w.id.slice(0,8):''}</option>)}
+          <option value="">选择本号任务</option>
+          {works.map((w,i)=><option key={w.id} value={w.id}>{w.title} · {workStates[w.state||'']||'状态待核'}
+            {works.filter(x=>x.title===w.title).length>1?' · 第 '+(i+1)+' 项':''}</option>)}
         </select>
       </label>
       <button className="sm-btn" type="button" disabled={busy||!selected} onClick={()=>void trace()}>{busy?'正在查回…':'查回原记录'}</button>
@@ -48,12 +48,12 @@ export default function CaptureHandoff({works,openShot}:{works:WorkChoice[];open
       </div>
       {!history.length&&<p>该工作尚未关联拍摄单。</p>}
       {!!history.length&&pending&&!waiting.length&&<p>已验收镜头没有待核对的交接。</p>}
-      {(pending?waiting:history).map(({shot,accepted,delivery,receipts})=><div key={shot.shotId} className="handoff-row">
+      {(pending?waiting:history).map(({ shot,accepted,delivery,receipts })=><div key={shot.shotId} className="handoff-row">
         <div><strong>{shot.action}</strong>
           <p>{accepted? (accepted.simulation?'演练 · ':'')+handoffState(accepted,work):receipts.length?'需补拍':'待回传'}
             {delivery&&' · '+delivery.reason}</p></div>
         <button className="sm-btn" type="button" onClick={()=>openShot(shot.shotId)}>核对镜头</button>
       </div>)}
     </>}
-  </section>
+  </details>
 }

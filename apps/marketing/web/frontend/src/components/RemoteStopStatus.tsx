@@ -1,19 +1,22 @@
 export type RemoteStop = {
-  reason: string;
-  cancelRequestId?: string | null;
+  reason: string
+  cancelRequestId?: string | null
   channelAcknowledgement?: {
-    status: 'request_received' | 'original_not_found';
-    remoteStopped: null;
-  } | null;
-};
+    status: 'request_received' | 'original_not_found'
+    remoteStopped: null
+  } | null
+}
 
 export default function RemoteStopStatus({ stop }: { stop: RemoteStop }) {
-  const status = stop.channelAcknowledgement?.status;
+  const status = stop.channelAcknowledgement?.status
   return <>
-    <p>远端停止待核查 · {stop.reason}</p>
-    {stop.cancelRequestId && <p>原取消请求 {stop.cancelRequestId}</p>}
+    <p>停止结果待核查</p>
+    <details><summary>查看取消记录</summary>
+      <p>{stop.reason}</p>
+      {stop.cancelRequestId && <code>{stop.cancelRequestId}</code>}
+    </details>
     <p>取消回执 · {status === 'request_received' ? '渠道已收到取消请求'
       : status === 'original_not_found' ? '渠道尚未找到原作业' : '待核回原渠道回执'}</p>
-    <p>远端停止仍未确认</p>
-  </>;
+    <p>请在原渠道核对是否已停止，避免重复提交</p>
+  </>
 }

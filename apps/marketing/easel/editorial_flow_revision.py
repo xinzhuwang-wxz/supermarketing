@@ -123,11 +123,16 @@ def _changed(row, body):
     return draft
 
 
-def validate_confirmation(service, run, step, reviews=None):
+def validate_confirmation(service, run, step, reviews=None, approved_only=None):
     packet = step["inputs"].get("editorial")
     if not isinstance(packet, dict) or packet.get("stage") != "review":
         return
-    require(not packet.get("needsRevision"), "还有退修稿，须通过复审后再确认", 409)
+    if packet.get("needsRevision"):
+        require(
+            approved_only is True and packet.get("approved") and run["source"] == "ui" and not run["trial"],
+            "还有退修稿，请选择仅交合格稿或先完成复审",
+            409,
+        )
     if (
         run["trial"]
         or run["source"] not in ("ui", "schedule")

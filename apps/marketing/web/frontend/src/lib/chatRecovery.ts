@@ -55,6 +55,7 @@ function isChatMessage(value: unknown): value is ChatMessage {
   return isRecord(value) && (value.role === 'user' || value.role === 'assistant')
     && isString(value.content) && optional(value.agentContent, isString)
     && optional(value.uncertain, isBoolean)
+    && optional(value.stopReviewPending, isBoolean)
     && optional(value.failedRetryTurnId, isSessionId)
     && optional(value.turnId, isSessionId)
     && optional(value.generationTurnId, isSessionId)

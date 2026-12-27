@@ -1,3 +1,4 @@
+import { libraryError } from './libraryModel'
 import AudioDesk from './AudioDesk'
 import EpisodeDesk from './EpisodeDesk'
 import { FigureEditor, FigureResult, type Explanation } from './PaperFigure'
@@ -8,21 +9,29 @@ import { useWorkspaceScope } from '../lib/workspaceScope'
 const endpoint = '/api/media-tasks/production'
 type FileRef = { path: string; sha256: string; current?: boolean; mediaTasks?: { id: string; provider: string }[] }
 type RecordItem = {
-  id: string; label: string; input: FileRef; output: FileRef; method: string
+  id: string
+  label: string
+  input: FileRef
+  output: FileRef
+  method: string
   operation: string
   owner: { accountId?: string; bindingGeneration?: number }
   explanation?: Explanation
   parameters: Record<string, string | number>
 }
 type Plan = {
-  history: RecordItem[]; revision: string
+  history: RecordItem[]
+  revision: string
   actions: { id: string; label: string }[]
 }
 type SourceTask = { id: string; files: string[]; provider: string; project: string; status: string }
 
 export default function MediaProduction({ file, onFile, onProject, onTask, player }: {
   player: () => HTMLMediaElement | null
-  file: OutputNode; onFile: (path: string) => Promise<void>; onProject: () => void; onTask: (id: string) => void
+  file: OutputNode
+  onFile: (path: string) => Promise<void>
+  onProject: () => void
+  onTask: (id: string) => void
 }) {
   const workspaceScope = useWorkspaceScope()
   const [plan, setPlan] = useState<Plan>()
@@ -51,13 +60,13 @@ export default function MediaProduction({ file, onFile, onProject, onTask, playe
     const controller = new AbortController()
     active.current = true
     const { signal } = controller
-    request<Plan>(endpoint + '?path=' + encodeURIComponent(file.path), { signal }).then(result => {
+    request<Plan>(endpoint + '?path=' + encodeURIComponent(file.path), { signal }).then((result) => {
       if (signal.aborted) return
       if (file.deleteRevision && file.deleteRevision !== result.revision) throw new Error('预览版本已变化，请刷新内容库后重新打开。')
       setPlan(result)
       setSelected(result.actions[0]?.id ?? '')
-    }).catch(reason => { if (!signal.aborted) setError(String(reason)) })
-    request<{ items: SourceTask[] }>('/api/media-tasks', { signal }).then(result => {
+    }).catch((reason) => { if (!signal.aborted) setError(libraryError(reason)) })
+    request<{ items: SourceTask[] }>('/api/media-tasks', { signal }).then((result) => {
       if (!signal.aborted) setTasks(result.items.filter(task => task.files.includes(file.path)))
     }).catch(() => { if (!signal.aborted) setError('暂时无法读取原媒体任务，请刷新后核对。') })
     return () => { active.current = false; controller.abort() }
@@ -68,7 +77,7 @@ export default function MediaProduction({ file, onFile, onProject, onTask, playe
   async function show(path: string) {
     setBusy(true)
     try { await onFile(path) }
-    catch (reason) { setError(String(reason)) }
+    catch (reason) { setError(libraryError(reason)) }
     finally { setBusy(false) }
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -106,25 +115,30 @@ export default function MediaProduction({ file, onFile, onProject, onTask, playe
     } catch (reason) { setError(reason instanceof Error ? reason.message : '尚未确认结果，请按原条件重试。') }
     finally { setBusy(false) }
   }
-  return <section className="library-production" aria-label="制作来源与续作">
-    <h3 className="sm-section-title">制作来源与续作</h3>
+  return <section className="library-production" aria-label="制作与版本">
+    <h3 className="sm-section-title">制作与版本</h3>
     <div className="production-links">
       {file.path.includes('/') && <button className="sm-btn" type="button" disabled={busy} onClick={onProject}>打开所在项目</button>}
-      {tasks.map(task => <button className="sm-btn" type="button" disabled={busy} key={task.id}
-        onClick={() => onTask(task.id)}>原媒体任务 · {task.provider} · {task.id.slice(0,8)}</button>)}
+      {tasks.map((task,i) => <button className="sm-btn" type="button" disabled={busy} key={task.id}
+        onClick={() => onTask(task.id)}>查看原媒体任务 {i+1}</button>)}
     </div>
     {plan && /\.(mp4|mov|m4v|webm|mkv)$/i.test(file.path) && <EpisodeDesk file={file} onFile={onFile} />}
     {file.kind === 'audio' && plan && workspaceScope !== 'local' && <AudioDesk
       key={workspaceScope + plan.revision} path={file.path} version={plan.revision} player={player}
       onSaved={() => setReload(old => old+1)} />}
     {!plan && !error && <p role="status">核对输入版本…</p>}
-    {action && <form onSubmit={submit}>
-      <label>继续制作<select className="sm-field" value={selected} disabled={busy} onChange={event => { setSelected(event.target.value); setRangeError('') }}>
+    {action && <form className="production-action" onSubmit={submit}>
+      <label>制作方式<select className="sm-field" value={selected} disabled={busy}
+        onChange={(event) => { setSelected(event.target.value); setRangeError('') }}>
         {plan?.actions.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
       </select></label>
       {['frame','audio','clip'].includes(selected) && <label>起点（秒）<input className="sm-field" type="number" required ref={start} name="start" min="0" step="0.001" defaultValue={0} /></label>}
-      {['audio','clip'].includes(selected) && <label>终点（秒，单段最长 120 秒）<input className="sm-field" type="number" required ref={end} name="end" min="0.001" step="0.001" defaultValue={8} /></label>}
-      {figure && page && <FigureEditor page={page} history={plan?.history.filter(item => item.explanation && item.input.current && item.output.current) ?? []} busy={busy} />}
+      {['audio','clip'].includes(selected) && <label>终点（秒，单段最长 120 秒）
+        <input className="sm-field" type="number" required ref={end} name="end" min="0.001" step="0.001"
+          defaultValue={Math.min(8,player()?.duration || 8)} /></label>}
+      {figure && page && <FigureEditor page={page}
+        history={plan?.history.filter(item => item.explanation && item.input.current && item.output.current) ?? []}
+        busy={busy} />}
       {selected === 'page' && <small>导出原页后即可框选图表，制作图文与讲解视频。</small>}
       {['page','excerpt'].includes(selected) && <label>PDF 页码<input className="sm-field" type="number" required name="page" min={1} defaultValue={1} /></label>}
       {['frame','audio','clip'].includes(selected) && <div className="production-links">
@@ -135,16 +149,24 @@ export default function MediaProduction({ file, onFile, onProject, onTask, playe
       <small>本机处理，另存结果并保留输入版本。{selected === 'square' && '居中裁切，边长最多 1080 像素。'}</small>
       <button className="sm-btn sm-btn--primary" disabled={busy}>{busy ? '正在处理…' : '生成并预览'}</button>
     </form>}
-    {plan?.history.map(item => {
+    {!!plan?.history.length && <h4>相关文件 · {plan.history.length}</h4>}
+    {plan?.history.slice().reverse().map((item) => {
       const origin = item.output.path === file.path
       const ref = origin ? item.input : item.output
       const changed = item.input.current === false || item.output.current === false
       return <article key={item.id}>
-        <strong>{origin ? '采用版本' : '派生文件'} · {item.label}</strong>
-        {item.explanation ? <FigureResult item={item} changed={changed} /> : <p>{Object.entries(item.parameters).map(([key,value]) => key + ' ' + value).join(' · ')}</p>}
+        <strong>{origin ? '采用版本' : '另存结果'} · {item.label}</strong>
+        {item.explanation ? <FigureResult item={item} changed={changed} /> :
+          <p>{Object.entries(item.parameters).flatMap(([key,value])=>{
+            const labels:Record<string,string>={ start:'起点',end:'终点',page:'原页',width:'宽度',height:'高度' }
+            if(!Object.hasOwn(labels,key))return []
+            return [labels[key]+' '+value+(['start','end'].includes(key)?' 秒':'')]
+          }).join(' · ')}</p>}
         <button type="button" className="sm-btn" disabled={busy || changed} title={ref.path} onClick={() => void show(ref.path)}>{ref.path.split('/').at(-1)}</button>
         {changed && <p role="alert">文件已更改，当前版本与制作时不一致。</p>}
         <details><summary>查看制作记录</summary><p>{item.method} · {item.id}</p>
+          <p>{Object.entries(item.parameters).map(([key,value])=>key+' '+value).join(' · ')}</p>
+          <p>{item.input.path} → {item.output.path}</p>
           {item.input.mediaTasks?.map(task => <button type="button" className="sm-btn" key={task.id}
             onClick={() => onTask(task.id)}>原任务 · {task.provider} · {task.id.slice(0,8)}</button>)}
           <p>输入 SHA-256 · {item.input.sha256}</p><p>输出 SHA-256 · {item.output.sha256}</p>

@@ -28,12 +28,24 @@ export function positions(source: Manuscript, draft: Pick<Draft, 'body' | 'media
 export function moveAnchors(oldBody: string, body: string, layout: Placements): Placements {
   const before = paragraphs(oldBody), after = paragraphs(body);
   const delta = after.length - before.length;
-  if (!delta) return layout;
+  if (body === oldBody || !Object.keys(layout).length) return layout;
+  // Reordering by pasting into the plain-text editor can leave the count unchanged.
+  // Match only unique paragraphs. Repeated lines have no stable identity here.
+  const unique = (rows: string[]) => {
+    const result = new Map<string, number>();
+    rows.forEach((line, i) => result.set(line, result.has(line) ? -1 : i + 1));
+    return result;
+  };
+  const was = unique(before), now = unique(after);
   let start = 0, end = before.length;
   while (start < before.length && before[start] === after[start]) start++;
   while (end > start && end + delta > start && before[end - 1] === after[end + delta - 1]) end--;
-  return Object.fromEntries(Object.entries(layout).map(([path, n]) =>
-    [path, n <= start ? n : n > end ? n + delta : Math.min(n, end + delta)]));
+  return Object.fromEntries(Object.entries(layout).map(([path, n]) => {
+    const line = before[n - 1];
+    const match = was.get(line) === n ? now.get(line) : undefined;
+    const fallback = n <= start ? n : n > end ? n + delta : Math.min(n, end + delta);
+    return [path, match && match > 0 ? match : fallback];
+  }));
 }
 
 async function embeddedImage(path: string) {
@@ -129,4 +141,71 @@ export function moveBlock(blocks: ArticleBlock[], from: number, slot: number) {
   const [moving] = next.splice(from, 1);
   next.splice(slot > from ? slot - 1 : slot, 0, moving);
   return next;
+}
+
+// A picture remains independently movable. Moving its paragraph includes all its pictures.
+function endOfGroup(blocks: ArticleBlock[], index: number) {
+  let end = index + 1;
+  while (blocks[end]?.kind === 'image') end++;
+  return end;
+}
+
+export function adjacentSlot(blocks: ArticleBlock[], index: number, direction: -1 | 1) {
+  if (blocks[index].kind === 'image') return direction < 0 ? index - 1 : index + 2 <= blocks.length ? index + 2 : -1;
+  if (direction < 0) {
+    let previous = index - 1;
+    while (blocks[previous]?.kind === 'image') previous--;
+    return previous;
+  }
+  const next = endOfGroup(blocks, index);
+  return next === blocks.length ? -1 : endOfGroup(blocks, next);
+}
+
+export function moveGroup(blocks: ArticleBlock[], from: number, slot: number) {
+  if (blocks[from]?.kind !== 'text') return moveBlock(blocks, from, slot);
+  if (slot < 0 || slot > blocks.length) return blocks;
+  while (blocks[slot]?.kind === 'image') slot++;
+  const end = endOfGroup(blocks, from);
+  if (slot >= from && slot <= end) return blocks;
+  const next = blocks.slice();
+  const group = next.splice(from, end - from);
+  next.splice(slot < from ? slot : slot - group.length, 0, ...group);
+  return next;
+}
+
+export function restyle(blocks: ArticleBlock[], index: number, prefix: string) {
+  const item = blocks[index];
+  if (item?.kind !== 'text' || /[\n|]/.test(item.text)) return blocks;
+  const next = blocks.slice();
+  next[index] = {kind: 'text', text: prefix + item.text.replace(/^(?:#{1,6}\s+|>\s*)/, '')};
+  return next;
+}
+
+export function combineParagraphs(blocks: ArticleBlock[], index: number) {
+  const previous = adjacentSlot(blocks, index, -1);
+  const first = blocks[previous], second = blocks[index];
+  if (first?.kind !== 'text' || second?.kind !== 'text' ||
+      [first.text, second.text].some(text => /^\s*(?:#|>|[-+*]\s|\d+[.)]\s)|[|]/m.test(text))) return blocks;
+  const next = blocks.slice();
+  next[previous] = {kind:'text', text:first.text + '\n' + second.text};
+  next.splice(index, 1);
+  return next;
+}
+
+export async function downloadArticle(source: Manuscript, draft: Draft, layout: Placements, active: () => boolean) {
+  const html = await articleHtml(source,draft,layout);
+  if (!active()) return;
+  const head = document.createElement('h1');
+  head.textContent = draft.title;
+  const link = document.createElement('a');
+  const policy = "default-src 'none'; img-src data:; style-src 'unsafe-inline'";
+  const page = new Blob([
+    '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">',
+    '<meta http-equiv="Content-Security-Policy" content="'+policy+'">',
+    '<main style="margin:auto;max-width:680px;overflow-wrap:anywhere">',head.outerHTML,html,'</main>',
+  ],{type:'text/html'});
+  link.href = URL.createObjectURL(page);
+  link.download = draft.title.slice(0,48)+'-预览.html';
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
 }

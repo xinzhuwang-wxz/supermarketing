@@ -125,3 +125,65 @@
   .idea-options { grid-template-columns: minmax(0,1fr); }
   .ideas-page .idea-dialog :is(.sm-btn,footer .btn) { min-height: 44px; }
 }
+
+.ideas-page .idea-sections {
+  display: flex; gap: clamp(12px,3vw,32px); align-items: center; border-bottom: 1px solid var(--border);
+  margin-bottom: 16px;
+}
+.ideas-page .idea-sections button {
+  display: inline-flex; gap: 6px; align-items: center; min-height: 44px; padding: 0 3px;
+  background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0;
+  font-size: 15px; font-weight: 500; color: var(--text-secondary);
+}
+.ideas-page .idea-sections small { font-weight: 400; font-size: 13px; font-variant-numeric: tabular-nums; }
+.ideas-page .idea-sections button:hover { color: var(--text); }
+.ideas-page .idea-sections button[aria-pressed=true] { color: var(--accent-end); border-color: currentColor; }
+.ideas-page.discovery-page:has(> .marketing-signals[data-open=true]) > :is(.idea-queue,.idea-toolbar,.idea-progress,.idea-saved) {
+  display: none;
+}
+.ideas-page:has(> .marketing-signals[data-open=true]) > .page-head .sm-actions { display: none; }
+.ideas-page.discovery-page > .idea-toolbar.discovery-controls {
+  display: grid; grid-template-columns: minmax(0,1fr) minmax(340px,42%); gap: 12px 16px;
+}
+.ideas-page .idea-find:has([aria-pressed=true]) .sm-btn[aria-pressed=true] { background: var(--accent-soft); }
+.ideas-page .idea-batch, .ideas-page .idea-progress {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 10px 14px; margin-bottom: 14px; border-radius: var(--radius); background: var(--accent-soft);
+}
+.ideas-page .idea-batch select { width: auto; }
+.ideas-page .idea-batch label, .ideas-page .idea-select { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.ideas-page .idea-batch label { margin-right: auto; }
+.ideas-page :is(.idea-batch,.idea-select) input { width: 18px; height: 18px; accent-color: var(--accent-end); }
+.ideas-page .idea-queue > section > .idea-card:has(.idea-select) {
+  grid-template-columns: 32px minmax(0,1fr); column-gap: 4px;
+}
+.ideas-page .idea-card:has(.idea-select input:checked) { background: var(--accent-soft); }
+.ideas-page .idea-select { min-height: 44px; align-self: stretch; }
+.ideas-page .idea-dialog footer {
+  position: sticky; bottom: -16px; background: var(--surface); padding: 12px 0 max(12px,env(safe-area-inset-bottom)); z-index: 2;
+}
+.ideas-page .idea-dialog .idea-detail > p:first-child { color: var(--text-secondary); }
+.ideas-page .idea-dialog .idea-detail form { border-top: 1px solid var(--border); margin-top: 18px; padding-top: 14px; }
+.ideas-page .idea-dialog .idea-detail .sm-actions label { display: grid; gap: 5px; font-size: 13px; color: var(--text-secondary); }
+.ideas-page .idea-dialog summary { padding-block: 6px; color: var(--text-secondary); }
+.ideas-page .idea-dialog .field-label { line-height: 1.6; }
+.ideas-page .idea-dialog .idea-quick-date { flex-wrap: wrap; }
+.ideas-page .idea-dialog .idea-options label { overflow-wrap: anywhere; }
+@media (max-width:1030px) {
+  .ideas-page.discovery-page > .idea-toolbar.discovery-controls { grid-template-columns: minmax(0,1fr); }
+  .ideas-page .idea-find { grid-column: 1; }
+}
+@media (max-width:720px) {
+  .ideas-page .idea-sections { gap: 8px; justify-content: space-between; margin-bottom: 12px; }
+  .ideas-page .idea-sections button { justify-content: center; padding-inline: 0; font-size: 14px; gap: 4px; }
+  .ideas-page .idea-find .sm-btn { padding-inline: 7px; }
+  .ideas-page:has(> .marketing-signals[data-open=true]) > .page-head { display: none; }
+  .ideas-page .idea-queue .idea-buttons .sm-btn { gap: 4px; }
+  .ideas-page .idea-batch label { width: 100%; min-height: 36px; }
+  .ideas-page .idea-batch select { flex: 1; }
+  .ideas-page .idea-batch .sm-btn { flex: 1; min-height: 44px; }
+  .ideas-page .idea-queue .idea-buttons .sm-btn { padding-inline: 7px; }
+  .ideas-page .idea-dialog :is(input:not([type=radio],[type=checkbox]),textarea,select) { font-size: 16px; min-height: 44px; }
+  .ideas-page .idea-dialog .idea-quick-date { gap: 4px; }
+  .ideas-page .idea-dialog .idea-quick-date .sm-btn { padding-inline: 6px; }
+}

@@ -54,3 +54,12 @@
   .node-workspace :is(button,summary) { min-height: 44px; }
   .node-workspace .node-find { grid-template-columns: minmax(0,1fr); }
 }
+.node-workspace .node-experience details > p:has(label) { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+.node-workspace .node-experience details > p > label { min-width: 0; flex: 1 1 180px; margin-block: 4px; }
+.node-workspace .node-experience details > :is(p,label) { max-width: 780px; }
+.node-workspace .node-experience .node-find { margin-top: 12px; }
+.node-workspace .node-read-list { line-height: 1.65; }
+@media (max-width: 640px) {
+  .node-workspace :is(select,input:not([type=checkbox]),textarea) { font-size: 16px; }
+  .node-workspace :is(summary,.sm-btn) { min-height: 44px; }
+}

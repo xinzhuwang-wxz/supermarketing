@@ -124,7 +124,7 @@ export default function CalendarFeedback({ account, onItems }: {
     </div>
     {bindingGeneration!=null&&<ManuscriptFeedback key={revision} account={accountId} generation={bindingGeneration}/>}
     {error&&<p role="alert">{error}</p>}
-    {!data&&!error&&<p role="status">正在核对作品和观察窗口…</p>}
+    {!data&&!error&&<p role="status">正在核对作品和观察期…</p>}
     <div className="cal-review-tools">
       <nav className="cal-views" aria-label="回访范围">
         <button className="sm-btn" aria-pressed={view==='all'} onClick={()=>setView('all')}>实际发表</button>
@@ -136,18 +136,18 @@ export default function CalendarFeedback({ account, onItems }: {
     {view!=='simulation'&&<section className="cal-planner cal-observe">
       <h3>{pending.length} 个窗口待核 · {missing.length} 篇待补时间 · {active.length} 份交付待跟进</h3>
       {!articles.length&&!deliveries.length&&!!data&&!!(active.length+actual.length)&&<p>{query?'没有符合搜索的作品':'当前没有待跟进的作品'}</p>}
-      <p>按实际发表时刻起算，日历标在窗口结束日。请按原始凭据回填，无法核实的数值留空。</p>
+      <p>从发表时刻起算，日历标在观察期结束日。无法核实的数据请留空。</p>
       {deliveries.map(item => <article key={item.deliveryId}>
         <a href={'#/ideas/campaign/' + item.campaignId + '/' + item.workId + '/' + item.versionId}>{item.title} · 查看原交付</a>
         <p>{item.action === 'confirm' ?
-          item.linked ? '已填链接，待登记实发快照' : '已人工登记，待补作品链接' :
+          item.linked ? '已填链接，待补发表内容' : '已人工登记，待补作品链接' :
           item.action === 'handoff' ? '已交接，发表待确认' : '已备包，交接待确认'}
         {item.bindingGeneration !== bindingGeneration && ' · 原绑定已变化，请先核对'}</p>
       </article>)}
-      {data && !actual.length && <p>尚无实发快照。<a href="#/improvements">登记已发表作品</a></p>}
+      {data && !actual.length && <p>尚未登记发表内容。<a href="#/improvements">登记已发表作品</a></p>}
       {articles.map(pub => <article key={pub.publicationId}>
         <a href={'#/improvements/publication/' + pub.publicationId}>{pub.actualTitle}</a>
-        <p>{pub.manuscriptId?'日历人工声明 · 平台未核验':pub.versionId ? '交付版本' : '渠道操作'}
+        <p>{pub.manuscriptId?'日历人工登记 · 平台未核验':pub.versionId ? '交付版本' : '渠道操作'}
           {pub.bindingGeneration !== bindingGeneration && ' · 原绑定已变化，请先核对'}</p>
         {missing.includes(pub) ? <p>实际发表时间待补，暂不计算窗口。</p> :
           <><p>发表于 {localTime(pub.publishedAt!)}</p>
@@ -156,7 +156,7 @@ export default function CalendarFeedback({ account, onItems }: {
       </article>)}
     </section>}
     {view==='simulation'&&<section className="cal-planner cal-observe">
-      <h3>演练回访 · {simulations.length} 份快照 · {prepared.length} 份待登记</h3>
+      <h3>演练回访 · {simulations.length} 份记录 · {prepared.length} 份待登记</h3>
       {!rehearsalPosts.length&&!rehearsalDeliveries.length&&!!data&&<p>{query?'没有符合搜索的演练作品':'暂无演练记录'}</p>}
       <p>演练时间与指标单独核对，不计入实际发表日历。</p>
       {rehearsalDeliveries.map(item => <article key={item.deliveryId}><a href={'#/ideas/campaign/' + item.campaignId + '/' + item.workId + '/' + item.versionId}>

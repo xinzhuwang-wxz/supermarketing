@@ -98,7 +98,7 @@ export default function ResearchSamples({ groups=[],text='' }:{ groups?:TrendGro
     const research={ discovery:editing?.research.discovery||(entry?entry.label+' · '+entry.item.title.slice(0,250):''), question:get('question'),event:get('event'),window:get('window'),kind,access,
       fetched:new Date(get('fetched')).toISOString(),skip,reason:get('reason'),
       opening:get('opening'),shots:get('shots'),action:get('action'),metrics:get('metrics') }
-    if(round&&research.window===round.window)throw Error('请填写不同的观察窗口，原窗口可直接补充样本')
+    if(round&&research.window===round.window)throw Error('请填写不同的观察时段，原窗口可直接补充样本')
     if(entry&&usable&&get('body')===entry.item.title.trim())throw Error('当前仅有标题，请粘贴正文或选择仅线索')
     if(editing&&!canUse(editing.research)&&!['原文','摘录'].includes(editing.research.access)&&usable&&get('body')===editing.evidence)
       throw Error('请先补充原文或摘录，再更改取得范围')
@@ -111,13 +111,13 @@ export default function ResearchSamples({ groups=[],text='' }:{ groups?:TrendGro
     if(!found)throw Error('账号范围发生变化，请回原账号查看样本')
     change(groupKey(research))
     document.querySelector('.research-samples')?.scrollIntoView({ block:'start' })
-    setNotice(result.duplicate?'相同修订已归档，沿用原信号':last(found).revision>revision?'迟到修订已归档，保留更新版本':'已归档，可继续添加同一事件的样本')
+    setNotice(result.duplicate?'相同修订已归档，沿用原线索':last(found).revision>revision?'迟到修订已归档，保留更新版本':'已归档，可继续添加同一事件的样本')
   }
   async function topic(form:FormData){
     const body=await sendSignal<object>('/research/topic',{ accountId:owner.accountId||'',bindingGeneration:owner.bindingGeneration||0,
       angle:form.get('angle'),versions:Object.fromEntries(included.map(row=>[row.id,last(row).revision])) })
     const idea=await request<Idea>('/api/ideas',{ method:'POST',headers:{ 'Content-Type':'application/json' },body:JSON.stringify({ ...body,...owner }) })
-    setSaved(idea.id);setNotice('选题已保存，样本版本与跳过理由已写入备注')
+    setSaved(idea.id);setNotice('选题已保存，来源与取舍理由已保存在备注中')
   }
   return <section className="research-samples" aria-label="样本研究">
     <div className="sm-actions">
@@ -150,7 +150,7 @@ export default function ResearchSamples({ groups=[],text='' }:{ groups?:TrendGro
             }}/> {state(r)} · {r.kind} · v{ev.revision}</label>
             {r.discovery&&<small>发现于 {r.discovery}</small>}
             <p>{ev.sourceDescription}</p>
-            <p>{stages[r.access]} {ev.paragraphs&&'· 提取 '+ev.paragraphs.length+' 个非空行 '}· 手录归档{same?' · 跨来源同文':''}</p>
+            <p>{stages[r.access]} {ev.paragraphs&&'· 提取 '+ev.paragraphs.length+' 行内容 '}· 已归档{same?' · 跨来源同文':''}</p>
             <p>{ev.evidence}</p>
             {ev.paragraphs&&ev.paragraphs.length>1&&<details><summary>查看原文行号</summary>
               <p>{ev.evidence.split('\n').map((line,i)=>line.trim()?(i+1)+' · '+line:'').filter(Boolean).join('\n')}</p>
@@ -158,10 +158,10 @@ export default function ResearchSamples({ groups=[],text='' }:{ groups?:TrendGro
             {ev.gap&&<p>缺口 · {ev.gap}</p>}
             {r.opening&&<p>开头 · {r.opening}<br/>镜头 · {r.shots}<br/>行动号召 · {r.action}<br/>可见数据 · {r.metrics}</p>}
             <p>{state(r)}理由 · {r.reason}</p>
-            <small>发生 {localStamp(ev.observed)} · 取数 {localStamp(r.fetched)} · 接收 {localStamp(ev.received)}</small>
+            <small>发生 {localStamp(ev.observed)} · 采集 {localStamp(r.fetched)} · 接收 {localStamp(ev.received)}</small>
             <div className="sm-actions">
               <button className="sm-btn" type="button" onClick={()=>{change(selected,ev);document.getElementById('research-editor')?.scrollIntoView({ block:'start' })}}>更正或跳过</button>
-              <a href={'#/ideas/signal/'+row.id}>原信号与修订</a>
+              <a href={'#/ideas/signal/'+row.id}>查看来源与修订</a>
             </div>
           </article>
         })}</div>
@@ -170,7 +170,7 @@ export default function ResearchSamples({ groups=[],text='' }:{ groups?:TrendGro
           <button className="sm-btn sm-btn--primary" disabled={!included.some(row=>canUse(last(row).research))||included.length>30}>合并为选题</button>
           {saved&&<button type="button" className="sm-btn" onClick={()=>openSavedIdea(saved)}>打开选题</button>}
         </form>
-        <p>勾选 1–30 份样本，至少采用一份原文或摘录。跳过与待补项只保留出处和理由。更换角度可另存选题。</p>
+        <p>已选 {included.length} 份，最多 30 份，请至少选一份采用的原文或摘录。跳过与待补项只保留出处和理由。更换角度可另存选题。</p>
       </>}
       <div id="research-editor">
         <h3>{editing?'更正样本':round?'新一轮研究':current?'添加同事件样本':'从一个问题开始'}</h3>
@@ -182,13 +182,15 @@ export default function ResearchSamples({ groups=[],text='' }:{ groups?:TrendGro
           <div className="research-grid">
             <label>研究问题<input className="sm-field" name="question" required maxLength={300} defaultValue={base?.question} readOnly={!!current}/></label>
             <label>同一事件<input className="sm-field" name="event" required maxLength={200} defaultValue={base?.event||entry?.item.title} readOnly={!!current}/></label>
-            <label>观察窗口<input className="sm-field" name="window" required maxLength={120} placeholder={round?'请填写新窗口':'日期范围或活动阶段'} defaultValue={current?.window} readOnly={!!current}/></label>
+            <label>观察时段<input className="sm-field" name="window" required maxLength={120}
+              placeholder={round?'请填写新窗口':'日期范围或活动阶段'} defaultValue={current?.window} readOnly={!!current}/></label>
             <label>样本类型<select className="sm-field" value={kind} onChange={e=>setKind(e.target.value)}>
               {['报道','访谈','读者提问','竞品广告','竞品自然内容'].map(t=><option key={t}>{t}</option>)}</select></label>
             <label>原链或文件及位置<input className="sm-field" required name="origin" maxLength={1000} readOnly={!!editing} defaultValue={editing?.sourceDescription||entry?.item.url}/></label>
             <label>来源修订号<input className="sm-field" required name="revision" type="number" min={1} defaultValue={(editing?.revision||0)+1}/></label>
             <label>发生时间<input className="sm-field" required name="observed" type="datetime-local" step="1" defaultValue={entry&&!entry.item.published_at?'':timeInput(editing?.observed||entry?.item.published_at||undefined)}/></label>
-            <label>取数时间<input className="sm-field" required name="fetched" type="datetime-local" step="1" defaultValue={timeInput(editing?.research.fetched||entry?.at||undefined)}/></label>
+            <label>采集时间<input className="sm-field" required name="fetched" type="datetime-local" step="1"
+              defaultValue={timeInput(editing?.research.fetched||entry?.at||undefined)}/></label>
             <label>取得范围<select className="sm-field" value={access} onChange={e=>setAccess(e.target.value)}>
               {Object.keys(stages).map(t=><option key={t}>{t}</option>)}</select></label>
           </div>
@@ -197,9 +199,9 @@ export default function ResearchSamples({ groups=[],text='' }:{ groups?:TrendGro
             <label key={key}>{label}<input className="sm-field" required={usable} name={key} maxLength={key==='metrics'?300:key==='shots'?1000:500} defaultValue={editing?.research[key]}/></label>)}</div>}
           <div className="research-grid">
             <label>材料缺口<input className="sm-field" name="gap" required={access!=='原文'} maxLength={2000} defaultValue={editing?.gap}/></label>
-            <label>样本处置<select className="sm-field" value={skip?'skip':'keep'} onChange={e=>setSkip(e.target.value==='skip')}>
+            <label>如何使用<select className="sm-field" value={skip?'skip':'keep'} onChange={e=>setSkip(e.target.value==='skip')}>
               <option value="keep">{['原文','摘录'].includes(access)?'采用':'待补'}</option><option value="skip">跳过</option></select></label>
-            <label>处置理由<input className="sm-field" required name="reason" maxLength={500} defaultValue={editing?.research.reason}/></label>
+            <label>选择理由<input className="sm-field" required name="reason" maxLength={500} defaultValue={editing?.research.reason}/></label>
           </div>
           <button className="sm-btn sm-btn--primary">{editing?'保存修订':'归档样本'}</button>
         </form>

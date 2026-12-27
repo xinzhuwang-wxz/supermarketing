@@ -415,33 +415,42 @@ def check(ctx, config, story, draft, review=None):
     try:
         paths, credits, pending = _media(ctx, story, draft, inspect=True)
         files = list(file_artifacts(ctx["app"].OUTPUTS_DIR, paths))
+        number = 0
         for path, data, meta in zip(paths, files, credits, strict=True):
             if "content" in meta:
                 data["content"] = meta.pop("content")
             runtime.require(sha256(data["content"]).hexdigest() == meta["sha256"], "图片与核验时不一致")
             artifacts.append({**data, "role": meta["role"]})
             if meta["role"] == "body":
+                number += 1
                 after = meta.get("after")
                 if type(after) is not int or not 1 <= after <= len(draft.get("paragraphs", [])):
-                    gaps.append("请给出准确的正文图片段落位置")
-                    continue
+                    gaps.append(f"正文图 {number} 请选择正文段落作为图位")
+                    after = 0
                 credit = image_source(meta.get("source"), meta["sha256"])
-                if strict(config) and (
-                    not valid_image_source(credit, meta["sha256"])
-                    or not valid_license(meta.get("license"))
-                    or not valid_caption(meta.get("caption"))
-                ):
-                    gaps.append("请补齐每张正文图的原始出处、使用范围和图注")
-                    continue
                 placement = dict(
                     name=data["name"],
                     path=path,
                     position=after,
                     caption=meta.get("caption", ""),
                     source=credit,
-                    license=meta["license"],
+                    license=meta.get("license", ""),
                 )
                 placements.append(placement)
+                # Keep the position for diagnostics, never preview incomplete credits.
+                if not after:
+                    continue
+                if strict(config):
+                    missing = []
+                    if not valid_image_source(credit, meta["sha256"]):
+                        missing.append("来源")
+                    if not valid_caption(meta.get("caption")):
+                        missing.append("图注")
+                    if not valid_license(meta.get("license")):
+                        missing.append("许可说明")
+                    if missing:
+                        gaps.append(f"正文图 {number} 请核对" + "、".join(missing))
+                        continue
                 preview.append(
                     dict(
                         {k: v for k, v in placement.items() if k != "path"},

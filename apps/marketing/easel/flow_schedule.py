@@ -411,6 +411,26 @@ class FlowSchedules:
             "generation"
         ]
         queued = data.get("queued", {}).get("requestId")
+        rounds = [_round_view(row, runs) for row in reversed(data["rounds"])]
+        if same_binding and runs:
+            from .editorial_receipts import readers
+
+            reader = readers(self.web)
+            lookup = reader.notification
+            history = getattr(reader, "notification_history", dict)()
+            statuses = {}
+            for row in rounds:
+                for outcome in row.get("outcomes", []):
+                    for receipt in outcome["receipts"]:
+                        mid = receipt["manuscriptId"]
+                        if mid not in statuses:
+                            try:
+                                statuses[mid] = lookup(mid)
+                            except (OSError, ValueError, TimeoutError):
+                                statuses[mid] = "记录不可读"
+                        receipt["currentNotification"] = statuses[mid]
+                        if mid in history:
+                            receipt["notificationHistory"] = history[mid]
         return dict(
             forecast=projection.forecast(data, definition, instant(now())) if same_binding else None,
             charges=projection.charges(ctx, data["rounds"]) if current and same_binding else {},
@@ -422,12 +442,14 @@ class FlowSchedules:
             else None,
             accountLabel=current["displayName"] if current else "本地工作区",
             flowName=definition["name"] if definition else "",
+            activeVersion=definition["activeVersion"] if definition else None,
+            bindingChanged=not same_binding,
             flowId=data["flowId"],
             accountId=data["accountId"],
             revision=data["revision"],
             config={k: v for k, v in config.items() if k not in ("session", "rules")},
             rules=[{k: v for k, v in r.items() if k != "marker"} for r in config["rules"]],
-            rounds=[_round_view(row, runs) for row in reversed(data["rounds"])],
+            rounds=rounds,
             cursors=data["cursors"],
             pending=data["pending"],
             receiverReady=host.receiver_ready(),

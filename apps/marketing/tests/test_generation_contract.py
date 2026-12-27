@@ -378,3 +378,119 @@ def test_adopted_package_standard_is_reviewed_once_with_both_origins():
     assert checks[1]["source"] == "账号包 v7、技能 writer/generation.json、技能 editor/generation.json"
     assert checks[3]["source"] == "技能 writer" and checks[4]["source"] == "技能 editor"
     assert combined["digest"] != original["digest"]
+
+
+@pytest.mark.parametrize("text", [
+    "商店公开页信息局部引用，说明发售计划，外发前复核。",
+    "公开原始页面局部引述，仅用于说明该段事实并注明来源，外发前编辑复核",
+    "仅用于说明该段事实并注明出处",
+    "用于说明发售日，本次使用尚未取得授权",
+    "作者授权，外发前仍需编辑复核",
+    "作者撤回了本稿使用许可，仅用于说明",
+    "作者授权了其他用途，但本次转载未授权",
+    "经作者许可，仅供内部参考",
+    "原图授权已取消，用于说明现场情况",
+])
+def test_current_use_must_have_a_basis(text):
+    contract, data = _publication()
+    data["placements"][0].update(license=text)
+    result = evaluate_contract(contract, **data)
+    check = next(c for c in result["checks"] if c["kind"] == "placements")
+    assert check["status"] == "blocked"
+    assert check["imageIssues"] == [{"number": 1, "fields": ["license"]}]
+    assert "已定位 1 张" in check["message"] and "许可依据" in check["message"]
+
+
+@pytest.mark.parametrize("text", [
+    "作者授权本稿刊发，其他用途需另行授权",
+    "作者授权本篇使用，未经作者授权不得转载",
+    "本稿原创，其他平台授权待确认",
+    "作者授权本稿刊发，其他用途需另行复核",
+    "摄影师许可本文刊发，商用另需书面许可",
+])
+def test_downstream_restriction_does_not_reject_current_use(text):
+    contract, data = _publication()
+    data["placements"][0].update(license=text)
+    assert evaluate_contract(contract, **data)["status"] == "passed"
+
+
+def test_image_issues_follow_editor_order_and_keep_the_rule_mode():
+    _, data = _publication()
+    rule = dict(kind="placements", min=1, role="body", evidence=["source", "license", "caption"], mode="reference")
+    contract = freeze_contract(requirements=[rule])
+    data["artifacts"].append(dict(role="body", name="other.png", content=_png("green")))
+    first = data["placements"][0]
+    data["placements"].insert(0, dict(first, name="other.png", source="", caption="", position=0))
+    first.update(revoked=True)
+    result = evaluate_contract(contract, **data)
+    check = result["checks"][0]
+    assert result["status"] == check["status"] == "review"
+    assert result["counts"]["placements"] == 1 and check["actual"] == 0
+    assert check["imageIssues"] == [
+        {"number": 1, "fields": ["license"]},
+        {"number": 2, "fields": ["position", "source", "caption"]},
+    ]
+    assert "正文图 1" in check["message"] and "正文图 2" in check["message"]
+    assert not any(word in check["message"] for word in ("body", "png", "http", "sha256"))
+    first.pop("revoked")
+    data["placements"][0].update(dict(first, name="other.png"))
+    fixed = evaluate_contract(contract, **data)
+    assert fixed["status"] == "passed" and fixed["digest"] != result["digest"]
+    assert "imageIssues" not in fixed["checks"][0]
+
+
+def test_reuse_or_replacement_does_not_inherit_another_credit():
+    from hashlib import sha256
+
+    contract, data = _publication()
+    photo = data["artifacts"][1]
+    first = data["placements"][0]
+    first["sha256"] = sha256(photo["content"]).hexdigest()
+    data["placements"].append(dict(first, licenseStatus="revoked"))
+    check = next(c for c in evaluate_contract(contract, **data)["checks"] if c["kind"] == "placements")
+    assert check["imageIssues"] == [{"number": 1, "fields": ["license"]}]
+    assert check["actual"] == 0 and check["status"] == "blocked"
+    data["placements"].pop()
+    photo["content"] = _png("purple")
+    check = next(c for c in evaluate_contract(contract, **data)["checks"] if c["kind"] == "placements")
+    assert check["imageIssues"] == [{"number": 1, "fields": ["source", "caption", "license"]}]
+    assert check["status"] == "blocked"
+
+
+def test_incomplete_editorial_image_keeps_location_without_entering_preview(tmp_path, monkeypatch):
+    from hashlib import sha256
+    from types import SimpleNamespace
+    from easel import editorial_flow_delivery as delivery, editorial_flow_requirements as rules
+
+    contract = freeze_contract(requirements=[
+        dict(kind="placements", min=1, role="body", evidence=["source", "caption", "license"]),
+    ])
+    photo = _png("blue")
+    (tmp_path / "photo.png").write_bytes(photo)
+    credit = dict(role="body", sha256=sha256(photo).hexdigest(), purpose="illustration",
+                  source="手工原创 · 记者", after=1, caption="展馆入口朝向广场", license="外发前复核")
+    monkeypatch.setattr(rules, "frozen", lambda *_: contract)
+    monkeypatch.setattr(rules, "strict", lambda _: True)
+    monkeypatch.setattr(delivery, "_media", lambda *args, **kwargs: (["photo.png"], [credit], []))
+
+    def check():
+        return rules.check({"app": SimpleNamespace(OUTPUTS_DIR=tmp_path)}, {"generationProfile": {}},
+                           {"sources": []}, {"paragraphs": ["展馆入口位于广场西侧。"]})
+
+    returned = check()
+    assert not returned["verifiedImages"]
+    report = returned["generationReport"]
+    assert report["status"] == "blocked" and report["counts"]["placements"] == 1
+    assert report["checks"][0]["imageIssues"] == [{"number": 1, "fields": ["license"]}]
+    credit["license"] = "本稿原创插图"
+    corrected = check()
+    assert len(corrected["verifiedImages"]) == 1 and corrected["generationReport"]["status"] == "passed"
+
+
+def test_cover_reused_in_body_is_identified_by_editor_number():
+    contract, data = _publication()
+    data["artifacts"][1]["content"] = data["artifacts"][0]["content"]
+    report = evaluate_contract(contract, **data)
+    issue = next(c for c in report["checks"] if c["kind"] == "artifact")
+    assert issue["status"] == "blocked"
+    assert "正文图 1 与封面重复" in issue["message"] and "chart.png" not in issue["message"]

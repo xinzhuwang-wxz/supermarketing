@@ -182,6 +182,25 @@ def options(root, account, generation):
                         sku=current["sku"],
                         variant=current["variant"],
                     )
+    with reader(root / "skills-flow.sqlite3") as (db, tables):
+        if "objects" in tables:
+            from .rsi_flow import recent
+
+            for (raw,) in db.execute(
+                """SELECT l.body FROM objects l JOIN objects f ON f.account=l.account AND f.kind='flow'
+                   AND f.id=json_extract(l.body,'$.scope.flowId')
+                   WHERE l.account=? AND l.kind='rsi' AND json_extract(l.body,'$.scope.bindingGeneration')=?
+                   AND json_extract(f.body,'$.activeVersion')=json_extract(l.body,'$.scope.version')""",
+                (account, generation),
+            ):
+                ledger = json.loads(raw)
+                for item in recent(ledger).values():
+                    if item["kind"] in ("edit", "reject"):
+                        add(
+                            "workflow", item["id"], [ledger["scope"], item],
+                            "工作流 v" + str(ledger["scope"]["version"]) + " · 运行 " + item["runId"][:8],
+                            flowId=ledger["scope"]["flowId"], runId=item["runId"],
+                        )
     return works, sources, products
 
 
@@ -250,6 +269,7 @@ def register(router, store):
             "comment": "社区评论",
             "assessment": "素材用途评价",
             "review": "作品退改",
+            "workflow": "工作流退改",
         }[source["kind"]]
         origin = dict(
             source=req.source,

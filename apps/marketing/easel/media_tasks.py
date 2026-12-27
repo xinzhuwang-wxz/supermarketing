@@ -35,6 +35,11 @@ MUSIC_PROVIDERS = frozenset(("dashscope", "suno-compatible"))
 IMAGE_FORMATS = frozenset(("png", "jpeg", "webp"))
 IMAGE_SUFFIXES = frozenset((".png", ".jpg", ".jpeg", ".webp"))
 RETRY = "原任务暂未取回。请检查原供应方配置或稍后继续取回。"
+# Stable exit codes from ai_video resume. Never relay provider stderr or credential material.
+VIDEO_FAILURES = {
+    71: "视频回执缺少原作业编号或编号不符，未下载。请向原服务核对后再检查。",
+    72: "原视频作业的服务配置、访问权限或文件位置已变化。请核对原配置，未向新服务提交。",
+}
 CHANGED = "原产物位置已有不同文件。请先保留或移开该文件，再取回原任务。"
 UNAVAILABLE = "原媒体任务记录不可用。"
 PENDING = "供应方是否受理、是否计费待核实，已暂停重复提交。"
@@ -283,6 +288,10 @@ class MediaTasks:
         status = record["status"]
         files = record["files"]
         message = RETRY if status == "retryable" else ""
+        if status == "retryable" and record["kind"] == "video":
+            code = record.get("resumeExit")
+            if type(code) is int:
+                message = VIDEO_FAILURES.get(code, RETRY)
         try:
             if self.resume_destination_conflicts(record):
                 status, files, message = "retryable", [], CHANGED
@@ -494,8 +503,9 @@ class MediaTasks:
             self.require_outputs()
         except RestoredOutputsUnavailable:
             return
+        result = None
         try:
-            subprocess.run(command, cwd=self.project, env=env, timeout=180,
+            result = subprocess.run(command, cwd=self.project, env=env, timeout=180,
                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except (OSError, subprocess.TimeoutExpired):
             pass
@@ -505,6 +515,8 @@ class MediaTasks:
                     self.require_outputs()
                     record = self.read(record_id)
                     if self.public(record)["status"] != "completed":
+                        if record["kind"] == "video":
+                            record["resumeExit"] = getattr(result, "returncode", None)
                         write_json(self.path(record_id), {**record, "status": "retryable", "files": []})
             except (FileNotFoundError, UnavailableRecord, RestoredOutputsUnavailable):
                 pass

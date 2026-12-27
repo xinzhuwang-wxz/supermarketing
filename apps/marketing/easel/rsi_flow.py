@@ -5,6 +5,8 @@ import os
 import re
 import time
 
+from fastapi import HTTPException
+
 from . import rsi_monitor, rsi_publication
 from .feedback_observations import now
 from .manuscripts import Manuscripts, Missing
@@ -102,11 +104,12 @@ def recent(data):
 
 
 def audit_feedback(data, selected):
+    rehearsals = {item["runId"] for item in data["feedback"] if item["classification"] == "synthetic"}
     for entry in data["feedback"]:
         current = selected.get(entry["runId"])
         if entry["revoked"]:
             status = "revoked"
-        elif entry["classification"] == "synthetic":
+        elif entry["runId"] in rehearsals:
             status = "synthetic"
         elif entry["kind"] == "reader" or entry["classification"] != "operational":
             status = "unverified"
@@ -124,8 +127,32 @@ def pending_cost(run):
     return any(step.get("cost") is None for step in run["steps"])
 
 
+def release_manifest(snapshot, data, payload):
+    # Pin identities, never inline prompts, credentials or runtime inputs.
+    nodes = [
+        dict(nodeId=node_id, kind=pin["kind"], version=pin["version"],
+             declaration=pin["declaration"], configDigest=digest(pin["config"]),
+             dependencyDigest=digest(pin["frozen"]))
+        for node_id, pin in sorted(snapshot["nodes"].items())
+    ]
+    manifest = dict(
+        scope=data["scope"], grantRevision=data["revision"], baseRevision=data.get("releaseRevision", 0),
+        nodes=nodes, datasets=snapshot["datasets"], methodDigest=payload["objectVersion"]["digest"],
+        standardDigest=payload["admission"]["standardDigest"], sampleDigest=payload["admission"]["sampleDigest"],
+        rollback="original",
+    )
+    return dict(manifest, digest=digest(manifest))
+
+
 def admission_block(db, data, row):
     frozen = row["frozen"]
+    release = frozen.get("release")
+    if release and row["state"] != "active" and release["baseRevision"] != data.get("releaseRevision", 0):
+        return "已有其他候选切换过生效版本，请对照当前基线重新冻结"
+    try:
+        verify_method(frozen["objectVersion"])
+    except HTTPException:
+        return "本机方法或依赖版本已变化，已保留原评测，请重新冻结"
     if not frozen.get("admission"):
         return ""
     if frozen.get("research"):
@@ -161,6 +188,7 @@ def eligible(row):
 def stop(data, row, reason):
     record(row, "stop", "系统", reason, "rolled_back")
     data["active"] = ""
+    data["releaseRevision"] = data.get("releaseRevision", 0) + 1
 
 
 def reconcile(db, data):
@@ -225,6 +253,7 @@ def freeze_in_transaction(db, account_id, generation, flow_id, version):
         classification=frozen["classification"],
         standardVersion=frozen["standard"]["version"],
         **({"admission": frozen["admission"]} if "admission" in frozen else {}),
+        **({"release": frozen["release"], "releaseRevision": row["releaseRevision"]} if "release" in frozen else {}),
         rollback="original",
     )
 
@@ -411,6 +440,8 @@ def activate(db, data, row, reason):
     blocked = admission_block(db, data, row)
     require(not blocked, blocked, 409)
     verify_method(frozen["objectVersion"])
+    data["releaseRevision"] = data.get("releaseRevision", 0) + 1
+    row["releaseRevision"] = data["releaseRevision"]
     data["active"] = row["id"]
     row["expiresAt"] = time.time() + data["settings"]["trialDays"] * 86400
     record(
@@ -436,7 +467,7 @@ def register(data, session, frozen, kind, reason=""):
 
 def proposal(data, session, body):
     target = body.get("target")
-    require(target in ("code", "permission", "plugin", "evaluator", "experiment"), "请选择系统能力或评价方法")
+    require(target in ("code", "permission", "plugin", "schema", "evaluator", "experiment"), "请选择系统能力或评价方法")
     payload = {
         k: text(body, k, 40000 if k == "diff" else 2000)
         for k in ("author", "diff", "validation", "impact", "rollback")
@@ -514,6 +545,7 @@ def experiment(db, data, session, body, action):
         )
         if row["id"] == data["active"]:
             data["active"] = ""
+            data["releaseRevision"] = data.get("releaseRevision", 0) + 1
         record(row, action, "操作人", text(body, "reason"), "paused" if action == "pause" else "rolled_back")
 
 
@@ -601,6 +633,7 @@ def command(db, snapshot, data, session, body, app):
         # Descriptive denominator only. Only feedbackIds drive the method and continued admission.
         payload["baselineSnapshot"] = dict(summary(selected), ids=[r["id"] for r in selected])
         rsi_monitor.freeze_boundary(payload)
+        payload["release"] = release_manifest(snapshot, data, payload)
         experiment_row = register(data, session, payload, "experiments", reason)
         if research:
             experiment_row["researchSession"] = research["session"]
@@ -619,6 +652,7 @@ def public(row, session):
     result.update(canReview=session not in (row["session"], row.get("researchSession")), version=frozen["scope"]["version"])
     if row["state"] == "blind" and result["canReview"]:
         result.update(key="", author="", hypothesis="", level=0, events=[])
+        result.pop("release", None)
         result.pop("objectVersion", None)
         result.pop("admission", None)
         result.pop("feedbackIds", None)

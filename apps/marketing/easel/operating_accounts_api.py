@@ -10,6 +10,7 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_valida
 
 from .operating_accounts import AccountDirectory
 from .account_directory_page import page
+from .account_activity import recent_work
 from .read_ledger import ledger
 from .account_packages import AccountPackages
 from . import account_packages_api, account_auth, legacy_import_api
@@ -175,6 +176,38 @@ def routes(directory: AccountDirectory, platforms, auth_handlers=(), stop_auth=N
     @router.get("/{account_id}/private-note")
     def note(account_id: UUID, request: Request):
         return directory.read_note(str(account_id), active(request))
+
+    @router.get("/{account_id}/recent-work")
+    def activity(account_id: UUID, request: Request, response: Response,
+                 generation: int = Query(ge=0), work: UUID | None = None):
+        account = str(account_id)
+        scope = selected_scope(directory.root, request)
+        if not scope or scope[0] != account:
+            raise HTTPException(403, "请先选择当前经营账号")
+        if scope[1] != generation:
+            raise HTTPException(409, "绑定已变化，请刷新账号")
+        items = recent_work(directory.root, account, str(work) if work else None)
+        if selected_scope(directory.root, request) != scope:
+            raise HTTPException(409, "账号或绑定已变化，请刷新账号")
+        response.headers["Cache-Control"] = "private, no-store"
+        return {"accountId": account, "generation": generation, "items": items}
+
+    @router.get("/{account_id}/check-action")
+    def check_action(account_id: UUID, request: Request, response: Response,
+                     action: Literal["collect", "draft_create", "browser_draft", "publish"],
+                     generation: int = Query(ge=0)):
+        """Resolve local authorization with the same guard as execution. Never invoke a provider."""
+        account = str(account_id)
+        if active(request) != account:
+            raise HTTPException(403, "请先选择当前经营账号")
+        if action == "draft_create" and directory.get(account)["platform"] == "wechat-oa":
+            context, _ = directory.wechat_draft_preparation_scope(account, generation, action=action)
+        else:
+            context = directory.resolve(account, generation, action)
+        if selected_scope(directory.root, request) != (account, generation):
+            raise HTTPException(409, "账号或绑定已变化，请刷新账号")
+        response.headers["Cache-Control"] = "private, no-store"
+        return {"accountId": account, "generation": generation, "action": action, "mode": context.mode}
 
     @router.get("/{account_id}/binding-status")
     def binding_status(account_id: UUID, request: Request, generation: int = Query(ge=0), explain: bool = False):

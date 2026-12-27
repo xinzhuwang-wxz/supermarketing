@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { YuanInput } from './YuanInput'
+import { formatFen, parseYuan, yuanText } from '../lib/money'
+import { useEffect, useEffectEvent, useState } from 'react'
 import { createIdea, request, sendSignal, type Idea } from '../lib/api'
 import { accountCaption, type PlanningAccount } from './planningAccount'
 import { localStamp } from './signalView'
-import { IconChevron } from './icons'
 import './ContentStrategy.css'
 
 type Cost = { production: number; review: number; cents: number }
@@ -28,6 +29,7 @@ type History = {
   links: { version: number; candidate: number; id: string; title: string; idea: string; brief_version: number }[]
 }
 type Props = {
+  open: boolean
   account: PlanningAccount
   ideas: Idea[]
   refresh: () => Promise<void>
@@ -48,17 +50,24 @@ function candidates(plan: Plan) {
   return plan.topics.flatMap(topic => plan.formats.map(item => ({ topic, item })))
 }
 function summary(cost: Cost) {
-  return '制作 ' + cost.production + ' 分钟 · 审稿 ' + cost.review + ' 分钟 · ¥' + (cost.cents / 100).toFixed(2)
+  return '制作 ' + cost.production + ' 分钟 · 审稿 ' + cost.review + ' 分钟 · ' + formatFen(cost.cents)
 }
 
 function Costs({ value, change }: { value: Cost; change: (cost: Partial<Cost>) => void }) {
+  const [input,setInput] = useState('')
+  const edited = parseYuan(input,1e12)
+  const amount = Object.is(edited ?? NaN,value.cents) ? input : yuanText(value.cents)
   return <div className="strategy-costs">
     {(['production', 'review', 'cents'] as const).map((key) => {
       const price = key === 'cents'
       return <label key={key}>{price ? '费用（元）' : key === 'production' ? '制作（分钟）' : '审稿（分钟）'}
-        <input type="number" required min={price ? 0 : 1} step={price ? 0.01 : 1} className="sm-field"
-          value={Number.isNaN(value[key]) ? '' : value[key] / (price ? 100 : 1)}
-          onChange={e => change({ [key]: price ? Math.round(e.target.valueAsNumber * 100) : e.target.valueAsNumber })} />
+        {price ? <YuanInput required maxFen={1e12} className="sm-field" value={amount}
+          onChange={e => {
+            setInput(e.target.value)
+            change({ cents:parseYuan(e.target.value,1e12) ?? NaN })
+          }}/> : <input type="number" required min={1} step={1} className="sm-field"
+          value={Number.isNaN(value[key]) ? '' : value[key]}
+          onChange={e => change({ [key]: e.target.valueAsNumber })} />}
       </label>
     })}
   </div>
@@ -140,7 +149,7 @@ function Editor({ plan, edit, preview, result, publish, history }: {
       <Costs value={plan} change={patch} />
     </div>
     <div className="signal-tools">
-      <strong>内容支柱</strong>
+      <strong>内容主题</strong>
       <button className="sm-btn" type="button" disabled={plan.topics.length >= 12}
         onClick={() => resize([...plan.topics, ''], plan.formats)}>添加主题</button>
     </div>
@@ -213,8 +222,9 @@ function Editor({ plan, edit, preview, result, publish, history }: {
   </form>
 }
 
-export default function ContentStrategy({ account, ideas, refresh, schedule, brief }: Props) {
-  const [open, setOpen] = useState(false)
+export default function ContentStrategy({ open, account, ideas, refresh, schedule, brief }: Props) {
+  const requestPlan = useEffectEvent(() => { if (!draft && !busy) load() })
+  useEffect(() => { if (open) requestPlan() }, [open])
   const [data, setData] = useState<History>()
   const [draft, setDraft] = useState<Plan>()
   const [result, setResult] = useState<Result>()
@@ -316,12 +326,8 @@ export default function ContentStrategy({ account, ideas, refresh, schedule, bri
   }
 
   return <div className="content-strategy">
-    <button className="planning-brief" aria-expanded={open} onClick={() => {
-      if (!open && !draft) load()
-      setOpen(!open)
-    }}>内容策略与周计划<IconChevron size={16} /></button>
     {open && <div className="signal-console">
-      <small>{accountCaption(account)} · 第 {scope.bindingGeneration} 代{data && ' · 当前账号包 v' + data.package}</small>
+      <small>{accountCaption(account)}{data && ' · 当前账号包 v' + data.package}</small>
       {busy && <p role="status">正在处理…</p>}
       {error && <p role="alert">{error} <button className="sm-btn" onClick={load}>放弃编辑并重读</button></p>}
       {data && <fieldset className="strategy-body" disabled={busy}>

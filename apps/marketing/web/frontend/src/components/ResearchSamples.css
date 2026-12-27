@@ -13,3 +13,12 @@
 .research-samples .sm-actions>label {flex:1 1 260px}
 .research-samples textarea {min-height:96px;resize:vertical}
 .research-samples #research-editor {scroll-margin-top:16px}
+.research-samples article > label { display: flex; align-items: center; min-height: 42px; gap: 8px; cursor: pointer; }
+.research-samples article input[type=checkbox] { width: 17px; height: 17px; margin: 0; }
+.research-samples [role=status] { padding: 10px 12px; background: var(--accent-soft); border-radius: var(--radius); }
+.research-samples .research-grid { min-width: 0; }
+.research-samples summary { padding-block: 8px; cursor: pointer; }
+@media(max-width:720px) {
+  .research-samples .sm-field { min-height: 44px; font-size: 16px; }
+  .research-samples form .sm-btn--primary { flex: 1; }
+}

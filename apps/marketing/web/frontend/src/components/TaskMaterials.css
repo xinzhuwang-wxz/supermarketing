@@ -1,0 +1,16 @@
+.task-materials {
+  border-left: 2px solid var(--border);
+  padding-left: 12px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.composer .task-materials { margin: 8px; max-height: min(26dvh, 240px); overflow-y: auto; }
+.task-materials .task-material { display: flex; gap: 12px; align-items: start; justify-content: space-between; padding-block: 6px; }
+.task-materials strong { font-weight: 500; color: var(--text); }
+.task-materials p { margin: 2px 0; }
+.task-materials .sm-btn { flex: none; font-size: inherit; }
+@media (max-width: 768px) {
+  .task-materials .sm-btn { min-height: 44px; }
+}

@@ -9,15 +9,17 @@ export function EditorHeading({ manual, restored }: { manual?: boolean; restored
     <div>
       <h1 className="page-title">{manual ? '人工发布 · 临时稿' : '自动发布'}</h1>
       <p>{restored ? '已载入日历草稿，请重新核对各平台版本。' :
-        manual ? '先写母版，再按平台调整。审核后由你到官方页面提交。' :
-          '核对各平台版本、账号和素材，提交前会再次确认。'}</p>
+        manual ? '先写母版，再按平台调整。审核后由你发布。' :
+          '先选平台，再核对账号与稿件。提交前会再次确认。'}</p>
     </div>
     <a className="btn btn-sm" href="#/manuscripts"><IconFile size={15} />从工作室选稿</a>
   </div>
 }
 
 export function TargetPicker({ options, selected, toggle }: {
-  options: Target[]; selected: string[]; toggle: (key: string) => void
+  options: Target[]
+  selected: string[]
+  toggle: (key: string) => void
 }) {
   const [expanded, setExpanded] = useState(false)
   const show = expanded || !selected.length
@@ -28,10 +30,10 @@ export function TargetPicker({ options, selected, toggle }: {
         {!show && <IconPlus size={14} />}{show ? '完成选择' : '调整平台'}
       </button>}
     </div>
-    <div className="pc-options">{options.filter(p => show || selected.includes(p.key)).map(p => {
+    <div className="pc-options">{options.filter(p => show || selected.includes(p.key)).map((p) => {
       const chosen = selected.includes(p.key)
       return <button key={p.key} aria-pressed={chosen} className={chosen ? 'chip active' : 'chip'}
-        onClick={() => toggle(p.key)}>{chosen && <IconCheck size={14} />}{p.label}</button>
+        onClick={() => { if (!show && chosen) setExpanded(true); toggle(p.key) }}>{chosen && <IconCheck size={14} />}{p.label}</button>
     })}</div>
   </section>
 }
@@ -70,7 +72,7 @@ export function PreviewHeading({ view, state, children }: {
 export function EmptyPreview({ platform, limit }: { platform: string; limit: number }) {
   return <div className="pc-empty">
     <span><IconImage size={24} /></span>
-    <strong>这里预览{platform}版本</strong>
+    <strong>{platform}预览</strong>
     <p>输入母版后可单独修改，正文参考上限 {limit} 字。</p>
   </div>
 }

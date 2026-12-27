@@ -182,12 +182,34 @@ _DEMO_BAR_RACE = {
 }
 
 
+def _race_frames(times, series, total):
+    """Reserve a readable stop for each observation, even at uneven frame rates."""
+    if len(times) < 2:
+        _die("条形竞赛至少需要两个时间点")
+    if total < len(times):
+        _die("帧数少于时间点，请增加帧率或时长")
+    intervals = len(times) - 1
+    for i in range(intervals):
+        size = (i + 1) * (total - 1) // intervals - i * (total - 1) // intervals
+        hold = max(1, size // 2)
+        for frame in range(size):
+            if frame < hold:
+                yield times[i], {name: values[i] for name, values in series.items()}
+            else:
+                progress = _ease_out((frame - hold + 1) / (size - hold + 1))
+                yield None, {
+                    name: values[i] + (values[i + 1] - values[i]) * progress
+                    for name, values in series.items()
+                }
+    yield times[-1], {name: values[-1] for name, values in series.items()}
+
+
 def cmd_bar_race(args) -> int:
     d = _load_data(args.data, _DEMO_BAR_RACE)
     title = args.title or d.get("title", "")
     times = d.get("times")
     series = d.get("series")
-    if not times or not isinstance(series, dict) or not series:
+    if not isinstance(times, list) or not times or not isinstance(series, dict) or not series:
         _die("bar-race 需要 {times:[...], series:{名称:[数值,...]}}")
     n_t = len(times)
     for name, vals in series.items():
@@ -198,21 +220,13 @@ def cmd_bar_race(args) -> int:
     top_n = min(args.top_n, len(names))
 
     total = _n_frames(args.fps, args.duration)
-    n_trans = max(1, n_t - 1)
+    vmax = max(max(values) for values in series.values()) or 1.0
     (figsize, dpi) = _figsize(args.width, args.height, 16 / 9)
 
     frames = []
-    for fi in range(total):
-        g = fi / (total - 1) * n_trans  # [0, n_trans]
-        seg = min(int(g), n_trans - 1)
-        local = _ease_out(g - seg)
-        cur = {nm: series[nm][seg] + (series[nm][seg + 1] - series[nm][seg]) * local
-               for nm in names}
-        label_idx = min(seg + (1 if local > 0.5 else 0), n_t - 1)
-
+    for stamp, cur in _race_frames(times, series, total):
         ranked = sorted(names, key=lambda nm: cur[nm], reverse=True)[:top_n]
         ranked = ranked[::-1]  # 由下往上画，最大在顶
-        vmax = max(cur.values()) or 1.0
 
         fig = plt.figure(figsize=figsize, dpi=dpi)
         ax = fig.add_axes([0.02, 0.06, 0.96, 0.82])
@@ -220,7 +234,7 @@ def cmd_bar_race(args) -> int:
         vals = [cur[nm] for nm in ranked]
         ax.barh(list(ypos), vals, color=[color_of[nm] for nm in ranked],
                 height=0.78, edgecolor="none")
-        labels = [ax.text(v + vmax * 0.01, y, f" {nm}  {v:,.0f}",
+        labels = [ax.text(v + vmax * 0.01, y, f" {nm}  {v:,}" if stamp is not None else f" {nm}",
                           va="center", ha="left", fontsize=13, color="#333")
                   for y, nm, v in zip(ypos, ranked, vals)]
         ax.set_xlim(0, vmax * 1.18)
@@ -247,8 +261,16 @@ def cmd_bar_race(args) -> int:
             if heading.get_window_extent(renderer).y1 > height - 5:
                 heading.set_verticalalignment("top")
                 heading.set_y(1 - 5 / height)
-        fig.text(0.95, 0.90, str(times[label_idx]), fontsize=34,
-                 fontweight="bold", color="#bbb", ha="right", va="top")
+        stamp_label = str(stamp) if stamp is not None else "过渡"
+        caption = fig.text(0.97, 0.98, stamp_label, fontsize=19,
+                           fontweight="bold", color="#555", ha="right", va="top")
+        if title:
+            title_room = caption.get_window_extent(renderer).x0 - width * 0.05
+            title_width = heading.get_window_extent(renderer).width
+            if title_room <= 0 or title_width > title_room * 2:
+                _die("标题或时点过长，请缩短文字或增加画幅宽度")
+            if title_width > title_room:
+                heading.set_fontsize(heading.get_fontsize() * title_room / title_width)
         frames.append(_fig_to_pil(fig))
         plt.close(fig)
 

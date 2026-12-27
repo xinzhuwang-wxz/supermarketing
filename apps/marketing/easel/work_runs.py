@@ -18,7 +18,8 @@ from fastapi import HTTPException
 from PIL import Image
 from .account_packages import AccountPackages
 from . import sku_library, work_generation, work_run_plan as plan, work_runs_control as control
-from . import work_run_queue as scheduler
+from . import work_run_queue as scheduler, work_composition
+from .harnesses.dsh_model_config import receipt_route
 from .generation_contract import contract_summary
 from .candidate_routing import can_use
 from .package_releases import report as release_history
@@ -398,7 +399,7 @@ class WorkRuns:
                           (work, compile_id, manifest_id, branch)).fetchone():
                 fail("该清单和编译已有执行记录，请另备一份上下文或选择新方法")
             comparison = self.baseline_comparison(db, previous, compiled, context)
-            if previous["state"] not in {"paused", "completed"}:
+            if previous["state"] not in {"paused", "completed", "superseded"}:
                 blockers.append("原运行仍在进行，请先暂停新派发")
             if reservation:
                 try:
@@ -477,7 +478,7 @@ class WorkRuns:
                 if previous:
                     plan.check_budget(db, previous, budget, reservation["cents"])
                     if data.get("continueFrom") or previous["state"] != "completed":
-                        if (previous["state"] not in {"paused", "completed"} or data.get("continueFrom") != previous["id"]
+                        if (previous["state"] not in {"paused", "completed", "superseded"} or data.get("continueFrom") != previous["id"]
                                 or data.get("expectedEpoch") != plan.control(db, previous["id"])["epoch"]
                                 or data.get("expectedRevision") != previous["revision"]
                                 or not (data.get("reason") or "").strip()):
@@ -533,7 +534,7 @@ class WorkRuns:
                     None,
                     "admitted",
                     {
-                        "generationDigest": digest,
+                        "composition": work_composition.pin(digest), "generationDigest": digest, "origin": plan.origin(db, work),
                         "comparison": comparison, "carried": data.get("reuseArtifacts") or [],
                         "brief": plan.baseline(db, work),
                         "previousRun": previous["id"] if previous else None,
@@ -624,21 +625,33 @@ class WorkRuns:
                 "SELECT * FROM work_run_plan WHERE run=? ORDER BY revision", (rid,)
             )
         ]
-        attempts = [
-            {
-                "attemptId": a["id"],
-                "node": a["node"],
-                "generation": a["generation"],
-                "actor": a["actor"],
-                "state": a["state"],
-                "requestId": a["request"],
-                "leaseUntil": a["lease_until"],
-                "created": a["created"],
-            }
-            for a in db.execute(
-                "SELECT * FROM work_run_attempt WHERE run=? ORDER BY rowid", (rid,)
-            )
-        ]
+        attempts = []
+        now = time.time()
+        for a in db.execute(
+            """SELECT a.*,n.attempt AS owner,n.state AS node_state,q.state AS delivery
+               FROM work_run_attempt a LEFT JOIN work_run_node n ON n.run=a.run AND n.key=a.node
+               LEFT JOIN work_run_request q ON q.attempt=a.id
+               WHERE a.run=? ORDER BY a.rowid""", (rid,)
+        ):
+            state = a["state"]
+            attached = a["id"] == a["owner"]
+            if state == "claimed":
+                # Older handoffs and retries detached unsent claims without closing them.
+                # Never infer that a dispatched request was withdrawn.
+                if a["delivery"]:
+                    state = a["delivery"]
+                elif not attached or a["node_state"] != "claimed":
+                    state = "withdrawn_before_dispatch"
+                elif a["lease_until"] <= now:
+                    state = "expired"
+            active = (attached and state in {"claimed", "running"}
+                      and state == a["node_state"] and a["lease_until"] > now)
+            attempts.append({
+                "attemptId": a["id"], "node": a["node"], "generation": a["generation"],
+                "actor": a["actor"], "state": state, "requestId": a["request"],
+                "leaseUntil": a["lease_until"] if active else None,
+                "lastLeaseUntil": a["lease_until"], "created": a["created"],
+            })
         requests = [
             {
                 "requestId": x["id"],
@@ -658,6 +671,8 @@ class WorkRuns:
                 "reason": json.loads(x["detail"]).get("reason", ""),
                 "callIds": json.loads(x["detail"]).get("callIds", []),
                 "turnId": json.loads(x["detail"]).get("turnId"),
+                "usage": json.loads(x["detail"]).get("usage"),
+                "route": receipt_route(json.loads(x["detail"]).get("route") or {}),
                 "modelAttemptId": json.loads(x["detail"]).get("modelAttemptId"),
                 "promptVersion": json.loads(x["detail"]).get("promptVersion"),
                 "promptSha256": json.loads(x["detail"]).get("promptSha256"),
@@ -687,12 +702,29 @@ class WorkRuns:
             )
         ]
         stages = {e["attemptId"]: e["detail"] for e in events if e["kind"] == "execute_requested"}
+        released = {e["attemptId"]: e["created"] for e in events if e["kind"] == "dispatch_authorized"}
         for req in requests:
             info = stages.get(req["attemptId"], {})
             req["stageManifestId"] = info.get("stageManifestId")
+            if info.get("cover"):
+                req["cover"] = info["cover"]
             req["planRevision"] = info.get("revision")
+            req["admission"] = {
+                "budgetCents": info.get("budgetCents"),
+                "bindingGeneration": info.get("bindingGeneration"),
+                "controlEpoch": info.get("controlEpoch"),
+                "authorizedAt": released.get(req["attemptId"]),
+                "model": info.get("model"),
+                "ceiling": (info.get("modelFeeLimit") or {}).get("ceiling"),
+                "substitutedFor": (info.get("modelFeeLimit") or {}).get("primary"),
+            } if info else None
         scheduler.describe(self, db, r, nodes)
         queue = plan.queue(db, r)
+        if contract and r["state"] == "active":
+            from .work_run_executor import model_authorization
+            conf = model_authorization(self.directory.root, r["account"])
+            queue["primaryModel"] = conf.get("model")
+            queue["choices"] = work_composition.options(conf, contract["bindingGeneration"])
         try:
             require_dispatch(self.directory.root)
         except HTTPException as error:
@@ -707,11 +739,11 @@ class WorkRuns:
                 for node in nodes:
                     if node["kind"] == "copy" and node.get("reserved"):
                         node["reserved"]["wait"] = str(error.detail)
-        leases = {a["attemptId"]: a["leaseUntil"] for a in attempts}
+        leases = {a["attemptId"]: a["lastLeaseUntil"] for a in attempts}
         late = {e["attemptId"]: e["detail"] for e in events if e["kind"] == "late_evidence"}
         for node in nodes:
             aid = node["attemptId"]
-            if node["state"] in {"claimed", "running", "unknown", "stop_requested"}:
+            if node["state"] in {"claimed", "running"}:
                 node["leaseUntil"] = leases.get(aid)
             if node["state"] == "complete":
                 node["lateArtifact"] = self.artifact_info(db, late.get(aid, {}).get("artifactId"))
@@ -723,12 +755,19 @@ class WorkRuns:
                      if e["kind"] in {"admitted", "plan_revised"} and "graph" in e["detail"]}
         for entry in plans:
             snapshot = snapshots.get(entry["revision"], {})
+            entry["steps"] = snapshot.get("steps", {})
+            entry["actor"] = snapshot.get("actor")
+            entry["answer"] = snapshot.get("answer")
             entry["graph"] = snapshot.get("graph")
             entry["supplementManifestId"] = snapshot.get("supplementManifestId")
             entry["newMaterials"] = snapshot.get("newMaterials", [])
             entry["reused"] = snapshot.get("reused", [])
             entry["invalidated"] = snapshot.get("invalidated", [])
         return {
+            "origin": snapshots.get(1, {}).get("origin"),
+            "outcomes": plan.outcome_links(db, r, contract["bindingGeneration"])
+                        if contract and self.directory.get(r["account"])["bindingGeneration"] == contract["bindingGeneration"] else [],
+            "cancelled": next((e["detail"] for e in events if e["kind"] == "cancelled"), None),
             "queue": queue,
             "control": plan.control(db, rid),
             "brief": plan.changes(db, r),
@@ -736,7 +775,7 @@ class WorkRuns:
             "comparison": snapshots.get(1, {}).get("comparison"),
             "carried": snapshots.get(1, {}).get("carried", []),
             "baselineReason": snapshots.get(1, {}).get("reason", ""),
-            "successor": next((e["detail"]["successor"] for e in events if e["kind"] in {"superseded", "continued"}), None),
+            "successor": next((e["detail"]["successor"] for e in events if e["kind"] in {"superseded", "continued"} and e["detail"].get("successor")), None),
             "fees": plan.fees(db, r["work"]),
             "id": rid,
             "accountId": r["account"],
@@ -885,7 +924,18 @@ class WorkRuns:
             fail("暂停或恢复记录已变化，请刷新")
         if not (data.get("reason") or "").strip():
             raise HTTPException(422, "请说明本次操作原因")
-        if data["action"] == "pause":
+        if data["action"] == "cancel":
+            if r["state"] not in {"paused", "superseded"}:
+                fail("请先暂停原运行并确认资源状态")
+            if db.execute("SELECT 1 FROM work_run_event WHERE run=? AND kind='cancelled'", (rid,)).fetchone():
+                fail("此运行已取消")
+            if any(self.unresolved(db, rid, k) for k in plan.graph(db, rid)):
+                fail("原操作尚未结清，请先按原请求停止或核查")
+            scheduler.retire(self, db, rid, "原运行取消")
+            # Use the ledger's existing closed-without-delivery state for downstream consumers.
+            db.execute("UPDATE work_run SET state='superseded' WHERE id=?", (rid,))
+            kind = "cancelled"
+        elif data["action"] == "pause":
             if r["state"] not in {"active", "awaiting_reconciliation"}:
                 fail("仅可暂停在制运行")
             scheduler.retire(self, db, rid, "运行暂停")
@@ -924,7 +974,12 @@ class WorkRuns:
         added = []
         supplement = None
         additions = []
-        if operation == "supplement":
+        steps = plan.settings(db, rid)
+        if operation in {"ask", "cover"}:
+            key = data["node"]
+            manifest = self.manifests.recover(r["account"], plan.effective_manifest(db, r))
+            affected = plan.update_step(db, r, nodes, steps, data, manifest, self.directory)
+        elif operation in {"supplement", "answer"}:
             supplement = data.get("supplementManifestId")
             if not supplement:
                 fail("请选择含新增素材的上下文清单")
@@ -934,10 +989,19 @@ class WorkRuns:
             before = self.manifests.recover(r["account"], plan.effective_manifest(db, r))
             _, _, after = self.admission(db, r["account"], r["work"], r["compile"], supplement, r["branch"], r)
             additions = plan.require_supplement(before, after)
-            affected = [k for k, n in nodes.items() if n["state"] != "adopted"]
+            if operation == "answer":
+                if not any(x["kind"] == "asset" and x["key"] == data.get("coverAssetId") for x in additions):
+                    fail("补图必须选用新增图片")
+                key = data["node"]
+                affected = plan.update_step(db, r, nodes, steps, data, after, self.directory)
+            else:
+                if any(n["state"] == "needs_image" for n in nodes.values()):
+                    fail("请按问题编号补图")
+                affected = [k for k, n in nodes.items() if n["state"] != "adopted"]
             if not affected:
                 fail("没有待处理步骤，请从原工作选择后续运行")
-            key = None
+            if operation == "supplement":
+                key = None
         elif operation == "budget":
             if budget == r["budget"]:
                 fail("预算没有变化")
@@ -955,6 +1019,8 @@ class WorkRuns:
             deps = list(dict.fromkeys(data.get("dependsOn", [])))
             affected = plan.impact(nodes, key, deps)
             if operation == "replace":
+                if any(nodes[k]["state"] == "needs_image" for k in affected):
+                    fail("请先回答受影响的补图问题")
                 plan.reset(db, rid, affected)
                 db.execute("UPDATE work_run_node SET label=?,dependencies=? WHERE run=? AND key=?",
                            (label, encode(deps), rid, key))
@@ -979,6 +1045,7 @@ class WorkRuns:
             "evidence": data["evidence"], "previous": r["revision"], "revision": revision,
             "affected": affected, "budgetDelta": budget - r["budget"], "graph": updated,
             "reused": reused, "invalidated": invalidated, "change": operation,
+            "steps": steps, "actor": data.get("actor"), "answer": data.get("questionId") if operation == "answer" else None,
             "supplementManifestId": supplement, "newMaterials": additions,
         })
 
@@ -1047,10 +1114,32 @@ class WorkRuns:
             "requestId": item["request"], "recovered": True, "revision": r["revision"]})
         self.finalize(db, rid)
 
+    def withdraw_claim(self, db, node, data):
+        if node["state"] != "claimed":
+            return
+        changed = db.execute(
+            """UPDATE work_run_attempt SET state='withdrawn_before_dispatch'
+               WHERE id=? AND run=? AND node=? AND generation=? AND state='claimed'
+               AND NOT EXISTS(SELECT 1 FROM work_run_request WHERE attempt=?)""",
+            (node["attempt"], node["run"], node["key"], node["generation"], node["attempt"]),
+        )
+        if changed.rowcount != 1:
+            fail("领取记录与节点不一致，请刷新并核查原请求")
+        self.event(db, node["run"], node["key"], node["attempt"], "withdrawn_before_dispatch",
+                   {"reason": data.get("reason") or "", "action": data["action"], "generation": node["generation"]})
+
     def local_command(self, db, r, node, data):
         action = data["action"]
         rid = r["id"]
         key = node["key"]
+        if node["state"] == "needs_image":
+            fail("请先在计划中补答对应图片问题")
+        if action in {"handoff", "retry", "claim"}:
+            expected = data.get("expectedGeneration")
+            if expected is None:
+                expected = data.get("generation")
+            if expected is not None and expected != node["generation"]:
+                fail("节点已由其他操作更新，请刷新后核对当前代次")
         if action in {"enqueue", "dequeue"}:
             scheduler.command(self, db, r, node, data)
         elif action == "accept_late":
@@ -1131,6 +1220,7 @@ class WorkRuns:
             if not (data.get("reason") or "").strip():
                 raise HTTPException(422, "请填写局部重试理由")
             self.admitted(db, r)
+            self.withdraw_claim(db, node, data)
             db.execute(
                 "UPDATE work_run_node SET state='pending',attempt=NULL,actor=NULL,generation=generation+1 WHERE run=? AND key=?",
                 (rid, key),
@@ -1148,6 +1238,7 @@ class WorkRuns:
                 fail("交接须指定操作人、原因及未采用节点")
             self.admitted(db, r)
             self.require_dependencies(db, rid, node)
+            self.withdraw_claim(db, node, data)
             db.execute(
                 "UPDATE work_run_node SET state='handoff',attempt=NULL,actor=?,generation=generation+1 WHERE run=? AND key=?",
                 (data["actor"], rid, key),
@@ -1244,11 +1335,12 @@ class WorkRuns:
             self.save_command(db, account, work, rid, data["commandId"], signature)
             return self.view(db, r)
 
-    def model_admission(self, db, r):
+    def model_admission(self, db, r, choice=None):
         """Reserve a trusted per-call ceiling when allowing more than one unbilled response."""
         from .work_run_executor import model_fee_limit
 
-        limit = model_fee_limit(self.directory.root, r["account"])
+        generation = self.directory.get(r["account"])["bindingGeneration"] if choice else None
+        limit = model_fee_limit(self.directory.root, r["account"], choice, generation)
         outstanding = spent = 0
         for previous in db.execute(
             """SELECT q.state,q.fee_status,q.fee_cents,a.mode,l.ceiling
@@ -1284,16 +1376,16 @@ class WorkRuns:
                 return (None, retry) if retry else (self.view(db, r), None)
             action = data["action"]
             if action not in {"stop", "reconcile"}:
-                if (action in {"revise", "pause", "resume", "accept_late"} or data.get("expectedRevision") is not None
+                if (action in {"revise", "pause", "resume", "accept_late", "cancel"} or data.get("expectedRevision") is not None
                         ) and data.get("expectedRevision") != r["revision"]:
                     fail(f"计划版本冲突，当前为 v{r['revision']}，请刷新后核对变更")
                 if data.get("expectedEpoch") is not None and data["expectedEpoch"] != plan.control(db, rid)["epoch"]:
                     fail("暂停或恢复记录已变化，请刷新")
-                if r["state"] in {"completed", "superseded"}:
+                if r["state"] == "completed" or (r["state"] == "superseded" and action != "cancel"):
                     fail("原运行已结束，请从原工作开启后续运行")
-                if r["state"] == "paused" and action not in {"resume", "revise"}:
+                if r["state"] == "paused" and action not in {"resume", "revise", "cancel"}:
                     fail("运行已暂停，请核对后恢复")
-            if action in {"pause", "resume"}:
+            if action in {"pause", "resume", "cancel"}:
                 self.control_run(db, r, data)
             elif action == "revise":
                 self.revise(db, r, data)
@@ -1334,7 +1426,10 @@ class WorkRuns:
                         if n["kind"] == "copy" and self.release_pin(db, rid):
                             fail("限域试用正文须人工交接并记录成稿的实际改动")
                         if n["kind"] == "copy" and mode == "dsh":
-                            fee_limit = self.model_admission(db, r)
+                            work_composition.require_guard(db, rid)
+                            fee_limit = self.model_admission(db, r, data.get("routeChoice"))
+                        elif data.get("routeChoice"):
+                            fail("替代通道只适用于正文模型")
                         if fault not in {"", "none"} or mode == "simulation":
                             import os
 
@@ -1374,8 +1469,11 @@ class WorkRuns:
 
                         a = db.execute("SELECT * FROM work_run_attempt WHERE id=?", (a["id"],)).fetchone()
                         model = model_authorization(self.directory.root, account).get("model") if mode == "dsh" else None
+                        if fee_limit:
+                            model = fee_limit["model"]
                         self.event(db, rid, n["key"], a["id"], "execute_requested",
-                                   control.handoff(db, r, n, a, stage_id, fee_limit, data["commandId"], model))
+                                   {**control.handoff(db, r, n, a, stage_id, fee_limit, data["commandId"], model),
+                                    "bindingGeneration": manifest.get("selection", {}).get("bindingGeneration")})
                     else:
                         if not db.execute(
                             "SELECT 1 FROM work_run_request WHERE id=?", (a["request"],)
@@ -1386,21 +1484,10 @@ class WorkRuns:
                                 and n["attempt"] == a["id"]
                                 and n["state"] == "claimed"
                             ):
+                                self.withdraw_claim(db, n, data)
                                 db.execute(
-                                    "UPDATE work_run_node SET state='pending',attempt=NULL,generation=generation+1 WHERE run=? AND key=?",
+                                    "UPDATE work_run_node SET state='pending',attempt=NULL,actor=NULL,generation=generation+1 WHERE run=? AND key=?",
                                     (rid, n["key"]),
-                                )
-                                db.execute(
-                                    "UPDATE work_run_attempt SET state='withdrawn_before_dispatch' WHERE id=?",
-                                    (a["id"],),
-                                )
-                                self.event(
-                                    db,
-                                    rid,
-                                    n["key"],
-                                    a["id"],
-                                    "withdrawn_before_dispatch",
-                                    {"reason": data.get("reason") or ""},
                                 )
                                 self.save_command(
                                     db, account, work, rid, data["commandId"], signature
@@ -1449,8 +1536,12 @@ class WorkRuns:
             if ctx["mode"] == "dsh":
                 from .work_run_executor import model_authorization, model_fee_limit
 
-                model = model_authorization(self.directory.root, r["account"]).get("model")
-                if (model != terms.get("model") or model_fee_limit(self.directory.root, r["account"]) != terms.get("modelFeeLimit")
+                work_composition.require_guard(db, rid)
+                choice = (terms.get("modelFeeLimit") or {}).get("choice")
+                generation = self.directory.get(r["account"])["bindingGeneration"] if choice else None
+                actual = model_fee_limit(self.directory.root, r["account"], choice, generation)
+                model = actual["model"] if actual else model_authorization(self.directory.root, r["account"]).get("model")
+                if (model != terms.get("model") or actual != terms.get("modelFeeLimit")
                         or dispatch and (not model or ctx.get("model") != model)):
                     fail("模型授权或费用上限已变化，请重新核对")
             if dispatch:
@@ -1565,6 +1656,7 @@ class WorkRuns:
                     "inputSha256",
                     "callIds",
                     "turnId",
+                    "usage", "route",
                     "modelAttemptId",
                     "afterSeq",
                     "promptVersion",

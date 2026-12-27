@@ -76,7 +76,7 @@ def source_status(db, account, generation, entry, checked):
             mark = history.get(entry["fragment"])
             if not mark or mark["asset_version"] != asset["version"]:
                 return dict(basic, state="changed", assetVersion=entry["assetVersion"])
-            fields = ("kind", "text", "method", "confidence", "source", "coverage", "seconds", "region", "supersedes")
+            fields = ("kind", "text", "method", "confidence", "certainty", "source", "coverage", "seconds", "region", "supersedes")
             entry["annotation"] = {k: mark.get(k) for k in fields}
             latest = entry["fragment"]
             for number, item in history.items():
@@ -85,12 +85,17 @@ def source_status(db, account, generation, entry, checked):
             if latest != entry["fragment"]:
                 entry["correction"] = dict(version=latest, **{k: history[latest].get(k) for k in fields})
         ratings = asset_knowledge.assessments(db, aid, account, generation, history=True)
-        scope = [r for r in ratings if r["fragment"] == entry["fragment"] and r["usage"] == "research"]
+        def decisions(usage):
+            return [
+                {key: r.get(key) for key in ("purpose", "revision", "decision", "reason", "state", "scope")}
+                for r in ratings if r["fragment"] == entry["fragment"]
+                and r["usage"] == usage and r["state"] != "历史"
+            ]
+
         if "correction" not in entry:
             entry["accessVersion"] = asset_knowledge.access_version(db, asset)
         return dict(entry, state="changed" if "correction" in entry else "available", name=asset["name"],
-                    assessments=[{key: r.get(key) for key in ("purpose", "revision", "decision", "reason", "state", "scope")}
-                                 for r in scope if r["state"] != "历史"])
+                    assessments=decisions("research"), productionAssessments=decisions("production"))
     except HTTPException as exc:
         return dict(basic, state="restricted" if exc.status_code == 403 else "missing")
     except sqlite3.OperationalError:

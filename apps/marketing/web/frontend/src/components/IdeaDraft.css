@@ -5,7 +5,7 @@
 .ideas-page .idea-note pre { max-width: 100%; overflow: auto; }
 .ideas-page .idea-open { text-decoration: none; white-space: normal; color: var(--accent-end); }
 .ideas-page :is(button, summary, a):focus-visible { outline: 2px solid var(--accent-start); outline-offset: 2px; }
-:is(.ideas-page, .chat-page) .idea-dialog {
+:is(.ideas-page, .chat-page, .run-composition) .idea-dialog {
   margin: auto; width: min(460px, calc(100vw - 32px)); max-height: calc(100dvh - 32px);
   padding: clamp(16px, 5vw, 24px); overflow: auto; overflow-wrap: anywhere; color: var(--text);
 }

@@ -352,3 +352,43 @@ dialog.settings-dialog:not([open]) { display: none; }
 .settings-about summary { padding: 12px 0; cursor: pointer; }
 .settings-about summary code { display: block; overflow-wrap: anywhere; font-size: 13px; color: var(--text-secondary); user-select: text; }
 .settings-about pre { max-height: 45vh; overflow: auto; margin: 0 0 12px; padding: 12px; border-radius: var(--radius-sm); background: var(--bg); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; user-select: text; }
+
+.settings-dialog .settings-advanced {
+  margin-block: 12px; border-block-start: 1px solid var(--border); font-size: 14px;
+}
+.settings-dialog .settings-advanced > summary {
+  padding-block: 12px; min-height: 44px; font-weight: 500; color: var(--text);
+}
+.settings-dialog .search-services .panel {
+  padding: 18px 0; margin: 0; border: none; border-top: 1px solid var(--border); border-radius: 0;
+}
+.settings-dialog .search-services .panel-top { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.settings-dialog .search-services dl {
+  display: grid; grid-template-columns: auto minmax(0,1fr); margin-block: 14px; gap: 8px 20px; font-size: 14px;
+}
+.settings-dialog .search-services dt { color: var(--text-secondary); }
+.settings-dialog .search-services dd { margin: 0; overflow-wrap: anywhere; }
+.settings-dialog .search-services form { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; }
+.settings-dialog .search-services form label { display: grid; gap: 6px; flex: 1 1 180px; min-width: 0; font-size: 14px; }
+.settings-dialog .search-services .sm-btn { max-width: 100%; }
+.settings-dialog .settings-message[role=alert] { padding: 16px; border-radius: var(--radius); background: var(--red-soft); }
+.settings-dialog .settings-message[role=alert] p { color: var(--text); line-height: 1.65; }
+.settings-dialog .dsh-tool-budget p { margin-block: 12px; line-height: 1.6; }
+.settings-dialog .connection-status { font-size: 14px; }
+.settings-dialog .settings-content :is(.connection-options label,.connection-role label) { min-height: var(--control-height); }
+.settings-dialog .settings-content :is(.search-services, .harness-settings, .st-env, .settings-message) { overflow-wrap: anywhere; }
+@media(max-width:768px) {
+  .settings-dialog .settings-content :is(input:not([type=checkbox],[type=radio]),select) { font-size: 16px; }
+  .settings-dialog .search-services form > .sm-btn { width: 100%; }
+  .settings-dialog .connection-options { gap: 6px 12px; }
+  .settings-dialog .settings-content .connection-body { padding-left: 0; }
+}
+.settings-dialog .settings-content .search-services select.sm-field {
+  appearance: auto; padding-inline-end: 8px; background-image: none;
+}
+.settings-dialog .settings-content .st-env > .panel-top { gap: 8px; }
+@media(max-width:480px) {
+  .settings-dialog .settings-content .st-env > .panel-top > .desc { flex: 1 1 60%; }
+  .settings-dialog .settings-content .st-env > .panel-top > .spacer { display: none; }
+  .settings-dialog .settings-content .st-env > .panel-top > button { flex: 1 1 40%; }
+}

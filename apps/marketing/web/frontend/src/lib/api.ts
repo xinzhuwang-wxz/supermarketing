@@ -75,15 +75,22 @@ export class ApiError extends Error {
 
   readonly artState?: string;
 
-  constructor(message: string, status: number, artState?: string) {
+  declare readonly detail?: unknown;
+
+  declare readonly code?: unknown;
+
+  constructor(message: string, status: number, artState?: string, detail?: unknown, code?: unknown) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.artState = artState;
+    // Raw validation input may be private. Keep machine fields available but out of serialized UI state.
+    Object.defineProperties(this, { detail: { value: detail }, code: { value: code } });
   }
 }
 
 const formFields: Record<string, string> = {
+  model: '模型', baseUrl: '服务地址', maxCalls: '调用次数', timeoutMs: '超时时间', provider: '服务商',
   title: '标题', body: '正文', tags: '话题', note: '备注', media: '素材', date: '日期', time: '时间',
   displayName: '账号名称', accountId: '经营账号', platform: '平台', url: '链接', opencliProfile: '浏览器配置',
   coverTitle: '封面短句', accent: '强调词', skill: '技能', style: '风格补充', name: '名称',
@@ -104,24 +111,54 @@ function validationMessage(issues: unknown[]): string {
   return [...messages].slice(0, 3).join('。') || '请检查填写的内容后重试';
 }
 
+/** Apply only to error messages, never to a successful response, model output or form content. */
+export function serviceMessage(value: unknown, fallback: string) {
+  if (typeof value !== 'string') return fallback;
+  const text = value.trim();
+  if (!text || text.length > 240 || !/\p{Script=Han}/u.test(text)) return fallback;
+  if (/[<>\n\r{}]|\[object Object\]|\b(?:Traceback|Exception|Error|HTTP|localhost)\b|\b\w+Error:/i.test(text)) return fallback;
+  if (/https?:\/\/|[a-z]:[\\/]|\/[\w.-]+\/|\b\S+\.(?:tsx?|py|jsx?|sqlite3?|log)\b|\.env\b/i.test(text)) return fallback;
+  if (/\b(?:Bearer|password|authorization|api[_-]?key)\s*[:= ]|\b(?:sk-|ghp_)\S+|[a-z0-9_-]{32,}/i.test(text)) return fallback;
+  if (/\b(?:body|query|path)\.[a-z]|\b[a-z]+(?:[A-Z][a-z]+)+(?:Id|Key|Name|At)?\s*[:=]|\b[a-z]+_\w+/.test(text)) return fallback;
+  if (/\b(?:baseUrl|bindingGeneration|accountId|requestId|flowId|operationId|status_code|ValidationError)\b/.test(text)) return fallback;
+  if (/\b(?:npm|pnpm|pip|supermarketing|python3?|sudo)\s+[a-z-]|\/[\w-]+\.(?:json|yaml|toml|conf|txt)\b/i.test(text)) return fallback;
+  return text;
+}
+
+function failureMessage(status: number, write: boolean) {
+  if (write && (!status || status === 408 || status >= 500)) return '提交结果尚未确认，请先核对原记录，避免重复提交';
+  if (status === 401 || status === 403) return '请核对当前账号和访问权限后再试';
+  if (status === 404) return '找不到这条记录，请刷新列表后重新打开';
+  if (status === 409 || status === 412) return '记录已有变化，请重新读取后核对';
+  if (status === 400 || status === 422) return '请检查填写的内容后再试';
+  if (status === 429) return '操作过于频繁，请稍后再试';
+  return '服务暂时无法响应，请检查连接后重试';
+}
+
 export async function request<T>(url: string, options?: RequestInit): Promise<T> {
-  // 全部是动态应用接口（登录态/数据等），禁止浏览器 HTTP 缓存——否则 /api/accounts 等可能被启发式
-  // 缓存住旧响应（曾表现为“扫码登录后卡片仍显示未登录”）。调用方可用 options.cache 覆盖。
-  const res = await fetch(`${BASE}${url}`, { cache: 'no-store', ...options });
-  if (!res.ok) {
-    // 优先显示后端返回的实质错误信息（FastAPI 的 {detail}），而不是无意义的 "API error: 400"
-    let detail = '';
-    try {
-      const j = await res.json();
-      const reason = j?.detail || j?.message;
-      if (typeof reason === 'string') detail = reason;
-      else if (Array.isArray(reason)) detail = validationMessage(reason);
-      else if (typeof reason?.message === 'string') detail = reason.message;
-    } catch {
-      /* 响应体不是 JSON，忽略 */
+  const write = !['GET', 'HEAD', 'OPTIONS'].includes((options?.method || 'GET').toUpperCase());
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}${url}`, { cache: 'no-store', ...options });
+  } catch (error) {
+    if (error instanceof Error && error.name === 'TimeoutError') {
+      throw new DOMException(write ? failureMessage(408, true) : '连接超时，请检查网络后重试', 'TimeoutError');
     }
-    throw new ApiError(detail || `请求失败（${res.status} ${res.statusText}）`, res.status,
-      res.headers?.get?.('X-Art-State') ?? undefined);
+    if (options?.signal?.aborted || !(error instanceof TypeError)) throw error;
+    throw new TypeError(failureMessage(0, write), { cause: error });
+  }
+  if (!res.ok) {
+    let payload;
+    try {
+      payload = await res.json();
+    } catch { /* A proxy may return a non-JSON response. */ }
+    const detail = payload?.detail ?? payload?.message;
+    const reason = Array.isArray(detail) && res.status < 500 ? validationMessage(detail)
+      : typeof detail === 'string' ? detail : detail?.message;
+    const fallback = failureMessage(res.status, write);
+    const message = serviceMessage(reason, fallback);
+    throw new ApiError(message, res.status, res.headers?.get?.('X-Art-State') ?? undefined,
+      detail, payload?.code ?? detail?.code);
   }
   if (options?.method === 'POST' && /^\/api\/operating-accounts\/(?:[^/]+\/select|clear-selection)$/.test(url)) {
     window.dispatchEvent(new Event(selectionChangeEvent));
@@ -131,7 +168,15 @@ export async function request<T>(url: string, options?: RequestInit): Promise<T>
       // The selection is already confirmed when cross-tab storage is unavailable.
     }
   }
-  return res.json() as Promise<T>;
+  try {
+    return await res.json() as T;
+  } catch (error) {
+    if (options?.signal?.aborted) throw error;
+    const message = failureMessage(0, write);
+    if (error instanceof SyntaxError) throw new SyntaxError(message, { cause: error });
+    if (error instanceof TypeError) throw new TypeError(message, { cause: error });
+    throw error;
+  }
 }
 
 export interface StatusResponse {
@@ -297,6 +342,7 @@ export interface ProfileBuildResponse {
 }
 
 export interface ProfileBuildStatus {
+  buildId?: string;
   state: 'running' | 'done' | 'failed' | 'unknown';
   source?: 'form';
   log: string;
@@ -332,8 +378,13 @@ export function savePersonaFile(name: string, filename: string, content: string,
   });
 }
 
-export function deletePersona(name: string): Promise<{ ok: boolean; deleted: string }> {
-  return request(`/api/persona/${encodeURIComponent(name)}`, { method: 'DELETE' });
+export function deletePersona(name: string, files: PersonaFile[]): Promise<{ ok: boolean; deleted: string }> {
+  const expectedRevisions = Object.fromEntries(files.map(file => [file.filename, file.revision]));
+  return request(`/api/persona/${encodeURIComponent(name)}?conditional=true`, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ expectedRevisions }),
+  });
 }
 
 // ---- 热点雷达 ----
@@ -375,7 +426,8 @@ async function trendRequest(url: string, options: RequestInit = {}, timeout = 10
     } catch { throw new Error('热点接口响应格式异常，请稍后重试。'); }
     if (!response.ok) {
       const detail = data && typeof data === 'object' && 'detail' in data ? data.detail : null;
-      throw new ApiError(typeof detail === 'string' ? detail.slice(0, 240) : `热点请求失败（${response.status}）`, response.status);
+      const fallback = failureMessage(response.status, !!options.method && options.method !== 'GET');
+      throw new ApiError(serviceMessage(detail, fallback), response.status);
     }
     return data;
   } catch (error: unknown) {
@@ -804,6 +856,10 @@ export function saveOutputCopy(path: string, sha256: string, content: string, wo
 
 /** 媒体文件（图片/视频/音频/HTML/PDF）的原样 URL，用于 <img>/<video>/iframe/下载。 */
 export function authQrUrl(prefix: string, platform: string, mp: boolean, nonce: number): string {
+  if (prefix === '/api') {
+    if (mp && platform === 'wechat-oa') return `${BASE}/api/accounts/wechat-oa/mp-login/qr?v=${nonce}`;
+    return `${mediaUrl('_login/' + platform + '.png')}?v=${nonce}`;
+  }
   return `${BASE}${prefix}/qr/${encodeURIComponent(platform)}?mp=${mp}&v=${nonce}`;
 }
 
@@ -861,7 +917,8 @@ export async function answerQuestion(
   };
   const error = typeof data.error === 'string' ? data.error
     : typeof data.detail === 'string' ? data.detail : undefined;
-  return { ok: data.ok === true, error, status: data.status, expired: data.expired,
+  return { ok: data.ok === true, error: error && serviceMessage(error, '回答结果待确认，请先查回本轮对话'),
+    status: data.status, expired: data.expired,
     resumeTurnId: typeof data.resumeTurnId === 'string' && data.resumeTurnId ? data.resumeTurnId : undefined };
 }
 
@@ -1232,17 +1289,17 @@ export function streamChat(
 
   const consume = async (res: Response): Promise<boolean> => {
       if (!res.ok) {
-        let detail = `Stream error: ${res.status}`;
+        let detail = '暂时无法读取对话，请先核对本轮结果';
         try {
           const payload = await res.json() as { detail?: string };
-          if (payload.detail) detail = payload.detail;
+          if (payload.detail) detail = serviceMessage(payload.detail, detail);
         } catch { /* non-JSON error */ }
         const error = new Error(detail) as Error & { status?: number };
         error.status = res.status;
         throw error;
       }
       const reader = res.body?.getReader();
-      if (!reader) throw new Error('No response body');
+      if (!reader) throw new Error('暂时无法读取回复，请查回本轮结果');
 
       const decoder = new TextDecoder();
       let buffer = '';
@@ -1375,6 +1432,7 @@ export function streamChat(
 export function fetchLastTurn(sessionId: string, turnId?: string): Promise<{
   status: string; text: string; turn_id?: string; generationTurnId?: string; stop_reason?: string; turnEnded?: boolean;
   clean_end?: boolean; processRangeConfirmed?: boolean;
+  stopReview?: { turnId: string; sessionId: string; requestId: string; status: string };
 }> {
   const query = turnId ? `?turn_id=${encodeURIComponent(turnId)}` : '';
   return request(`/api/chat/last/${encodeURIComponent(sessionId)}${query}`, { signal: AbortSignal.timeout(20000) });

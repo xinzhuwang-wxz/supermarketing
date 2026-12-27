@@ -142,13 +142,13 @@ export default function CreativeReviewBatch({ open, account, campaign, works, re
   if (!owned.length) return null
   return <section className="creative-batch" hidden={!open}>
     <h4>批量审稿 · {owned[0].accountName}</h4>
-    <p>每批只处理本号所选版本。确认前请逐件核对原稿，审稿不会发布或计费。</p>
+    <p>请逐件核对本号原稿。审稿不会发布或计费。</p>
     <fieldset disabled={!open || busy}>
       <div className="sm-actions">
         <label>审稿批次<select className="sm-field" value={batchId} onChange={e => choose(e.target.value)}>
           <option value="">新建批次</option>
-          {history.map(b => <option key={b.batchId} value={b.batchId}>
-            {when(b.preparedAt)} · {actionLabel(b)} · {b.items.length} 件 · {b.batchId.slice(0, 8)}
+          {history.map((b,index) => <option key={b.batchId} value={b.batchId}>
+            {when(b.preparedAt)} · {actionLabel(b)} · {b.items.length} 件 · 第 {history.length-index} 批
           </option>)}
         </select></label>
         <button type="button" className="sm-btn" onClick={() => { setBusy(true); setReload(n => n + 1); refresh() }}>刷新批次</button>
@@ -206,7 +206,7 @@ export default function CreativeReviewBatch({ open, account, campaign, works, re
             {item.reviewId && <BatchReviewStatus key={item.reviewId} account={account} work={item.workId} version={item.versionId}
               receipt={item.reviewId}/>}
             <details>
-              <summary>{item.fileCount} 份文件 · 绑定代次 {item.bindingGeneration} · {item.contentDigest.slice(0, 12)}</summary>
+              <summary>{item.fileCount} 份文件 · 核对审阅记录</summary>
               <p>账号 {item.accountId} · 修订 {item.accountRevision}<br/>工作 {item.workId}<br/>版本 {item.versionId}<br/>
                 组合摘要 {item.contentDigest}<br/>素材权限摘要 {item.permissionDigest}<br/>审校记录摘要 {item.reviewDigest}<br/>
                 确认范围 {item.approvalScopeId}</p>

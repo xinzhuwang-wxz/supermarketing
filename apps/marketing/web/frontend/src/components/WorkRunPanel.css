@@ -63,3 +63,97 @@
 
 .work-run-panel .wr-node-options { display: grid; min-width: 0; border: 0; padding: 0; gap: 12px; }
 .work-run-panel .wr-node-options .sm-actions { align-items: end; }
+
+.work-run-panel .wr-image-plan label { display: grid; gap: 5px; max-width: 540px; margin-block: 10px; }
+.work-run-panel .wr-image-plan .sm-field { width: 100%; min-width: 0; text-overflow: ellipsis; }
+.work-run-panel .wr-plan-map { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(190px,100%),1fr)); gap: 8px; margin-block: 10px; }
+.work-run-panel .wr-plan-map > div { padding: 8px 12px; background: var(--surface-2); border-inline-start: 2px solid var(--border); }
+.work-run-panel .wr-plan-map > [data-changed=true] { border-color: var(--accent-end); }
+
+/* Keep controls together while allocation rows and the surrounding signal view keep their own layout. */
+.work-allocation .wr-allocation-detail, .work-allocation .wr-allocation-detail > * { min-width: 0; overflow-wrap: anywhere; }
+.work-allocation .wr-allocation-detail > :is(p,.wr-allocation-cost) { color: var(--text-secondary); font-size: 13px; }
+.work-allocation .wr-allocation-detail > .sm-btn { margin-bottom: 8px; }
+.work-allocation .wr-allocation-detail > .work-run-panel { margin-block: 12px 16px; }
+.work-run-panel > fieldset { padding: 0; border: 0; margin: 0; min-width: 0; }
+.work-run-panel {
+  line-height: 1.6;
+  & :is(input,textarea,select) { min-width: 0; max-width: 100%; }
+  & summary { cursor: pointer; font-size: 13px; color: var(--text-secondary); padding-block: 9px; }
+  & summary:hover, & details[open] > summary { color: var(--accent-end); }
+  & :is(summary,button,a):focus-visible { outline: 2px solid var(--accent-end); outline-offset: -2px; }
+  & .wr-title { display: flex; gap: 10px 18px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  & .wr-title h3 { font-size: 19px; font-weight: 500; color: var(--text); margin: 0 0 4px; }
+  & .wr-title strong { color: var(--text-secondary); font-size: 13px; font-weight: 400; }
+  & .wr-overview, & .wr-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; }
+  & .wr-overview { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--text-secondary); margin: 6px 0; }
+  & .wr-overview .sm-btn { font-size: 13px; padding-inline: 0; }
+  & .wr-tools > :is(details[open],p,label) { flex: 1 1 100%; min-width: 0; }
+  & .wr-tools > label select { width: min(100%,360px); }
+  & .wr-tools .wr-admission { max-width: none; }
+  & .wr-tools .wr-admission[open] { border-top: 1px solid var(--border); margin: 10px 0; padding: 8px 0; }
+  & .wr-views { margin-block: 12px 18px; }
+  & .wr-views button { background: none; color: var(--text-secondary); box-shadow: none; }
+  & .wr-step-list { gap: 6px; }
+  & .wr-step-list .sm-btn { border-radius: var(--radius); white-space: normal; overflow-wrap: anywhere; }
+  & .wr-inspector, & .wr-inspector > div { min-width: 0; }
+  & .wr-workspace .wr-inspector [data-run-node] { border-top: 0; padding: 0; margin: 0; gap: 6px; }
+  & .wr-workspace .wr-inspector [data-run-node] > p { margin-block: 0; font-size: 13px; color: var(--text-secondary); }
+  & .wr-inspector [data-run-node] h4 { margin: 0; }
+  & .wr-inspector [data-run-node] > div[role=status] { border-inline-start: 2px solid var(--accent-end); padding-left: 14px; }
+  & .wr-plan > details, & .wr-requests, & .work-effects { border-top: 1px solid var(--border); }
+  & .wr-plan > details > summary, & :is(.work-effects,.wr-requests) > summary { padding-block: 13px; font-size: 14px; color: var(--text); }
+  & .wr-plan > details > section { padding-block: 12px; }
+  & .wr-plan > details > section + section { border-top: 1px solid var(--border); }
+  & .wr-plan-map, & .wr-image-fields, & .wr-handoff:not([hidden]) { display: grid; gap: 12px; min-width: 0; }
+  & .wr-plan-map > div { border-radius: var(--radius-sm); font-size: 13px; padding: 12px; color: var(--text-secondary); }
+  & .wr-plan-map strong { color: var(--text); }
+  & .wr-image-fields { grid-template-columns: repeat(2,minmax(0,1fr)); align-items: end; margin-block: 12px; }
+  & .wr-image-fields > p, & .wr-image-fields > button { grid-column: 1/-1; justify-self: start; }
+  & .wr-handoff:not([hidden]) { grid-template-columns: minmax(0,1fr) minmax(100px,24%); margin-top: 14px; }
+  & .wr-handoff > :is(button,p,.wr-full) { grid-column: 1/-1; justify-self: start; }
+  & .wr-handoff > .wr-full, & .wr-handoff textarea { width: 100%; }
+  & .wr-handoff textarea { resize: vertical; line-height: 1.7; }
+  & .wr-requests [data-run-request] { padding: 14px 0; scroll-margin-top: 100px; }
+  & .wr-requests [data-run-request] > p:first-child { font-weight: 500; color: var(--text); }
+  & .wr-requests [data-run-request] > button { margin: 6px 8px 0 0; }
+  & .wr-inspector .wr-reconcile:empty { display: none; }
+  & .work-effects :is(section,article) { padding-block: 12px; }
+  & .work-effects h4 { margin-bottom: 8px; }
+  & .work-effects button { margin: 6px 4px 0 0; }
+  & .wr-notice, & [role=alert] { padding: 12px; font-size: 14px; background: var(--amber-soft); border-radius: var(--radius); }
+  & .wr-notice { position: sticky; top: 0; z-index: 1; color: var(--text); background: var(--surface); border: 1px solid var(--border); }
+  & > fieldset > button { margin-block: 12px; }
+}
+.work-allocation .work-run-panel :is(.wr-image-fields,.wr-handoff,.run-actions,.wr-control) label {
+  display: grid; align-content: start; min-width: 0; gap: 5px; margin: 0; color: var(--text-secondary); font-size: 13px;
+}
+.work-allocation .work-run-panel .sm-actions { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; margin: 6px 0; }
+.work-allocation .work-run-panel .sm-actions > label { flex: 1 1 180px; max-width: 420px; }
+.work-allocation .work-run-panel .wr-inspector .run-actions {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px; margin-top: 10px; padding: 5px 16px;
+}
+.work-allocation .work-run-panel .wr-inspector .run-actions > summary { color: var(--text); font-size: 14px; }
+.work-allocation .work-run-panel .wr-inspector .run-actions[open] { padding-bottom: 14px; }
+.work-run-panel .wr-inspector .run-actions .wr-node-options :is(select,input) { width: 100%; }
+.work-run-panel .wr-queue-options, .work-run-panel .wr-intervene { border-top: 1px solid var(--border); }
+.work-run-panel .wr-queue-options[open], .work-run-panel .wr-intervene[open] { margin-block: 8px; }
+@container (max-width: 580px) {
+  .work-run-panel .wr-title h3 { font-size: 17px; }
+  .work-run-panel .wr-title strong { display: block; }
+  .work-run-panel .wr-tools > label select { width: 100%; }
+  .work-run-panel :is(.wr-image-fields,.wr-handoff:not([hidden])) { grid-template-columns: minmax(0,1fr); }
+  .work-run-panel .wr-views { margin-block: 4px 12px; }
+  .work-run-panel .wr-step-list .sm-btn { min-width: 100px; }
+  .work-run-panel .wr-inspector .run-actions :is(input,select,textarea) { font-size: 16px; }
+  .work-run-panel .wr-inspector .run-actions .sm-actions > :is(.sm-btn,label) { flex: 1 1 auto; }
+  .work-run-panel .wr-inspector .run-actions .sm-actions > label { flex-basis: 100%; }
+  .work-run-panel :is(button,summary,.sm-btn) { min-height: 44px; }
+  .work-run-panel .wr-handoff > button { justify-self: stretch; }
+  .work-run-panel .wr-overview { gap: 4px 12px; }
+}
+.work-run-panel .wr-plan > details:has(.wr-history-item)[open] { display: flex; flex-direction: column; }
+.work-run-panel .wr-history-item { border-bottom: 1px solid var(--border); }
+.work-run-panel .wr-history-item > p { color: var(--text-secondary); font-size: 13px; }
+.work-run-panel .wr-requests [data-run-request] > button { margin-inline-end: 8px; }
+.work-run-panel .wr-requests [data-run-request] > details > p { color: var(--text-secondary); font-size: 13px; }

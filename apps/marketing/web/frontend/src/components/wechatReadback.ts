@@ -77,7 +77,7 @@ export function valid(result: Readback, reader: Scope, operationId: string, live
     Number.isSafeInteger(result.originalGeneration) && result.originalGeneration > 0 &&
     result.originalGeneration <= reader.bindingGeneration && typeof result.status === 'string' &&
     Object.hasOwn(states, result.status) && (result.status === 'unchecked'
-      ? !live && result.observedAt === null : date(result.observedAt))
+    ? !live && result.observedAt === null : date(result.observedAt))
 }
 
 // Do not merge a partial response unless every requested operation is accounted for exactly once.

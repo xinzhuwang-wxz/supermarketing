@@ -224,8 +224,14 @@ class _Peer:
         except asyncio.CancelledError:
             raise
         except Exception as error:
-            self.failure = error if isinstance(error, HarnessError) else HarnessError('DSH 事件协议无效或缓冲区已满')
+            if isinstance(error, asyncio.QueueFull):
+                self.failure = HarnessError('DSH 事件队列已满，订阅中断。请重新打开原对话核对本轮结果，勿重复提交。')
+            else:
+                self.failure = error if isinstance(error, HarnessError) else HarnessError('DSH 事件协议无效')
             for queue in self.queues.values():
+                # Never dispatch stale approvals from an incomplete event sequence.
+                while isinstance(error, asyncio.QueueFull) and not queue.empty():
+                    queue.get_nowait()
                 if queue.full():
                     queue.get_nowait()
                 queue.put_nowait(self.failure)
@@ -738,9 +744,14 @@ class _Interactions:
             await self.reply(event_id, {'kind': 'next'})
             return
         if frame['event'] == 'approval/request':
-            answers = await self.ask([{'questionId': 'permission', 'header': '执行授权',
+            approval = [{'questionId': 'permission', 'header': '执行授权',
                 'question': f"DSH 请求工具权限（仅本次）：{request['toolName']}\n{request.get('reason', '')}",
-                'options': [{'label': '仅允许本次'}, {'label': '拒绝'}]}])
+                'options': [{'label': '仅允许本次'}, {'label': '拒绝'}]}]
+            try:
+                answers = await self.ask(approval)
+            except asyncio.TimeoutError:
+                await self.reply(event_id, {'kind': 'result', 'value': 'cancelled'})
+                raise HarnessError('本次工具授权已超时。请核对原对话，仍需执行时重新发起授权。') from None
             values = answers.get('permission', [])
             value = 'allowed-once' if values == ['仅允许本次'] else 'rejected' if values == ['拒绝'] else 'cancelled'
             await self.reply(event_id, {'kind': 'result', 'value': value})
@@ -945,6 +956,7 @@ class DSHAdapter:
                         if data.get('turn') == projection.own_turn:
                             emit('node_native_identity', json.dumps({
                                 'turn': projection.own_turn,
+                                'usage': data.get('usage') if record['type'] == 'assistant/message' else None,
                                 'callId': data.get('callId') if record['type'] == 'tool/call' else None,
                             }))
             consumer = asyncio.create_task(consume())
@@ -981,6 +993,11 @@ class DSHAdapter:
                         fixed_prompt = request.prompt
                     else:
                         fixed_prompt = harness_instructions(request) + '\n\n' + request.prompt
+                    if request.expected_route:
+                        from .dsh_model_config import admission_route
+                        live = await admission_route(request.env, request.model)
+                        if (live.get('protocol'), live.get('endpointId')) != request.expected_route:
+                            raise HarnessError('正文替代通道的地址或协议已变化，未发送请求')
                     if request.session_key:
                         emit('prompt_identity', json.dumps({'request_id': prompt_id, 'native_id': session_id,
                                                             'after_seq': snapshot['cursor']}))

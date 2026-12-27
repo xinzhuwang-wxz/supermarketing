@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { onAccountBindingChange, onAccountSelectionChange, request } from '../lib/api'
+import { ApiError, onAccountBindingChange, onAccountSelectionChange, request } from '../lib/api'
 import { locationLabel, type Discussion } from '../lib/chatObject'
-import { editorial, rejected, type EditResult } from '../lib/editorial'
+import { editorial, onEditorialRevocation, rejected, type EditResult } from '../lib/editorial'
 import { channels, type Channel } from '../lib/manuscripts'
 import { IdeaDialog } from './IdeaDraft'
 
@@ -46,19 +46,28 @@ export default function ChatEditorial({ discussion, account, title }: {
     }
     const selection = onAccountSelectionChange(reset)
     const binding = onAccountBindingChange((id) => { if (id === ref.accountId) reset() })
-    return () => { selection(); binding() }
-  }, [open, ref.accountId])
+    const revoke = onEditorialRevocation((id) => {
+      if (id !== ref.id) return
+      epoch.current++
+      setReview(undefined)
+      setBusy(false)
+      setSource('')
+      setAdding(false)
+      setError('单稿授权已撤销，已清除待写入的内容。请重新核对。')
+    })
+    return () => { selection(); binding(); revoke() }
+  }, [open, ref.accountId, ref.id])
 
   async function check(action: 'read' | 'preview' | 'confirm' | 'grant' | 'revoke') {
     if (busy) return
     const sequence = ++epoch.current
     const confirmed = action === 'confirm'
     const changing = action === 'grant' || action === 'revoke'
-    const link = (action === 'preview' || (adding && action !== 'read')) ? source.trim() : ''
+    const link = action !== 'revoke' && (action === 'preview' || (adding && action !== 'read')) ? source.trim() : ''
     setOpen(true)
     setBusy(true)
     setError('')
-    if (action === 'read') {
+    if (action === 'read' || action === 'revoke') {
       setAdding(false)
       setSource('')
       setReview(undefined)
@@ -81,7 +90,11 @@ export default function ChatEditorial({ discussion, account, title }: {
       if (data.receipt) setAdding(false)
     } catch (cause) {
       if (sequence !== epoch.current) return
-      if (changing || confirmed) setReview(undefined)
+      if (cause instanceof ApiError && [403, 404].includes(cause.status)) {
+        setSource('')
+        setAdding(false)
+        setReview(undefined)
+      } else if (changing || confirmed) setReview(undefined)
       setError((changing || confirmed) && !rejected(cause)
         ? '操作结果待查回。请先查回本轮记录，系统不会自动重发。'
         : cause instanceof Error ? cause.message : '暂时无法核对稿件，请查回原操作。')
@@ -90,16 +103,24 @@ export default function ChatEditorial({ discussion, account, title }: {
     }
   }
 
+  function close() {
+    setOpen(false)
+    setSource('')
+    setAdding(false)
+    if (!receipt) setReview(undefined)
+  }
+  const platform = review && channels[review.platform].label
+  const named = platform && account.split(/[·｜|]/).some(part =>
+    part.trim() === platform || (review?.platform === 'wechat-oa' && part.trim() === '微信公众号'))
   const shown = adding ? diff?.field === 'source' && diff.after === '出处：' + source.trim() : diff?.field !== 'source'
   return <>
     <button className="sm-btn sm-btn--ghost" type="button" aria-haspopup="dialog" onClick={() => check('read')}>
       {receipt ? '查回改稿 · v' + receipt.revision : '核对改稿与出处'}
     </button>
-    {open && <IdeaDialog title={receipt ? '本轮改稿记录' : '核对改稿与出处'} close={() => setOpen(false)} busy={busy}>
+    {open && <IdeaDialog title={receipt ? '本轮改稿记录' : '核对改稿与出处'} close={close} busy={busy}>
       <div className="chat-editorial">
-        <p>{account}{ref.bindingGeneration != null && ' · 第 ' + ref.bindingGeneration + ' 代'}
-          {review && ' · ' + channels[review.platform].label}</p>
-        <strong>{title} · 基线 v{ref.revision}</strong>
+        <p>{account}{platform && !named && ' · ' + platform}</p>
+        <strong>{title} · 讨论时 v{ref.revision}</strong>
         {ref.location && (review?.originalParagraph
           ? <details><summary>查看讨论时的{locationLabel(ref.location)}</summary><pre>{review.originalParagraph}</pre></details>
           : <p>{locationLabel(ref.location)}</p>)}
@@ -131,18 +152,18 @@ export default function ChatEditorial({ discussion, account, title }: {
               {adding && !shown && <button type="button" className="sm-btn" disabled={!source.trim()}
                 onClick={() => check('preview')}>预览出处</button>}
             </div>
-            <p>每轮可采纳一项改动，写入后需重新审核。{ref.location ? '版本变化后需重新选择位置。' : '并发修改会合并或交由编辑处理。'}</p>
+            <p>每轮可采纳一项改动，写入后需重新审核。{ref.location ? '版本变化后需重新选择位置。' : '如果其他人也改了同一处，请回到原稿处理冲突。'}</p>
             {!review.authorized && <p>单稿授权允许持有授权的 Agent 读取和修改此稿，持续到撤销或账号权限变化。审核与发布仍由人决定。</p>}
           </>}
           <details>
-            <summary>本轮操作编号</summary>
+            <summary>查看操作记录</summary>
             {review.requestId}
           </details>
         </fieldset>}
         {busy && <p role="status">正在核对原稿与操作记录…</p>}
         {error && <p role="alert">{error}</p>}
         <footer>
-          <a href={destination} onClick={() => setOpen(false)}>{conflict ? '回原稿处理冲突' : '查看原稿'}</a>
+          <a href={destination} onClick={close}>{conflict ? '回原稿处理冲突' : '查看原稿'}</a>
           <button type="button" className="sm-btn" disabled={busy} onClick={() => check('read')}>查回本轮</button>
           {review && !receipt && shown && diff && <button type="button" className="sm-btn sm-btn--primary" disabled={busy}
             onClick={() => check(review.authorized ? 'confirm' : 'grant')}>

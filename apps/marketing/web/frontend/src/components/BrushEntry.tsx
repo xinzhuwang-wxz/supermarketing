@@ -1,21 +1,27 @@
 // Modified by SuperMarketing contributors. See NOTICE for changes and upstream terms.
+import { displayName } from '../lib/skillDisplayNames'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { IconSkills, IconPlus } from './icons';
+import { IconSkills, IconPlus } from './icons'
 import { fetchSkills } from '../lib/api';
 import { capabilityMenu } from '../lib/capabilityMenu';
-import type { CapabilityItem } from '../lib/capabilityMenu';
-import { skillDescription } from '../lib/skillPresentation';
+import type { CapabilityItem } from '../lib/capabilityMenu'
+import { skillDescription } from '../lib/skillPresentation'
 
 const taskLabel = (item: CapabilityItem) => item.label.replace('内容日历底座', '内容日历').replace('小红书图文总入口', '小红书图文');
 
 const taskDescription = (item: CapabilityItem) => {
-  const description = skillDescription(item.desc, item.skill || undefined);
+  const description = skillDescription(item.desc, item.skill || undefined)
   return description === '填写你的需求，即可开始。' || /\b(?:API|SDK|CLI|JSON|HTML|CSS|SKILL|URL|provider|prompt|playwright)\b|[a-z]+-[a-z]+|脚本文件|管线|产线|底座|路由|调用|渲染|供应商|自动触发/i.test(description)
-    ? `处理${taskLabel(item)}相关的工作` : description;
-};
+    ? `处理${taskLabel(item)}相关的工作` : description
+}
 
-export default function BrushEntry({ onPick }: { onPick: (text: string) => void }) {
-  const [open, setOpen] = useState(false);
+export function TaskName({ skill }: { skill: string }) {
+  const name = displayName(skill)
+  return name === skill ? '所选技能' : name
+}
+
+export default function BrushEntry({ onPick }: { onPick: (text: string, skill?: string) => void }) {
+  const [open, setOpen] = useState(false)
   const [tab, setTab] = useState('');
   const [groups, setGroups] = useState<ReturnType<typeof capabilityMenu>>([]);
   const [failed, setFailed] = useState(false);
@@ -32,29 +38,29 @@ export default function BrushEntry({ onPick }: { onPick: (text: string) => void 
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
   }, [open, retry]);
-  const [q, setQ] = useState('');
-  const dialog = useRef<HTMLDialogElement>(null);
-  const search = useRef<HTMLInputElement>(null);
+  const [q, setQ] = useState('')
+  const dialog = useRef<HTMLDialogElement>(null)
+  const search = useRef<HTMLInputElement>(null)
   useLayoutEffect(() => {
-    if (!open) return;
-    dialog.current?.showModal();
-    if (window.matchMedia('(pointer: fine)').matches) search.current?.focus();
-  }, [open]);
-  const query = q.trim().toLowerCase();
-  const hit = (it: CapabilityItem) => !query || `${taskLabel(it)} ${it.label} ${it.desc || ''} ${it.skill || ''}`.toLowerCase().includes(query);
+    if (!open) return
+    dialog.current?.showModal()
+    if (window.matchMedia('(pointer: fine)').matches) search.current?.focus()
+  }, [open])
+  const query = q.trim().toLowerCase()
+  const hit = (it: CapabilityItem) => !query || `${taskLabel(it)} ${it.label} ${it.desc || ''} ${it.skill || ''}`.toLowerCase().includes(query)
   const active = groups.find(group => group.id === tab) ?? groups[0];
   const visible = loading || failed ? [] : (query || !active ? groups : [active])
     .map(group => ({ ...group, items: group.items.filter(hit) }))
     .filter(group => group.items.length);
 
   const pick = (it: CapabilityItem, group?: string) => {
-    const label = taskLabel(it);
+    const label = taskLabel(it)
     const request = group === 'publish' && !['跨平台一键', '多平台改编', '短链 / UTM'].includes(it.label)
         ? `帮我准备发布到${label}的内容，我会接着提供素材和要求。`
-        : `帮我完成${label}，我会接着提供素材和要求。`;
-    dialog.current?.close();
-    onPick(it.skill ? `请执行 /${it.skill}。\n\n${request}` : request);
-  };
+        : `帮我完成${label}，我会接着提供素材和要求。`
+    dialog.current?.close()
+    onPick(request, it.skill)
+  }
 
   return (
     <div className="brush-entry">
@@ -62,8 +68,8 @@ export default function BrushEntry({ onPick }: { onPick: (text: string) => void 
         onClick={() => { setGroups([]); setLoading(true); setOpen(true); }}>
         <IconSkills size={17} />任务
       </button>
-      {open && <dialog ref={dialog} className="chat-task-dialog" aria-label="选择任务" onClose={() => { setOpen(false); setQ(''); }}
-        onClick={event => { if (event.target === event.currentTarget) event.currentTarget.close(); }}>
+      {open && <dialog ref={dialog} className="chat-task-dialog" aria-label="选择任务" onClose={() => { setOpen(false); setQ('') }}
+        onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close() }}>
         <div className="chat-task-content">
           <div className="brush-panel-head">
             <div className="brush-panel-headline">
@@ -104,5 +110,5 @@ export default function BrushEntry({ onPick }: { onPick: (text: string) => void 
         </div>
       </dialog>}
     </div>
-  );
+  )
 }

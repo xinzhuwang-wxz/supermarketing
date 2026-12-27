@@ -9,13 +9,13 @@ import './SkillsFlowDesk.css'
 
 import { endpoints,type Version,type Article,type Topic,type Desk,type ColumnPlan,type Location,type DeskState } from '../lib/useEditorialDesk'
 
-const fields:Record<string,string>={title:'标题',opening:'开头',ending:'收尾',body:'正文',wording:'措辞',order:'顺序',cut:'删减',image_position:'图位'}
-const operations:Record<string,string>={article:'本版批注',directive:'栏目偏好',shelve:'搁置',reopen:'重开',finalize:'指定定稿',withdraw:'撤回样本'}
+const fields:Record<string,string>={ title:'标题',opening:'开头',ending:'收尾',body:'正文',wording:'措辞',order:'顺序',cut:'删减',image_position:'图位' }
+const operations:Record<string,string>={ article:'本版批注',directive:'栏目偏好',shelve:'搁置',reopen:'重开',finalize:'指定定稿',withdraw:'撤回样本' }
 const textOf=(row:Article)=>row.versions.find(v=>v.key===row.current) ?? row.versions.at(-1)!
 
 type Save = (action:string,row:Article,version:Version,confirm:string,extra?:Fields)=>void
 
-function Choices({row,version,data,save,busy}:{row:Article;version:Version;data:Desk;save:Save;busy:boolean}) {
+function Choices({ row,version,data,save,busy }:{ row:Article;version:Version;data:Desk;save:Save;busy:boolean }) {
   const [scope,choose]=useState('article')
   const [field,position]=useState('opening')
   const [value,set]=useState('')
@@ -25,11 +25,11 @@ function Choices({row,version,data,save,busy}:{row:Article;version:Version;data:
   return <details className="sf-article-choices">
     <summary>写作批注与偏好</summary>
     <div className="sf-fields">
-      <label>应用范围<select value={scope} onChange={e=>{choose(e.target.value);set('')}}>
+      <label>应用范围<select value={scope} onChange={(e)=>{choose(e.target.value);set('')}}>
         <option value="article">仅这一版</option>
         <option value="directive">本栏目 · {row.genre} · 后续新稿</option>
       </select></label>
-      <label>位置<select value={field} onChange={e=>{position(e.target.value);set('')}}>
+      <label>位置<select value={field} onChange={(e)=>{position(e.target.value);set('')}}>
         {Object.entries(fields).map(([key,name])=><option key={key} value={key}>{name}</option>)}
       </select></label>
       {active && <p>当前要求 · {active}</p>}
@@ -39,36 +39,39 @@ function Choices({row,version,data,save,busy}:{row:Article;version:Version;data:
       <small>{personal?'批注留在本版，不会用作其他稿件的写作要求。':'后续同题材写稿时，模型会收到这条要求。请勿填写私人信息。'}</small>
       <div className="sf-row">
         <button className="btn btn-sm" disabled={busy || !value.trim() || value.trim()===active} onClick={()=>
-          save(scope,row,version,'保存'+fields[field]+'要求？范围为「'+target+'」。',{field,value:value.trim()})}>
+          save(scope,row,version,'保存'+fields[field]+'要求？范围为「'+target+'」。',{ field,value:value.trim() })}>
           {personal?'保存本版批注':'启用栏目偏好'}</button>
         {active && <button className="btn btn-sm btn-ghost" disabled={busy} onClick={()=>
-          save(scope,row,version,'撤回「'+target+'」的'+fields[field]+'要求？',{field,value:null})}>撤回{personal?'本版批注':'栏目偏好'}</button>}
+          save(scope,row,version,'撤回「'+target+'」的'+fields[field]+'要求？',{ field,value:null })}>撤回{personal?'本版批注':'栏目偏好'}</button>}
       </div>
     </div>
   </details>
 }
 
-function ColumnTargets({plan}: {plan:ColumnPlan}) {
+function ColumnTargets({ plan }: { plan:ColumnPlan }) {
   return <details className="sf-column-targets">
     <summary>已导入的栏目{plan.enabled.length > 0 && ' · ' + plan.plugins.filter(p=>p.enabled).slice(0,2).map(p=>p.title).join('、') + (plan.enabled.length>2?'等':'')}</summary>
     {!!plan.base.length && <h4>基础栏目</h4>}
     {plan.base.map(item=><p key={item.id}>{item.title} · {item.target} 篇</p>)}
-    <h4>栏目插件</h4>
-    {!plan.plugins.length && <p>本快照未收录插件声明。</p>}
+    <h4>附加栏目</h4>
+    {!plan.plugins.length && <p>本版没有可用的附加栏目。</p>}
     {plan.plugins.map(item=><div key={item.id}>
       <span>{item.title} · {item.enabled ? '声明启用' : '已停用'}</span>
-      <p>{item.id}</p>
     </div>)}
     <p>在「运行」中添加事件、核对原文和补充证据。试跑后可查看待补项。</p>
   </details>
 }
 
 type DeskProps = {
-  state:DeskState;location:Location;follow:(topic:Topic)=>void;prepare:()=>void
+  state:DeskState
+  location:Location
+  follow:(topic:Topic)=>void
+  configure:()=>void
+  prepare:()=>void
 }
 
 export default function SkillsFlowDesk(props: DeskProps) {
-  const {accountId, flowId, generation} = props.location
+  const { accountId, flowId, generation } = props.location
   const scope = JSON.stringify([accountId, flowId, generation])
   return <Column key={scope} {...props} storageKey={'sf-desk:' + scope}/>
 }
@@ -80,7 +83,7 @@ function readCursor(key: string): Cursor | undefined {
   catch { return undefined }
 }
 
-function Column({state,location,follow,prepare,storageKey}:DeskProps & {storageKey:string}) {
+function Column({ state,location,follow,prepare,configure,storageKey }:DeskProps & { storageKey:string }) {
   const [cursor, pick] = useState(() => readCursor(storageKey))
   const [only,setOnly]=useState('all')
   const [limit,setLimit]=useState(30)
@@ -89,52 +92,57 @@ function Column({state,location,follow,prepare,storageKey}:DeskProps & {storageK
     if(!destination)return
     if(destination instanceof HTMLDetailsElement)destination.open=true
     const control=destination.querySelector<HTMLElement>('summary')||destination
-    control.focus({preventScroll:true})
-    destination.scrollIntoView({block:'start'})
+    control.focus({ preventScroll:true })
+    destination.scrollIntoView({ block:'start' })
   }
   const [query,search] = useState('')
   const reader = useRef<HTMLElement>(null)
   const activeRow = useRef<HTMLButtonElement>(null)
   const [pending,busy]=useState(false)
   const [note,message]=useState('')
-  const {data,error,refresh}=state
+  const { data,error,refresh }=state
   if(!location.flowId) return <p className="sf-empty">先保存工作流，再为本栏目选择记录和模型。</p>
   if(!location.accountId) return <p className="sf-empty">请先选择经营账号。</p>
-  if(error) return <div className="sf-empty"><p role="alert">{error}</p><button className="btn btn-sm" onClick={refresh}>刷新栏目</button></div>
+  if(error) return <div className="sf-empty">
+    <h3>栏目暂不可用</h3>
+    <p role="alert">{error}</p>
+    <button className="sm-btn sm-btn--primary" onClick={configure}>检查采编设置</button>
+    <button className="sm-btn sm-btn--ghost" onClick={refresh}>刷新栏目</button>
+  </div>
   if(!data) return <p role="status" className="sf-empty">正在读取本栏目…</p>
-  const {snapshot, grantRevision} = data
+  const { snapshot, grantRevision } = data
   const saved = cursor?.snapshot === data.snapshot && cursor.grantRevision === data.grantRevision
     ? data.articles.find(row => row.id === cursor.id && row.versions.some(v => v.key === cursor.version)) : undefined
   const article = saved ?? data.articles[0]
   const current = article && (article.versions.find(v => saved && v.key === cursor?.version) ?? textOf(article))
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
-  const rows = data.articles.flatMap(row => {
+  const rows = data.articles.flatMap((row) => {
     if (!words.length) {
-      if(only==='final')return row.versions.filter(v=>row.final===v.key).map(v=>({row,v}))
-      if(only!=='all')return row.versions.map(v=>({row,v}))
-      return [{row,v:row===article&&current?current:textOf(row)}]
+      if(only==='final')return row.versions.filter(v=>row.final===v.key).map(v=>({ row,v }))
+      if(only!=='all')return row.versions.map(v=>({ row,v }))
+      return [{ row,v:row===article&&current?current:textOf(row) }]
     }
-    return row.versions.filter(v => {
+    return row.versions.filter((v) => {
       const text = [v.title, row.genre, ...v.paragraphs].join('\n').toLowerCase()
       return words.every(word => text.includes(word))
-    }).map(v => ({row, v}))
-  }).filter(({row,v})=>only==='all'||(only==='final'?row.final===v.key:only==='shelved'?v.shelved:!v.shelved&&!v.eligible))
+    }).map(v => ({ row, v }))
+  }).filter(({ row,v })=>only==='all'||(only==='final'?row.final===v.key:only==='shelved'?v.shelved:!v.shelved&&!v.eligible))
   function open(row: Article, v: Version) {
-    const next = {id:row.id, version:v.key, snapshot, grantRevision}
+    const next = { id:row.id, version:v.key, snapshot, grantRevision }
     pick(next)
     message('')
     try { sessionStorage.setItem(storageKey, JSON.stringify(next)) }
     catch { /* The selection is still available in memory. */ }
     requestAnimationFrame(() => {
       reader.current?.scrollTo(0, 0)
-      reader.current?.scrollIntoView({block:'start'})
+      reader.current?.scrollIntoView({ block:'start' })
     })
   }
   function locate() {
     search('');setOnly('all');setLimit(Math.max(30,data?.articles.length||0))
     requestAnimationFrame(() => {
-      activeRow.current?.focus({preventScroll:true})
-      activeRow.current?.scrollIntoView({block:'nearest'})
+      activeRow.current?.focus({ preventScroll:true })
+      activeRow.current?.scrollIntoView({ block:'nearest' })
     })
   }
   const save:Save=async (op,row,v,confirm,extra={})=>{
@@ -142,10 +150,10 @@ function Column({state,location,follow,prepare,storageKey}:DeskProps & {storageK
     busy(true)
     message('')
     try {
-      await request(endpoints(location.accountId),{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({op,requestId:crypto.randomUUID(),confirmed:true,...extra,
+      await request(endpoints(location.accountId),{ method:'POST',headers:{ 'Content-Type':'application/json' },
+        body:JSON.stringify({ op,requestId:crypto.randomUUID(),confirmed:true,...extra,
           id:row.id,version:v.key,stamp:row.stamp,flowId:location.flowId,flowRevision:data.flowRevision,
-          revision:data.revision,grantRevision:data.grantRevision,snapshot:data.snapshot})})
+          revision:data.revision,grantRevision:data.grantRevision,snapshot:data.snapshot }) })
       message(extra.value===null?'已撤回。':operations[op]+'已记录。')
       refresh()
     }catch(e){
@@ -161,9 +169,9 @@ function Column({state,location,follow,prepare,storageKey}:DeskProps & {storageK
       {data.columns?.snapshot===data.snapshot && <ColumnTargets plan={data.columns}/>}
       <div className="sf-desk-find">
         <input className="sm-field" type="search" maxLength={160} aria-label="查找工作流稿件" placeholder="搜全部稿件的标题或正文"
-          value={query} onChange={e=>{search(e.target.value);setLimit(30)}}/>
+          value={query} onChange={(e)=>{search(e.target.value);setLimit(30)}}/>
         <div className="sf-row">
-          <select className="sm-field sf-spacer" aria-label="按稿件状态筛选" value={only} onChange={e=>{setOnly(e.target.value);setLimit(30)}}>
+          <select className="sm-field sf-spacer" aria-label="按稿件状态筛选" value={only} onChange={(e)=>{setOnly(e.target.value);setLimit(30)}}>
             <option value="all">全部稿件</option><option value="pending">待核对</option>
             <option value="final">栏目定稿</option><option value="shelved">已搁置</option>
           </select>
@@ -177,7 +185,7 @@ function Column({state,location,follow,prepare,storageKey}:DeskProps & {storageK
       {!rows.length&&only!=='all'&&<button type="button" className="sm-btn" onClick={()=>setOnly('all')}>清除状态筛选</button>}
       {!words.length&&!rows.length&&only==='all'&&<p>这里还没有当前账号可读取的稿件。</p>}
       <div className="sf-desk-results">
-        {rows.slice(0,limit).map(({row,v})=>{
+        {rows.slice(0,limit).map(({ row,v })=>{
           const selected=row===article && v===current
           const hit=words.length ? v.paragraphs.find(p=>words.some(word=>p.toLowerCase().includes(word))) : undefined
           const start=hit ? Math.max(0,Math.min(...words.map(word=>hit.toLowerCase().indexOf(word)).filter(i=>i>=0))-12) : 0
@@ -214,7 +222,7 @@ function Column({state,location,follow,prepare,storageKey}:DeskProps & {storageK
       </nav>
       <div className="sf-row">
         {article.studio && <a href={article.studio}>在稿库编辑</a>}
-        <button className="btn btn-sm" disabled={pending} onClick={()=>follow({id:article.event,title:current.title})}>追后续</button>
+        <button className="btn btn-sm" disabled={pending} onClick={()=>follow({ id:article.event,title:current.title })}>追后续</button>
         <button className="btn btn-sm" disabled={pending} onClick={()=>save(current.shelved?'reopen':'shelve',article,current,
           (current.shelved?'重新打开':'搁置')+'「'+current.title+'」的这一版？')}>{current.shelved?'重开':'搁置'}</button>
         <button className="sm-btn sm-btn--primary" disabled={pending || current.shelved || !current.eligible || article.final===current.key}
@@ -246,21 +254,21 @@ function Column({state,location,follow,prepare,storageKey}:DeskProps & {storageK
   </div>
 }
 
-export function DeskCheck({location,inputs,issue}:{location:Location;inputs:Fields;issue:string}) {
+export function DeskCheck({ location,inputs,issue }:{ location:Location;inputs:Fields;issue:string }) {
   const [busy,setBusy]=useState(false)
-  const [record,set]=useState<{inputs:Fields;stories:{topic:string;decision:string;sources:Fields[]}[];gaps:unknown[]}>()
-  const [failure,fail]=useState<{inputs:Fields; message:string}>()
+  const [record,set]=useState<{ inputs:Fields;stories:{ topic:string;decision:string;sources:Fields[] }[];gaps:unknown[] }>()
+  const [failure,fail]=useState<{ inputs:Fields; message:string }>()
   const error=failure?.inputs===inputs ? failure.message : ''
   const result=record?.inputs===inputs ? record : undefined
-  const names:Record<string,string>={observation:'已核对',duplicate:'旧闻',known_evidence:'已有材料',unchanged:'暂无新进展',conflict:'说法不一',recheck:'需要复核'}
+  const names:Record<string,string>={ observation:'已核对',duplicate:'旧闻',known_evidence:'已有材料',unchanged:'暂无新进展',conflict:'说法不一',recheck:'需要复核' }
   async function compare(mode:string) {
     setBusy(true); fail(undefined); set(undefined)
     try {
       const url='/api/skills-flow/editorial/desk/observe?accountId='+encodeURIComponent(location.accountId)
-      const response=await request<Omit<NonNullable<typeof record>,'inputs'>>(url,{method:'POST',headers:{'Content-Type':'application/json'},
+      const response=await request<Omit<NonNullable<typeof record>,'inputs'>>(url,{ method:'POST',headers:{ 'Content-Type':'application/json' },
         body:JSON.stringify({flowId:location.flowId,mode,inputs:{stories:inputs.stories,sources:inputs.sources}})})
-      set({...response,inputs})
-    } catch(e){fail({inputs,message:e instanceof Error ? e.message : '核对材料失败'})} finally {setBusy(false)}
+      set({ ...response,inputs })
+    } catch(e){fail({ inputs,message:e instanceof Error ? e.message : '核对材料失败' })} finally {setBusy(false)}
   }
   return <section className="sf-impact">
     <h4>只查不写</h4>

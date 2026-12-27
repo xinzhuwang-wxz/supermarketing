@@ -4,7 +4,11 @@ import { cycleDialogFocus } from '../lib/navigationFocus'
 import { fileSize } from './libraryModel'
 
 /** Use original file links. Browsers may prompt for or block multiple downloads. */
-export default function LibraryDownloads({ files, reset }: { files: OutputNode[]; reset: () => void }) {
+export default function LibraryDownloads({ files, reset, projects }: {
+  files: OutputNode[]
+  reset: () => void
+  projects: Map<string,string>
+}) {
   const modal = useRef<HTMLDialogElement>(null)
   const [requested, setRequested] = useState(0)
   const total = files.every(f => f.size !== undefined)
@@ -18,7 +22,7 @@ export default function LibraryDownloads({ files, reset }: { files: OutputNode[]
         modal.current?.showModal()
       }}>下载所选</button>
       <dialog ref={modal} className="library-downloads" aria-label="核对下载文件" onKeyDown={cycleDialogFocus}
-        onClick={event => { if (event.target === event.currentTarget) modal.current?.close() }}>
+        onClick={(event) => { if (event.target === event.currentTarget) modal.current?.close() }}>
         <div>
           <header className="sm-inspector-head">
             <h2 className="sm-section-title">下载 {files.length} 个原文件{total && ' · ' + total}</h2>
@@ -26,7 +30,10 @@ export default function LibraryDownloads({ files, reset }: { files: OutputNode[]
           </header>
           <ul className="sm-inspector-body">
             {files.map(file => <li key={file.path}>
-              <span>{file.path}</span>
+              <span>{file.name}
+                {file.path.includes('/') && <small>{file.path.split('/').slice(0,-1)
+                  .map((name,i)=>i?name:projects.get(name)??name).join(' / ')}</small>}
+              </span>
               <a className="sm-btn sm-btn--ghost" href={mediaUrl(file.path)} download={file.name}
                 aria-label={'下载 ' + file.path}>下载</a>
             </li>)}

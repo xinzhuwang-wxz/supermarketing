@@ -167,7 +167,7 @@ def visible_body(body, title=""):
     for line in FOOTER.split(text, maxsplit=1)[0].splitlines():
         line = line.strip()
         if line == title.strip() or re.match(
-            r"^(?:#{1,6}\s+|(?:分享摘要|摘要|话题|标题|图注|图片来源|配图|标签)[：:])", line
+            r"^(?:#{1,6}\s+|(?:\*\*)?(?:分享摘要|摘要|话题|标题|图注|图源|图片来源|许可|使用范围|配图|标签)(?:\*\*)?[：:])", line
         ):
             continue
         line = re.sub(r"!\[[^\]]*\]\([^)]*\)|<[^>]*>|#[^\s#]+#?", "", line)
@@ -219,21 +219,36 @@ _LICENSE_BASIS = re.compile(
     r"授权|许可|同意|使用权|可(?:以)?(?:使用|发布|刊发)|允许|限.{1,24}(?:使用|刊发|发布|采用)|"
     r"原创|原始(?:公开)?数据制图|自制|自行(?:绘制|拍摄|制图)|自绘|自产|自摄|手绘|自有|本人拍摄|版权归(?:本人|本号|我方)|"
     r"公共领域|公有领域|ccby|cc0|creativecommons|publicdomain|licensed|permissiongranted|owned|royaltyfree|"
-    r"采访供图|官方供图|用于(?:介绍|说明|评论|报道)"
+    r"采访供图|官方供图"
+)
+
+
+# Scope exclusions are not evidence for the present use. Remove only
+# clearly separate conditions, then require an independent basis.
+_OTHER_USE = re.compile(
+    r"未经(?:作者|本人|权利人)?(?:另行|书面)?(?:授权|许可|同意)(?:不得|禁止|不可)(?:转载|转发|二次使用|商用|再发布)"
+    r"|(?<!本次)(?<!本稿)(?<!本篇)(?<!当前)(?<!此次)(?<!本文)"
+    r"(?:其他用途|其他平台|另作他用|二次使用|二次分发|转载|转发|再发布|商用)"
+    r"(?:时|前|权|尚|仍|另行|另|需|须|待|未|没有|获得|取得|申请|确认|经|作者|书面|的){0,10}"
+    r"(?:(?:授权|许可|同意)(?:尚未取得|未取得|待核实|待确认|待核|已撤销|已撤回|未获批)?|复核|核实)"
+)
+_PENDING_USE = re.compile(
+    r"(?:待|需|须|尚未|未完成|还要|尚待|请|前)(?:由)?(?:编辑|作者|版权方)?(?:再|另行|人工)?(?:复核|核实|核对|审核|确认许可|确认授权|确认使用权)"
+    r"|(?:本次|本稿|本文|本篇|此次|当前)(?:转载|商用|发布|使用|刊发)?(?:尚未|仍未|未|没有)(?:获|获准|取得|获得)?(?:许可|授权|同意)"
+    r"|(?:待核|待审|待确认|未核实|未确认|未获批|已撤销|已撤回|已失效|已到期|已过期|已收回|已取消|被取消|被收回)"
+    r"|(?:撤销|撤回|收回|取消)(?:了)?(?:本次|本稿|本文|图片|使用|的)*(?:许可|授权|同意)"
+    r"|(?:未|没有|尚未|不)(?:获|得到|取得|获得|给予|允许)?(?:本次|本稿|本文|本篇|此图|配图|图片|使用|刊发|发布|的){0,8}(?:许可|授权|同意)"
+    r"|(?:不得|不可|不允许|禁止|不适用|不能)(?:于|用于)?(?:本次|本稿|本文|本篇|本账号|本号)"
+    r"|(?:仅限|限于|仅供|仅授权|仅许可)(?:内部|个人|学习|预览|参考|其他平台|其他用途)"
 )
 
 
 def valid_license(value):
-    compact = _compact(value)
-    # Restrictions on others' reuse are compatible with a narrower grant.
-    compact = re.sub(
-        r"未经(?:作者|本人|权利人)?(?:另行|书面)?(?:授权|许可|同意)(?:不得|禁止|不可)(?:转载|转发|二次使用|商用|再发布)",
-        "",
-        compact,
-    )
+    compact = _OTHER_USE.sub("", _compact(value))
     return bool(
         substantive(value)
         and not _NO_PERMISSION.search(compact)
+        and not _PENDING_USE.search(compact)
         and not _NO_VISUAL.search(compact)
         and _LICENSE_BASIS.search(compact)
     )
@@ -304,15 +319,46 @@ def valid_image_source(value, digest):
     return bool(_source_id(value))
 
 
-def _proof(placement, field):
+def _field_valid(placement, field):
     value = placement.get(field)
-    if not _active(placement) or placement.get("sha256", placement["digest"]) != placement["digest"]:
-        return False
     if field == "source":
         return valid_image_source(value, placement["digest"])
     if field == "caption":
         return valid_caption(value)
     return valid_license(value)
+
+
+def _current_image(placement):
+    return placement.get("sha256", placement["digest"]) == placement["digest"]
+
+
+def _proof(placement, field):
+    return _active(placement) and _current_image(placement) and _field_valid(placement, field)
+
+
+def image_issues(rule, layout):
+    """Follow editor media order, independent of paragraph or credit order."""
+    issues = []
+    required = rule.get("evidence", [])
+    for number, (image, entries) in enumerate(layout, 1):
+        if image["role"] != rule.get("role", image["role"]) or image["kind"] != "image":
+            continue
+        fields = []
+        placed = [entry for entry, located in entries if located]
+        if not placed:
+            fields.append("position")
+        # Even if the paragraph is missing, show which credits already exist.
+        credits = placed or [entry for entry, _ in entries]
+        for key in ("source", "caption", "license"):
+            if key in required and (
+                not credits or any(not _current_image(p) or not _field_valid(p, key) for p in credits)
+            ):
+                fields.append(key)
+        if required and "license" not in fields and any(not _active(p) for p in credits):
+            fields.append("license")
+        if fields:
+            issues.append({"number": number, "fields": fields})
+    return issues
 
 
 MEDIA = {"images": "image", "videos": "video", "audio": "audio"}
@@ -364,7 +410,7 @@ def _visual_attachment(raw, records):
     )
 
 
-def inspect_delivery(artifacts, sources, placements, body, title, documents=None):
+def inspect_delivery(artifacts, sources, placements, body, title, documents=None, *, layout=None):
     records = []
     reviews = []
     for item in artifacts:
@@ -397,6 +443,12 @@ def inspect_delivery(artifacts, sources, placements, body, title, documents=None
         if len(reviews) != 1 or not _visual_attachment(raw, records):
             record["kind"] = "invalid"
     images = [r for r in records if r["kind"] == "image"]
+    by_image = {}
+    if layout is not None:
+        for image in records:
+            if image["role"] != "cover" and (image["kind"] == "image" or image["role"] == "body"):
+                by_image[id(image)] = []
+                layout.append((image, by_image[id(image)]))
     prose = FOOTER.split(body, maxsplit=1)[0].strip()
     paragraphs = re.split(r"\r?\n(?:[ \t]*\r?\n)+", prose)
     positions = []
@@ -413,8 +465,12 @@ def inspect_delivery(artifacts, sources, placements, body, title, documents=None
             continue
         image = matches[0]
         pos = p.get("position")
-        if type(pos) is int and 0 < pos <= len(paragraphs) and visible_body(paragraphs[pos - 1], title):
-            positions.append({**p, "role": image["role"], "digest": image["digest"]})
+        located = type(pos) is int and 0 < pos <= len(paragraphs) and visible_body(paragraphs[pos - 1], title)
+        entry = {**p, "role": image["role"], "digest": image["digest"]}
+        if layout is not None:
+            by_image[id(image)].append((entry, bool(located)))
+        if located:
+            positions.append(entry)
     counts = {
         "sources": len(set(filter(None, map(_source_id, sources)))),
         "visible": visible_body(body, title),

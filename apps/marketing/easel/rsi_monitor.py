@@ -27,9 +27,11 @@ def freeze_boundary(payload):
 def baseline_entries(data, since):
     """Ledger entries are newest first, including corrections with identical timestamps."""
     selected = {}
+    rehearsals = {item["runId"] for item in data["feedback"] if item["classification"] == "synthetic"}
     for entry in data["feedback"]:
         if (
             not entry["revoked"]
+            and entry["runId"] not in rehearsals
             and entry["classification"] == "operational"
             and entry["kind"] != "reader"
             and datetime.fromisoformat(entry["at"]).timestamp() >= since

@@ -73,3 +73,16 @@ export function parseInputs(text:string, field = ''): {data?:Fields; error?:stri
   const error = inputIssue(data)
   return error ? {error} : {data}
 }
+
+/** Translate only paths in diagnostics produced by our own form validator. */
+export function inputFeedback(issue:string) {
+  const fields:Record<string,string>={
+    title:'标题',url:'原文链接',author:'作者',published:'发布时间',role:'来源性质',locator:'证据位置',
+    text:'原文摘录',checked:'核对时间',updated_label:'网页时间说明',sourceKey:'来源编号',
+  }
+  return issue.replace(/^\$((?:\.stories\[\d+\])?)(?:\.sources(?:\[(\d+)\])?)?(?:\.(\w+))? /,
+    (_path,story,source,key)=>{
+      const label=story?'事件 '+(Number(story.slice(9,-1))+1):''
+      return [label,source!==undefined?'来源 '+(Number(source)+1):'',fields[key]||key].filter(Boolean).join(' · ')+' '
+    }).trim()
+}

@@ -27,26 +27,27 @@ function WritingModel() {
       controller = new AbortController()
       const { signal } = controller
       request<ModelSelection>('/api/manuscript-adapt/model', { signal })
-        .then(result => { if (!signal.aborted) setSelection(result) })
+        .then((result) => { if (!signal.aborted) setSelection(result) })
         .catch(() => { if (!signal.aborted) setSelection(undefined) })
     }
     read()
     window.addEventListener('focus', read)
     return () => { controller.abort(); window.removeEventListener('focus', read) }
   }, [])
-  const provider = selection?.local ? '本机' : selection?.runtime === 'dsh' ? 'DSH' : 'API'
+  const provider = selection?.local ? '本机' : '在线'
   return <span className="pv-hint" style={{ overflowWrap:'anywhere' }}>写作模型 · {selection?.model
     ? provider + ' / ' + selection.model : '请在设置中核对模型'}</span>
 }
 
 const recoveryNotices = {
-  source_sealed: '源端已封存。可导出人工包或核查原操作。',
-  writer_transferred: '当前实例不再持有外发写权。可导出人工包或核查原操作。',
-  restore_frozen: '恢复实例仍冻结外发。可导出人工包或核查原操作。',
-  unavailable: '暂时无法核对独立操作日志的发布写权限。可导出人工包或核查原操作。',
+  source_sealed: '工作区已封存，可导出交接包或查回发布记录。',
+  writer_transferred: '发布权限已转移，可导出交接包或查回发布记录。',
+  restore_frozen: '工作区恢复期间已暂停发布，可导出交接包或查回发布记录。',
+  unavailable: '暂时无法核对发布权限，可导出交接包或查回发布记录。',
 }
 
 type PublishingPageProps = {
+  draftScope?: string
   persona: string
   manualDraft?: ScheduleItem
   initialMode?: 'manual' | 'automated'
@@ -56,7 +57,8 @@ type PublishingPageProps = {
   onAccounts: (target: AnalyticsScope) => void
 }
 
-export default function PublishingPage({ persona, manualDraft, initialMode, onModeChange, manuscriptLink, onCalendar, onAccounts }: PublishingPageProps) {
+export default function PublishingPage({ draftScope, persona, manualDraft, initialMode, onModeChange, manuscriptLink, onCalendar,
+  onAccounts }: PublishingPageProps) {
   // Each publish visit is keyed by App. A settings overlay may temporarily change the hash.
   const [receipt] = useState(window.location?.hash ? publicationReceiptTarget(window.location.hash) : undefined)
   const receiptMode = !!receipt
@@ -107,7 +109,7 @@ export default function PublishingPage({ persona, manualDraft, initialMode, onMo
   const unavailable = mode === 'automated' && !automaticAllowed
   const manual = !studio && !unavailable && (mode === 'manual' || !automaticAllowed)
   const recoveryNotice = policy.outputsUnavailable
-    ? '产物目录暂不可用。可核查原操作，接回后再导出或发布。'
+    ? '内容库暂不可用。可查回发布记录，恢复连接后再导出或发布。'
     : policy.recoveryReadOnlyReason && recoveryNotices[policy.recoveryReadOnlyReason]
   const showModes = !studio || !onModeChange
   const changeMode = onModeChange ?? setMode
@@ -126,7 +128,7 @@ export default function PublishingPage({ persona, manualDraft, initialMode, onMo
         </button>
       </div>}
       {manual && !automaticAllowed && !recoveryNotice && <span className="pc-policy" role="status">自动发布已停用</span>}
-      {!studio && <div className="pc-utilities" onKeyDown={event => {
+      {!studio && <div className="pc-utilities" onKeyDown={(event) => {
         if (event.key === 'Escape') {
           const panel = event.currentTarget.querySelector<HTMLDetailsElement>('details[open]')
           if (panel) {
@@ -149,7 +151,7 @@ export default function PublishingPage({ persona, manualDraft, initialMode, onMo
           <h1 id="automatic-title">自动发布暂不可用</h1>
           <p>{policy.mode === 'manual' ? '当前工作区仅允许人工发布。切换发布方式需要管理员调整工作区配置。' :
             '当前工作区未开放自动提交。请核对发布权限与恢复状态。'}</p>
-          <p>已有请求请用上方「查回原操作」核对结果，避免重复提交。</p>
+          <p>已提交的稿件请先查询发布记录，避免重复提交。</p>
           <div className="pc-buttons">
             <button className="sm-btn sm-btn--primary" onClick={() => changeMode('manual')}>转到人工审核发布</button>
             {!recoveryNotice && <button className="sm-btn" onClick={() => setRetry(value => value + 1)}>刷新发布状态</button>}
@@ -165,11 +167,12 @@ export default function PublishingPage({ persona, manualDraft, initialMode, onMo
             <WritingModel />
             <AuthorNotifications />
             <AuthorOperations persona={persona} onCompose={value => setSeed({ ...value, nonce: Date.now() })} />
-        </ManuscriptStudio> : manual ? <ManualPublishPage
+        </ManuscriptStudio> : draftScope==='' ? <p role="status">正在核对发布账号…</p> : manual ? <ManualPublishPage
+        key={draftScope} draftScope={draftScope}
         persona={persona}
         outputsUnavailable={policy.outputsUnavailable}
         recoveredDraft={manualDraft?.manuscriptId ? undefined : manualDraft}
-      /> : <AutomatedPublishPage persona={persona} />}
+      /> : <AutomatedPublishPage key={draftScope} draftScope={draftScope} persona={persona} />}
     </div>
   </div>
 }

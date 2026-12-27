@@ -1,3 +1,4 @@
+import { shanghaiTime } from '../lib/receiptTime'
 /** Human controls and three-way review for a single selected platform draft. */
 import { Fragment, useLayoutEffect, useRef, useState } from 'react'
 import { changesByLine, resolutionKey, type Conflict, type Copy, type History, type ManualCopy, type MediaChoice, type Proposal } from '../lib/editorial'
@@ -37,17 +38,17 @@ function Images({ copy }: { copy: Copy }) {
     return <figure key={path} style={{ margin: '8px 0', overflowWrap: 'anywhere' }}>
       <a href={mediaUrl(path)} target="_blank" rel="noreferrer">
         {!isVideo(path) && <img loading="lazy" src={mediaUrl(path)} alt={label} style={{ display: 'block', maxWidth: '100%', maxHeight: 132 }} />}
-        {label} · {path}
+        {label} · 查看{isVideo(path) ? '视频' : '原图'}
       </a>
       <figcaption>{copy.captions?.[path]}{credit && <p>图源 {credit.source || '待补'} · 授权 {credit.license || '待补'}</p>}
-        {copy.mediaHashes?.[i] && <small>文件指纹 {copy.mediaHashes[i].slice(0, 12)}</small>}
+        {copy.mediaHashes?.[i] && <details><summary>核对文件</summary><code>{copy.mediaHashes[i]}</code></details>}
       </figcaption>
     </figure>
   })
 }
 
 function CompareCopy({ label, copy, base }: { label: string; copy: Copy; base?: Copy }) {
-  return <section aria-label={label} className="ms-compare">
+  return <section aria-label={label} className="ms-compare" tabIndex={0}>
     <h4>{label}</h4>
     <p>{base ? <TextChange base={base.title} value={copy.title} /> : copy.title}</p>
     {(copy.summary || base?.summary) && <p>摘要 · <TextChange base={base?.summary ?? ''} value={copy.summary || '未填写'} /></p>}
@@ -98,6 +99,7 @@ function Resolve({ conflict, current, locked, disabled, submit }: {
   }
   return <fieldset className="ms-resolution">
     <legend>处理冲突 · {reasons[conflict.reason] || '需要人工核对'}</legend>
+    <p>标记处是相对共同版本的文字改动。</p>
     <p>{conflict.actor} · {conflict.rationale || '未填写依据'}</p>
     <div className="ms-differences">
       <CompareCopy label={'共同版本 ' + conflict.baseRevision} copy={conflict.base} />
@@ -107,7 +109,7 @@ function Resolve({ conflict, current, locked, disabled, submit }: {
     {verify && <p>请对照共同版本和双方改动，核实出处能否支持最新的日期、数字和说法。可保留当前稿，或手动合并后重新送审。</p>}
     {moved && <p>提出冲突后稿件又有改动，请手动合并或保留当前版本</p>}
     {locked && <p>要更改当前文本，请先解除锁定</p>}
-    <div className="ms-row">
+    <div className="ms-row ms-decisions">
       {(['current', 'incoming', 'manual'] as const).map((value, index) => <label key={value}>
         <input type="radio" name={'resolution-' + conflict.id} checked={decision === value}
           disabled={disabled || (value !== 'current' && locked) || (value === 'incoming' && (moved || verify))}
@@ -133,8 +135,8 @@ function Resolve({ conflict, current, locked, disabled, submit }: {
           {proposed && !conflict.disputedFields?.length && <option value="proposed">合并独立配图改动</option>}
         </select></label>
         <Images copy={{ ...selected, placements: draft.placements ?? selected.placements }} />
-        {Object.entries(draft.placements ?? selected.placements ?? {}).map(([path, pos]) =>
-          <label key={path}>{path} · 合并图位<select className="field" disabled={disabled} value={pos}
+        {Object.entries(draft.placements ?? selected.placements ?? {}).map(([path, pos], index) =>
+          <label key={path}>配图 {index + 1} · 合并图位<select className="field" disabled={disabled} value={pos}
             onChange={e => change({ ...draft,
               placements: { ...draft.placements ?? selected.placements, [path]: Number(e.target.value) } })}>
             <option value={0}>待定位</option>
@@ -148,7 +150,7 @@ function Resolve({ conflict, current, locked, disabled, submit }: {
     </label>}
     {decision && <small>{decision === 'current'
       ? '保留当前稿件，候选改动留在历史中'
-      : '确认后将更新稿件，请重新审核'}</small>}
+      : '确认后将更新稿件，请核对合并结果'}</small>}
     <button type="button" className={btn + ' sm-btn--primary'} disabled={!decision || disabled ||
       (decision === 'manual' && verify && !checked) ||
       (decision === 'manual' && (!draft.title.trim() && !draft.body.trim()))}
@@ -174,10 +176,13 @@ function Versions({ history, submit, disabled }: {
     <summary>修订历史 · {snapshots.length} 版</summary>
     {snapshots.map(snapshot => <details key={snapshot.revision}>
       <summary>版本 {snapshot.revision} · {snapshot.title}</summary>
-      {operations.get(snapshot.revision)?.map(op => <p key={op.result.requestId}>
-        {op.actorKind === 'agent' ? 'Agent' : '人工'} · {op.actor} · {resultLabel[op.result.status]} · {op.createdAt}
-        <br />{op.rationale || '未填写依据'}<br />操作编号 {op.result.requestId}
-      </p>)}
+      {operations.get(snapshot.revision)?.map(op => <div key={op.result.requestId}>
+        <p>
+          {op.actorKind === 'agent' ? 'Agent' : '人工'} · {op.actor} · {resultLabel[op.result.status]} ·
+          {shanghaiTime(op.createdAt) || op.createdAt}
+          <br />{op.rationale || '未填写依据'}</p>
+        <details><summary>查看操作记录</summary><code>{op.result.requestId}</code></details>
+      </div>)}
       {operations.get(snapshot.revision)?.map((op) => {
         const conflict = op.result.conflictId && history.conflicts[op.result.conflictId]
         if (op.result.status !== 'conflict' || !conflict || conflict.status !== 'resolved') return null
@@ -212,6 +217,21 @@ type PanelProps = {
 export function EditorialAlerts({ session, version, busy, dirty, readOnly }: PanelProps) {
   const { history, notice, error, locked, conflicts, loading, pending, submit, ahead, saving } = session
   const receiptButton = useRef<HTMLButtonElement>(null)
+  const conflictHeading = useRef<HTMLParagraphElement>(null)
+  const conflictId = conflicts[0]?.id
+  const focusedConflict = useRef<string | undefined>(undefined)
+  useLayoutEffect(() => {
+    if (!conflictId || pending || loading || saving || conflictId === focusedConflict.current) return
+    const heading = conflictHeading.current
+    if (!heading) return
+    const frame = requestAnimationFrame(() => {
+      if (!heading.isConnected || !heading.getClientRects().length) return
+      focusedConflict.current = conflictId
+      heading.focus({ preventScroll: true })
+      heading.scrollIntoView({ block: 'start', inline: 'nearest' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [conflictId, pending, loading, saving])
   useLayoutEffect(() => {
     if (error && pending && !saving && !loading) {
       receiptButton.current?.focus({ preventScroll: true })
@@ -230,13 +250,14 @@ export function EditorialAlerts({ session, version, busy, dirty, readOnly }: Pan
       </button>
       {pending && session.retry && <button className={btn} disabled={busy || loading || saving} onClick={session.retry}>按原编号重试</button>}
     </div>}
-    {pending && <small>原操作编号 {pending.requestId}</small>}
+    {pending && <details><summary>本次操作记录</summary><code>{pending.requestId}</code></details>}
     {ahead && history && <details open>
       <summary>最新版本 {history.revision} · {dirty ? '保存时核对双方改动' : '请刷新协作记录'}</summary>
       <CompareCopy label="服务器最新稿件" copy={latest} base={version} />
     </details>}
     {!!conflicts.length && <>
-      <p role="alert">{conflicts.length} 处冲突待处理{dirty ? '，请先核对并保存或放弃本机修改' : '，请对照三个版本后选择保留的内容'}</p>
+      <p role="alert" tabIndex={-1} ref={conflictHeading}>
+        {conflicts.length} 处冲突待处理{dirty ? '，请先核对并保存或放弃本机修改' : '，请对照三个版本后选择保留的内容'}</p>
       <Resolve key={JSON.stringify([conflicts[0].id, latest.revision])} conflict={conflicts[0]} current={latest}
         locked={locked} disabled={blocked} submit={submit} />
     </>}
@@ -251,6 +272,14 @@ export default function EditorialPanel({ session, busy, dirty, readOnly, open, o
   const frozen = busy || saving || !!pending || loading
   const blocked = frozen || readOnly || ahead || dirty
   const granted = !!history?.grantId
+  const [copied, setCopied] = useState('')
+  async function copyAccess(grant: string) {
+    try {
+      const port = location.port || (location.protocol === 'https:' ? 443 : 80)
+      await navigator.clipboard.writeText('python -m easel.manuscript_mcp --editorial-grant ' + grant + ' --port ' + port)
+      setCopied('已复制连接命令，请仅在本机使用')
+    } catch { setCopied('复制失败，请允许访问剪贴板后重试') }
+  }
   return <details className="ms-collab ms-fold" open={open} onToggle={event => onOpen(event.currentTarget.open)}>
     <summary>协作改稿<small>{granted ? '已授权 Agent' : '授权与修订历史'}{locked && ' · 正文已锁定'}</small></summary>
     {history && <>
@@ -265,13 +294,13 @@ export default function EditorialPanel({ session, busy, dirty, readOnly, open, o
           {locked ? '解除锁定' : '锁定标题和正文'}
         </button>}
       </div>
-      {!readOnly && <small>授权仅允许本机 Agent 读取本稿、改写标题和正文、补充出处。修改后须人工复审。</small>}
+      {!readOnly && <small>授权仅允许本机 Agent 读取本稿、改写标题和正文、补充出处。改稿后请核对最新版本。</small>}
       {granted && <details>
         <summary>已授权 · 查看 Agent 接手信息</summary>
-        <p>授权编号 <code>{history.grantId}</code></p>
-        <p>用同一实例的本机运行目录启动 MCP，先读取最新版本，再按此版本补出处。</p>
-        <code>python -m easel.manuscript_mcp --editorial-grant {history.grantId} --port {location.port || (location.protocol === 'https:' ? 443 : 80)}</code>
-        <p>使用 editorial_read 查阅版本，editorial_source 提交原始链接、版本号和本次操作编号。</p>
+        <p>连接后先让 Agent 读取最新版本，再提交带原链的修改。完成后可撤销授权。</p>
+        <button className={btn} type="button" disabled={frozen}
+          onClick={() => history.grantId && void copyAccess(history.grantId)}>复制本机连接命令</button>
+        {copied && <p role="status">{copied}</p>}
       </details>}
       {!readOnly && <label>修改依据（选填）<input className="field" maxLength={4000} disabled={frozen} value={session.rationale}
         placeholder="记录来源或本次修改原因" onChange={event => session.setRationale(event.target.value)} /></label>}

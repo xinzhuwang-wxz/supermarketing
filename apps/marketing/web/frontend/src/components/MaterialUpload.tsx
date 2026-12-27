@@ -1,3 +1,5 @@
+import { batchTitle } from './libraryModel'
+import { accountChoices } from './accountChoices'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { uploadData, uploadKey, type Capture, type UploadDraft, type UploadScope } from '../lib/materialUpload'
@@ -14,6 +16,7 @@ export default function MaterialUpload({ scope, busy, parents = [], capture, upl
   upload: (data: FormData, committed: () => void, files?: File[]) => void
 }) {
   const { owner, accounts, drafts, setDrafts, ready } = scope
+  const labels=accountChoices(accounts)
   const key = uploadKey(owner, capture?.shotId)
   const draft: UploadDraft & { files?: File[] } = drafts[key] ?? { fields: { visibility: capture ? 'accounts' : 'workspace', use: 'research' }, readers: [] }
   const { fields, readers } = draft
@@ -46,9 +49,9 @@ export default function MaterialUpload({ scope, busy, parents = [], capture, upl
   return <form key={key} onSubmit={submit}><fieldset disabled={busy || !ready}>
     <legend>{capture ? '回传原件' : '登记素材'}</legend>
     {!capture && <>
-      <label>素材 SKU <input {...field('sku')} required /></label>
-      <label>素材变体 <input {...field('variant')} required /></label>
-      <label>批次 <input {...field('batch')} required maxLength={120} /></label>
+      <label>商品编号（SKU）<input {...field('sku')} required /></label>
+      <label>变体名称<input {...field('variant')} required /></label>
+      <label>批次名称<input {...field('batch')} required maxLength={120} /></label>
       {multiple && <div><details>
         <summary>拍摄条件、补件与自动封口</summary>
         <fieldset>
@@ -60,7 +63,7 @@ export default function MaterialUpload({ scope, busy, parents = [], capture, upl
           <label>附加使用条件<input {...field('terms')} maxLength={500} /></label>
           <label>补件所属原批次<select {...field('supplement')}>
             <option value="">独立批次</option>
-            {sealed.map(id => <option key={id} value={id}>{id}</option>)}
+            {sealed.map((id,i) => <option key={id} value={id}>{batchTitle(id,i)}</option>)}
           </select></label>
           <label>自动封口所需原件数<input type="number" min={1} max={10000} placeholder="留空手动封口" {...field('target')} /></label>
           <p>追加时填写相同批次名，留空沿用原条件。收齐清单并达到去重后的原件数时自动封口。已封口批次请另取新名并选择原批次。</p>
@@ -75,20 +78,23 @@ export default function MaterialUpload({ scope, busy, parents = [], capture, upl
       <option value="workspace">{capture ? '本地工作区共享' : '工作区共享'}</option>
       <option value="accounts" disabled={!owner}>{capture ? '当前经营账号与镜头受益账号' : '指定经营账号'}</option>
     </select></label>
-    {needsOwner && <p>{owner ? `所属账号 · ${owner.displayName} · ${owner.accountId.slice(0, 8)} · 绑定第 ${owner.bindingGeneration} 代`
+    {needsOwner && <p>{owner ? `所属账号 · ${owner.displayName}`
       : '请先选择素材所属经营账号，或明确选择工作区共享'}</p>}
     {scoped && !capture && <fieldset><legend>可读取账号</legend>
-      {accounts.map(x => <label key={x.accountId}>
+      {labels.map(({ account:x,label }) => <label key={x.accountId}>
         <input type="checkbox" checked={x.accountId === owner?.accountId || readers.includes(x.accountId)}
           disabled={x.accountId === owner?.accountId}
           onChange={event => update({ readers: event.target.checked ? [...readers,
             x.accountId] : readers.filter(id => id !== x.accountId) })} />
-        {x.displayName} · {x.accountId.slice(0, 8)}</label>)}
+        {label}</label>)}
     </fieldset>}
-    <label>{capture ? '原件文件' : '原件或派生文件'} <input name="file" type="file" multiple={multiple} required={!draft.file}
-      onChange={event => update({ file: event.target.files?.[0], ...(multiple ? { files: Array.from(event.target.files ??
-        []) } : {}) })} /></label>
-    {multiple && <p>可多选图片、音频和视频，每份不超过 32 MiB。同批同来源和授权的重复内容自动复用。仅在本机分析。</p>}
+    <label className="material-picker">{capture ? '原件文件' : '原件或派生文件'}
+      <input name="file" type="file" multiple={multiple} required={!draft.file}
+        onChange={event => update({ file: event.target.files?.[0], ...(multiple ? { files: Array.from(event.target.files ??
+        [])  } : {}) })} />
+      <span className="sm-btn">{draft.file?'重新选择文件':multiple?'选择一批文件':'选择文件'}</span>
+    </label>
+    {multiple && <p>可多选图片、音频和视频，每份不超过 32 MB。相同来源和权限的重复文件会在本批复用。</p>}
     {multiple && !!draft.files?.length && <p>已选 {draft.files.length} 份 · {draft.files.map(file => file.name).join('、')}</p>}
     {draft.file && !multiple && <p>待上传 · {draft.file.name}</p>}
     {!capture && <>
@@ -97,8 +103,8 @@ export default function MaterialUpload({ scope, busy, parents = [], capture, upl
       {(derived || fields.parent || fields.transform) && <>
         <label>派生自 <select {...field('parent')}><option value="">独立原件</option>
           {missingParent && <option value={fields.parent} disabled>原件已不可用，请重新选择</option>}
-          {parents.filter(item => !item.revoked).map(item => <option value={item.id}
-            key={item.id}>{item.name} · {item.id.slice(0,8)}</option>)}
+          {parents.filter(item => !item.revoked).map((item,i) => <option value={item.id}
+            key={item.id}>{i+1}. {item.name}</option>)}
         </select></label>
         <label>变换说明 <input {...field('transform')} required={!!fields.parent} /></label>
       </>}

@@ -83,20 +83,7 @@ if len(samples) != 16000:
 print(getattr(faster_whisper, '__version__', 'ok'))
 """
 
-BROWSER_CHECK_PY = """
-import sys
-from pathlib import Path
-from playwright.sync_api import sync_playwright
-with sync_playwright() as pw:
-    executable = sys.argv[1] if len(sys.argv) > 1 else pw.chromium.executable_path
-    if not Path(executable).is_file():
-        raise RuntimeError('Playwright Chromium executable is missing')
-    browser = pw.chromium.launch(executable_path=executable, headless=True, timeout=15000)
-    try:
-        print(browser.version)
-    finally:
-        browser.close()
-"""
+BROWSER_PROBE = str(Path(__file__).resolve().parents[3] / "easel" / "browser_runtime.py")
 
 RM_DEPS_CHECK_PY = """
 import json, sys
@@ -110,31 +97,6 @@ if missing:
     raise RuntimeError('Missing project packages: ' + ', '.join(sorted(missing)))
 print('Remotion project dependencies present')
 """
-
-
-def _pyfn_check_cft(python: str | None = None) -> tuple[bool, str]:
-    import glob
-    la = os.environ.get("LOCALAPPDATA", "")
-    pf, pf86 = os.environ.get("PROGRAMFILES", ""), os.environ.get("PROGRAMFILES(X86)", "")
-    cands: list[str] = []
-    for base in (pf, pf86):
-        if base:
-            cands += glob.glob(os.path.join(base, "Google", "Chrome", "Application", "*", "chrome.exe"))
-    if la:
-        cands += glob.glob(os.path.join(la, "Google", "Chrome for Testing", "*", "chrome.exe"))
-        cands += glob.glob(os.path.join(la, "ms-playwright", "chromium-*", "chrome-win64", "chrome.exe"))
-    w = shutil.which("chrome")
-    if w:
-        cands.append(w)
-    for candidate in sorted(cands, reverse=True):
-        if Path(candidate).is_file():
-            try:
-                result = _run([python or sys.executable, '-c', BROWSER_CHECK_PY, candidate], timeout=30)
-                if result.returncode == 0:
-                    return True, (result.stdout or result.stderr).strip()
-            except (OSError, subprocess.SubprocessError):
-                pass
-    return False, ""
 
 
 def _pyfn_check_model() -> tuple[bool, str]:
@@ -189,11 +151,11 @@ def _check_shell(directory: str) -> tuple[bool, str]:
         return False, '浏览器缓存未完成，请安装 Chrome Headless Shell'
 
 
-_PYFN = {"cft": _pyfn_check_cft, "model": _pyfn_check_model}
+_PYFN = {"model": _pyfn_check_model}
 
 
 TOOLS: list[Tool] = [
-    # ── 视频产线套件（Remotion）──
+    # ── 视频与转录──
     Tool("node", "Node.js", "rm", "rm 运行时 · 建议 24 LTS",
          ["node", "-v"],
          [("winget · OpenJS.NodeJS.LTS",
@@ -218,13 +180,13 @@ TOOLS: list[Tool] = [
          _pip_chain("huggingface_hub", timeout=600)
          + [("hf-mirror 下载 large-v3", ["{python}", "-c", WHISPER_MODEL_PY], 7200)],
          big=True),
-    Tool("rmdeps", "Remotion 工程依赖", "rm", "蓝本内置 · npm ci 还原（镜像加速）",
+    Tool("rmdeps", "Remotion 工程依赖", "rm", "可选工程的依赖",
          ["{python}", "-c",
           RM_DEPS_CHECK_PY,
           "{dir}"],
          [("npm ci · npmmirror 镜像", ["npm", "ci", "--registry=https://registry.npmmirror.com"], 1800)],
          needs_dir=True),
-    Tool("shell", "Chrome Headless Shell", "rm", "渲染用 · 随 Remotion 下载",
+    Tool("shell", "Chrome Headless Shell", "rm", "Remotion 视频专用，独立于 Playwright 无头渲染",
          ["@pyfn:shell"],
          [("npx remotion browser ensure", ["npx", "--yes", "remotion", "browser", "ensure"], 1800)],
          needs_dir=True),
@@ -233,11 +195,11 @@ TOOLS: list[Tool] = [
          ["{python}", str(Path(__file__).resolve().with_name("bili_upload_runtime.py")), "--check"],
          _pip_chain("biliup", timeout=1800)),
     Tool("pw", "Playwright Chromium", "pub", "小红书 / 快手 / 知乎 发布链浏览器",
-         ["{python}", "-c", BROWSER_CHECK_PY],
+         ["{python}", "-I", BROWSER_PROBE, "pw"],
          _pip_chain("playwright")
          + [("下载 Chromium", ["{python}", "-m", "playwright", "install", "chromium"], 1800)]),
-    Tool("cft", "Chrome for Testing", "pub", "登录态浏览器 · 平台登录用",
-         ["@pyfn:cft"],
+    Tool("cft", "独立浏览器", "pub", "雷达独立会话 · 完整 Chromium",
+         ["{python}", "-I", BROWSER_PROBE, "cft"],
          [("playwright 自带 Chromium", ["{python}", "-m", "playwright", "install", "chromium"], 1800)]),
     # ── 常用库 ──
     Tool("pylibs", "常用 Python 库", "common", "Pillow · edge-tts · pdfplumber · requests",
@@ -245,7 +207,7 @@ TOOLS: list[Tool] = [
          _pip_chain("Pillow", "edge-tts", "pdfplumber", "requests")),
 ]
 
-GROUP_NAMES = {"rm": "视频产线套件（Remotion）", "pub": "发布链", "common": "常用库"}
+GROUP_NAMES = {"rm": "视频与转录", "pub": "发布链", "common": "常用库"}
 
 # ═══════════════════════════════════════════════════════════════════════
 # 解释器解析：优先「Scripts 目录已在 PATH 上」的（装完 CLI 直接可见）
@@ -387,9 +349,9 @@ def _fill(argv: list[str], python: str, dir_: str | None) -> list[str]:
 def _err_tail(proc) -> str:
     """从输出里挑「像错误的那一行」（跳过进度条碎片）。"""
     text = ((proc.stderr or "") + "\n" + (proc.stdout or "")).replace("\r", "\n")
-    lines = [l.strip() for l in text.split("\n") if l.strip()]
-    bad = [l for l in lines
-           if re.search(r"error|失败|failed|could not|no matching|not found|traceback", l, re.I)]
+    lines = [line.strip() for line in text.split("\n") if line.strip()]
+    bad = [line for line in lines
+           if re.search(r"error|失败|failed|could not|no matching|not found|traceback", line, re.I)]
     pick = bad[-1] if bad else (lines[-1] if lines else "")
     return pick[:140]
 
@@ -412,19 +374,12 @@ def check_tool(tool: Tool, python: str, dir_: str | None = None) -> dict:
     if tool.needs_dir and not dir_:
         dir_ = _default_remotion_dir()
     if tool.needs_dir and not dir_:
-        return {"id": tool.id, "state": "no_dir", "version": None, "detail": "需要 --dir（工程目录）"}
+        return {"id": tool.id, "state": "missing", "version": None, "detail": "未安装可选视频工程，请使用 --dir 指定工程目录"}
     try:
         if tool.check[0].startswith("@pyfn:"):
             name = tool.check[0].split(":", 1)[1]
             if name == "shell":  # 依赖工程目录（无 dir 已在前面返回 no_dir）
                 ok, detail = _check_shell(dir_)
-                return {"id": tool.id, "state": "ok" if ok else "missing",
-                        "version": detail if ok else None, "detail": None if ok else detail}
-            if name == 'cft':
-                ok, detail = _pyfn_check_cft(python)
-                if not ok:
-                    result = _run([python, '-c', BROWSER_CHECK_PY], timeout=30)
-                    ok, detail = result.returncode == 0, (result.stdout or result.stderr).strip()
                 return {"id": tool.id, "state": "ok" if ok else "missing",
                         "version": detail if ok else None, "detail": None if ok else detail}
             ok, detail = _PYFN[name]()
@@ -435,7 +390,7 @@ def check_tool(tool: Tool, python: str, dir_: str | None = None) -> dict:
             found = _find_cli(argv[0], python)
             if found:
                 argv[0] = found
-        proc = _run(argv, timeout=120)
+        proc = _run(argv, timeout=35 if tool.id in ("pw", "cft") else 120)
         if proc.returncode == 0:
             if tool.id == "ffmpeg":
                 probe = _run([argv[0], "-hide_banner", "-filters"], timeout=10)
@@ -459,13 +414,16 @@ def check_tool(tool: Tool, python: str, dir_: str | None = None) -> dict:
 
 def check_all(python: str, dir_: str | None = None, only: list[str] | None = None) -> list[dict]:
     """全量体检。每条结果带回元信息（name/group/group_name/desc/big），供面板与接口直接渲染。"""
-    tools = [t for t in TOOLS if not only or t.id in only]
+    tools = [t for t in available_tools(dir_) if not only or t.id in only]
     out = []
     for t in tools:
         r = check_tool(t, python, dir_)
         r.update({"name": t.name, "group": t.group,
                   "group_name": GROUP_NAMES.get(t.group, t.group),
                   "desc": t.desc, "big": bool(t.big)})
+        if t.id in ("pw", "cft") and r["state"] != "ok":
+            r["desc"] = ("账号发布需完整 Chromium，请点击安装。" if t.id == "pw" else
+                         "雷达独立窗口不可用，请安装完整 Chromium。")
         out.append(r)
     return out
 
@@ -600,7 +558,7 @@ _MARK = {"ok": "✓", "missing": "✗", "no_dir": "·", "fail": "✗"}
 
 
 def print_table(results: list[dict], python: str) -> None:
-    by_id = {t.id: t for t in TOOLS}
+    by_id = {t.id: t for t in available_tools(directory)}
     print(f"══ 环境体检（目标解释器：{python}）══")
     cur_group = None
     for r in results:
@@ -620,14 +578,19 @@ def print_table(results: list[dict], python: str) -> None:
 # ═══════════════════════════════════════════════════════════════════════
 
 
+def available_tools(directory=None):
+    """Do not offer installs requiring a project absent from this distribution."""
+    project = directory or _default_remotion_dir()
+    return [tool for tool in TOOLS if not tool.needs_dir or project]
+
+
 def cmd_list(a) -> int:
-    python = a.python or resolve_python()
     if a.json:
-        print(json.dumps({"tools": [t.__dict__ for t in TOOLS]}, ensure_ascii=False, default=str))
+        print(json.dumps({"tools": [t.__dict__ for t in available_tools()]}, ensure_ascii=False, default=str))
         return 0
     for gid, gname in GROUP_NAMES.items():
         print(f"[{gname}]")
-        for t in TOOLS:
+        for t in available_tools():
             if t.group == gid:
                 big = "（大件）" if t.big else ""
                 print(f"  {t.id:<9} {t.name:<22} {t.desc}{big}")
@@ -635,7 +598,7 @@ def cmd_list(a) -> int:
 
 
 def cmd_check(a) -> int:
-    _validate_tool_ids(a.ids)
+    _validate_tool_ids(a.ids, a.dir)
     python = a.python or resolve_python()
     results = check_all(python, a.dir, a.ids or None)
     if a.json:
@@ -645,8 +608,8 @@ def cmd_check(a) -> int:
     return 0
 
 
-def _validate_tool_ids(ids: list[str]) -> dict[str, Tool]:
-    by_id = {t.id: t for t in TOOLS}
+def _validate_tool_ids(ids: list[str], directory=None) -> dict[str, Tool]:
+    by_id = {t.id: t for t in available_tools(directory)}
     bad = [i for i in ids if i not in by_id]
     if bad:
         _die(f"不认识的工具：{'、'.join(bad)}（可用：{'、'.join(by_id)}）", 3)
@@ -654,7 +617,7 @@ def _validate_tool_ids(ids: list[str]) -> dict[str, Tool]:
 
 
 def cmd_install(a) -> int:
-    by_id = _validate_tool_ids(a.ids)
+    by_id = _validate_tool_ids(a.ids, a.dir)
     python = a.python or resolve_python()
     results = []
     for tid in a.ids:

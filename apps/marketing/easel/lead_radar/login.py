@@ -6,6 +6,8 @@ import os
 import tempfile
 from pathlib import Path
 
+from easel.browser_runtime import launch_fresh
+
 from .source import PLATFORMS, SnapshotUnavailable
 
 
@@ -46,9 +48,7 @@ class LoginSessions:
 
         try:
             async with asyncio.timeout(300), async_playwright() as pw:
-                browser = await pw.chromium.launch(
-                    headless=False, chromium_sandbox=True
-                )
+                browser = await launch_fresh(pw.chromium, headless=False)
                 try:
                     context = await browser.new_context(
                         locale="zh-CN", accept_downloads=False

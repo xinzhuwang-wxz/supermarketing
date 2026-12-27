@@ -70,7 +70,7 @@ class Review(BaseModel):
     )
     timeRange: TimeRange | None = Field(default=None, exclude_if=lambda value: value is None)
     commandId: UUID
-    stage: Literal["preview", "delivery", "component"] | None = Field(default=None, exclude_if=lambda value: value is None)
+    stage: Literal["design", "preview", "technical", "delivery", "component"] | None = Field(default=None, exclude_if=lambda value: value is None)
     expectedReviewRevision: int | None = Field(default=None, ge=0, strict=True, exclude_if=lambda value: value is None)
     versionId: UUID
     decision: Literal["approve", "changes"]
@@ -1052,11 +1052,22 @@ class CreativeStore:
                                   "delivery" if req.part == "whole" else "component")
             if ((stage == "preview" and req.part not in ("whole", "preview")) or
                     (stage == "component" and req.part in ("whole", "preview")) or
-                    (stage == "delivery" and req.part != "whole")):
+                    (stage in ("design", "technical", "delivery") and req.part != "whole")):
                 raise HTTPException(422, "审阅阶段与部件不匹配")
             context = self.valid(account, body)
             frozen = None
-            if stage == "preview":
+            if stage in ("design", "technical"):
+                frozen = {"stage": stage, "accountId": account, "workId": work, "versionId": vid}
+                if stage == "design":
+                    frozen["contentDigest"] = creative_approval.digest(
+                        [body["title"], body.get("paragraphs", []), body.get("materials", {}).get("footage", [])]
+                    )
+                else:
+                    if req.decision == "approve":
+                        self.check_version_files(db, vid)
+                    manifest = creative_approval.files(db, vid)
+                    frozen.update(filesDigest=creative_approval.digest(manifest), fileCount=len(manifest))
+            elif stage == "preview":
                 preview = self.blob(db, vid, "preview")
                 frozen = {"stage": "preview", "accountId": account, "workId": work, "versionId": vid,
                           "previewSha256": preview["digest"]}
@@ -1125,7 +1136,7 @@ class CreativeStore:
                         (vid, key),
                     ).fetchone():
                         raise HTTPException(404, "本版没有该文件")
-            elif req.decision == "approve" and stage != "preview":
+            elif req.decision == "approve" and stage in ("delivery", "component"):
                 if stage == "delivery":
                     self.check_version_files(db, vid)
                     frozen = creative_approval.snapshot(self, db, row, body, context)

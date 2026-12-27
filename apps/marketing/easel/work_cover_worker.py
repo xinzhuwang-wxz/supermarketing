@@ -40,6 +40,13 @@ def render(folder, hold):
     image_bytes=BytesIO()
     with Image.open(BytesIO(original)) as source:
         source.load()
+        from PIL import ImageOps
+        if spec.get("frame") == "near":
+            side = max(1, min(source.size) * 2 // 3)
+            source = ImageOps.fit(source, (side, side), bleed=1/6)
+        elif spec.get("frame") == "wide":
+            source = ImageOps.pad(source.convert("RGB"), (size, size), color="white")
+            source = ImageOps.expand(source, border=max(1, size // 12), fill="white")
         cover_image(source, size, reference_bytes).save(image_bytes, format="PNG")
     data=image_bytes.getvalue()
     with Image.open(BytesIO(data)) as checked:

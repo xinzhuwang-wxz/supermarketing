@@ -1,30 +1,55 @@
+import { localStamp } from './signalView'
 import { useEffect, useRef, useState } from 'react'
 import { request } from '../lib/api'
 import { formText } from '../lib/inputText'
 import './CommunityTopics.css'
 
 type Source = {
-  publicationId:string; title:string; link:string; id:string; text:string; author:string; time:string
-  parent:string; quote:string; batch:string; counterexample:boolean; coverage:string; duplicates:number; missingText:number
+  publicationId:string
+  title:string
+  link:string
+  id:string
+  text:string
+  author:string
+  time:string
+  parent:string
+  quote:string
+  batch:string
+  counterexample:boolean
+  coverage:string
+  duplicates:number
+  missingText:number
 }
-type Receipt = {signal:string; version:number; actor:string; reason:string}
+type Receipt = { signal:string; version:number; actor:string; reason:string }
 type Group = Partial<Receipt> & {
-  counts:{publications:number;works:number;unknownWorks:number}
-  filters:{topic:string; question:string}; samples:Source[]; id:string; digest:string; current?:boolean
+  counts:{ publications:number;works:number;unknownWorks:number }
+  filters:{ topic:string; question:string }
+  samples:Source[]
+  id:string
+  digest:string
+  current?:boolean
 }
 type View = {
-  account:string; generation:number; source:string; groups:Group[]; missingDates:number
-  savedRanges:(Receipt & {id:string;topic:string;question:string;start:string;end:string})[]
-  history:(Receipt & {topic:string; question:string})[]
+  account:string
+  generation:number
+  source:string
+  groups:Group[]
+  missingDates:number
+  savedRanges:(Receipt & { id:string;topic:string;question:string;start:string;end:string })[]
+  history:(Receipt & { topic:string; question:string })[]
 }
 type Props = {
-  path:string; account:string; generation:number; actor:string
-  inactive:boolean;inspect:(pid:string,id:string)=>void
+  path:string
+  account:string
+  generation:number
+  actor:string
+  inactive:boolean
+  inspect:(pid:string,id:string)=>void
 }
 
-export default function CommunityTopics({path,account,generation,actor,inspect,inactive}:Props){
+export default function CommunityTopics({ path,account,generation,actor,inspect,inactive }:Props){
   const back=useRef<HTMLButtonElement>(null)
-  const [range,setRange]=useState({start:'',end:''})
+  const [range,setRange]=useState({ start:'',end:'' })
   const [refresh,setRefresh]=useState(0)
   const [view,setView]=useState<View>()
   const [error,setError]=useState('')
@@ -37,13 +62,13 @@ export default function CommunityTopics({path,account,generation,actor,inspect,i
   useEffect(()=>{
     if(inactive)return
     const controller=new AbortController()
-    const params=new URLSearchParams({accountId:account})
+    const params=new URLSearchParams({ accountId:account })
     if(range.start)params.set('start',range.start)
     if(range.end)params.set('end',range.end)
-    request<View>(url+'?'+params,{signal:controller.signal}).then(data=>{
+    request<View>(url+'?'+params,{ signal:controller.signal }).then((data)=>{
       if(data.account!==account||data.generation!==generation)throw Error('账号或绑定已变化，请刷新评论')
       if(!controller.signal.aborted)setView(data)
-    }).catch(e=>{if(!controller.signal.aborted)setError(e.message)})
+    }).catch((e)=>{if(!controller.signal.aborted)setError(e.message)})
     return ()=>controller.abort()
   },[account,generation,url,range,refresh,inactive])
 
@@ -64,10 +89,10 @@ export default function CommunityTopics({path,account,generation,actor,inspect,i
     if(!group||busy)return
     setBusy(true);setError('');setNotice('')
     try{
-      const result=await request<Receipt & {replayed:boolean}>(url+'/research',{
-        method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({accountId:account,bindingGeneration:generation,actor,reason,
-          start:range.start||null,end:range.end||null,groupId:group.id,digest:group.digest}),
+      const result=await request<Receipt & { replayed:boolean }>(url+'/research',{
+        method:'POST',headers:{ 'Content-Type':'application/json' },
+        body:JSON.stringify({ accountId:account,bindingGeneration:generation,actor,reason,
+          start:range.start||null,end:range.end||null,groupId:group.id,digest:group.digest }),
       })
       setNotice((result.replayed?'已查回原研究信号':'已保存研究信号')+' · 第 '+result.version+' 版')
       reload()
@@ -92,11 +117,11 @@ export default function CommunityTopics({path,account,generation,actor,inspect,i
             <summary>{range.start||range.end?(range.start||'不限')+' 至 '+(range.end||'不限'):'按评论日期筛选'}</summary>
             <div className="cp-dates">
               {(['start','end'] as const).map(key=><label key={key}>{key==='start'?'评论起日':'评论止日'}
-                <input type="date" className="sm-field" value={range[key]} onChange={e=>{
-                  setRange({...range,[key]:e.target.value});choose('');reload()
+                <input type="date" className="sm-field" value={range[key]} onChange={(e)=>{
+                  setRange({ ...range,[key]:e.target.value });choose('');reload()
                 }}/></label>)}
               {(range.start||range.end)&&<button className="fw-link" type="button" onClick={()=>{
-                setRange({start:'',end:''});choose('');reload()
+                setRange({ start:'',end:'' });choose('');reload()
               }}>清空日期</button>}
             </div>
             {view&&<p>按来源所记日期筛选，缺少可识别日期的 {view.missingDates} 条不计入限定时段。</p>}
@@ -110,23 +135,23 @@ export default function CommunityTopics({path,account,generation,actor,inspect,i
                 <small>{g.samples.length} 条评论 · {g.samples.filter(s=>s.counterexample).length} 条反例</small>
               </button>)}
             </div>:<p>所选范围内没有有效话题。</p>}
-        {view.savedRanges.length>0&&<details>
-          <summary>查回其他日期的研究信号 · {view.savedRanges.length}</summary>
-          {view.savedRanges.map(r=><div className="fw-row" key={r.id}>
-            <a href={'#/ideas/signal/'+r.signal}>{r.topic} · {r.question} · 第 {r.version} 版</a>
-            <button className="fw-link" type="button" onClick={()=>{
-              setRange({start:r.start,end:r.end});setSelected(r.id);setCounter(false);setNotice('');reload()
-            }}>查看 {r.start||'不限'} 至 {r.end||'不限'}</button>
-          </div>)}
-        </details>}
-        {view.history.map(row=><p key={row.signal}>{row.topic} · {row.question} · 样本已全部退出 · <a href={'#/ideas/signal/'+row.signal}>查回原信号</a></p>)}
+            {view.savedRanges.length>0&&<details>
+              <summary>查回其他日期的研究信号 · {view.savedRanges.length}</summary>
+              {view.savedRanges.map(r=><div className="fw-row" key={r.id}>
+                <a href={'#/ideas/signal/'+r.signal}>{r.topic} · {r.question} · 第 {r.version} 版</a>
+                <button className="fw-link" type="button" onClick={()=>{
+                  setRange({ start:r.start,end:r.end });setSelected(r.id);setCounter(false);setNotice('');reload()
+                }}>查看 {r.start||'不限'} 至 {r.end||'不限'}</button>
+              </div>)}
+            </details>}
+            {view.history.map(row=><p key={row.signal}>{row.topic} · {row.question} · 样本已全部退出 · <a href={'#/ideas/signal/'+row.signal}>查回原信号</a></p>)}
           </>}
         </div>
         {view&&group&&<section className="fw-stack cp-detail" key={group.id}>
           <button ref={back} type="button" className="fw-link cp-back" onClick={()=>choose('')}>返回话题列表</button>
           <div className="fw-row">
             <h3>{group.filters.question}</h3>
-            <label><input type="checkbox" checked={counter} onChange={e=>{setCounter(e.target.checked);setPage(0)}}/>只看反例</label>
+            <label><input type="checkbox" checked={counter} onChange={(e)=>{setCounter(e.target.checked);setPage(0)}}/>只看反例</label>
           </div>
           <div className="cp-metrics">
             <strong>{samples.length} 条评论 · {exceptions.length} 条反例</strong>
@@ -134,7 +159,7 @@ export default function CommunityTopics({path,account,generation,actor,inspect,i
               {group.counts.unknownWorks>0&&' · '+group.counts.unknownWorks+' 条原作待核'}</p>
           </div>
           {group.signal&&<p><a href={'#/ideas/signal/'+group.signal}>查看研究信号 · 第 {group.version} 版</a> · {group.actor} · {group.reason}</p>}
-          {!group.current&&<form className="cp-research" onSubmit={e=>{e.preventDefault();void save(formText(new FormData(e.currentTarget),'reason'))}}>
+          {!group.current&&<form className="cp-research" onSubmit={(e)=>{e.preventDefault();void save(formText(new FormData(e.currentTarget),'reason'))}}>
             <label>研究理由 · 纳入本组全部 {samples.length} 条，含反例
               <input required className="sm-field" name="reason" maxLength={500} placeholder="哪些读者需求值得进一步核实？"/></label>
             <button disabled={!actor.trim()} className="sm-btn sm-btn--primary">{group.signal?'更新原研究信号':'整组转为研究信号'}</button>
@@ -143,7 +168,7 @@ export default function CommunityTopics({path,account,generation,actor,inspect,i
             {visible.slice(page*10,page*10+10).map(s=><div key={s.id}>
               <div className="fw-row"><strong>{s.counterexample?'反例 · ':s===representative?'样本示例 · ':''}{s.title}</strong>
                 <button className="fw-link" type="button" onClick={()=>{setView(undefined);setPage(0);setNotice('');setError('');setSelected(group.id);inspect(s.publicationId,s.id)}}>处置原评论</button></div>
-              <p>{s.author||'匿名'} · {s.time||'时间缺失'}</p>
+              <p>{s.author||'匿名'} · {s.time?localStamp(s.time):'时间缺失'}</p>
               <div>{s.text}</div>
               {s.parent&&<p>回复对象 · {s.parent}</p>}{s.quote&&<p>引用 · {s.quote}</p>}
             </div>)}
@@ -155,7 +180,7 @@ export default function CommunityTopics({path,account,generation,actor,inspect,i
             <button className="sm-btn" type="button" disabled={(page+1)*10>=visible.length} onClick={()=>setPage(page+1)}>下一页</button>
           </div>}
           <details><summary>覆盖与遗漏 · {batches.size} 个原批次</summary>
-            <p>{view.source==='simulation'?'演练':view.source==='manual'?'人工登记':'导入作品'} · 第 {generation} 代绑定 · 按话题和分析问题合并 · 同来源缺少可识别日期 {view.missingDates} 条</p>
+            <p>{view.source==='simulation'?'演练':view.source==='manual'?'人工登记':'导入作品'} · 按话题和分析问题合并 · 同来源缺少可识别日期 {view.missingDates} 条</p>
             {Array.from(batches.values(),s=><p key={s.batch}>{s.title} · {s.coverage} · 批内重复 {s.duplicates} · 缺正文 {s.missingText}</p>)}
           </details>
         </section>}

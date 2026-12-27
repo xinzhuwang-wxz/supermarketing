@@ -549,6 +549,153 @@ def catalog(service, account, flow_id):
     )
 
 
+class _Article(_Text):
+    """Only take visible paragraphs in one article, never navigation or an entire page."""
+
+    def __init__(self):
+        super().__init__()
+        self.articles = 0
+        self.inside = self.paragraph = self.restricted = False
+
+    def handle_starttag(self, tag, attrs):
+        super().handle_starttag(tag, attrs)
+        if tag in {"aside", "nav", "footer", "header"}:
+            self.hidden.append(tag)
+        if tag == "article" and not self.hidden:
+            self.articles += 1
+            self.inside = True
+        if tag == "p" and self.inside and not self.hidden:
+            self.paragraph = True
+        if tag == "input" and dict(attrs).get("type") == "password":
+            self.restricted = True
+
+    def handle_endtag(self, tag):
+        super().handle_endtag(tag)
+        if tag == "article":
+            self.inside = False
+        if tag in ("article", "p"):
+            self.paragraph = False
+
+    def handle_data(self, value):
+        if self.paragraph:
+            super().handle_data(value)
+
+
+def _extract(raw):
+    page = raw.decode("utf-8")
+    parser = _Article()
+    parser.feed(page)
+    parser.close()
+    text = " ".join("".join(parser.parts).split())
+    if parser.restricted or re.search(
+        r"(?i)登录后(?:查看|阅读)|验证码|sign in to (?:read|continue)|subscribe to (?:read|continue)", page
+    ):
+        raise PermissionError
+    if parser.articles != 1 or parser.inside or not text:
+        raise ValueError
+    return text
+
+
+def _article_path(ctx, receipt, entry):
+    return _folder(ctx) / ("article-" + digest([receipt, entry]) + ".json")
+
+
+def _article_state(path):
+    require(not path.is_symlink() and not path.parent.is_symlink(), "原文归档路径异常", 409)
+    record = read_json(path)
+    if not record:
+        return {}
+    require(record.get("sha256") == digest(record.get("data")), "原文记录已变化", 409)
+    return record["data"]
+
+
+def _article(ctx, body):
+    access = policy(ctx)
+    receipt, entry, rid = body["receipt"], body["entry"], body["requestId"]
+    latest = _restore(ctx, body["code"], receipt, body["revision"])
+    row = next((r for r in latest["rows"] if r["id"] == entry), None)
+    require(row, "请从本次订阅结果选择原链", 409)
+    key = latest["key"]
+    url = row["source"]["url"]
+    target = urlsplit(url)
+    require(
+        target.hostname == urlsplit(definition(body["code"])["url"]).hostname
+        and not (target.username or target.password or target.query or target.fragment),
+        "仅支持不带参数的同站公开原链",
+    )
+    path = _article_path(ctx, receipt, entry)
+    with FileLock(path.with_suffix(".lock")):
+        _still_active(ctx, access)
+        state = _article_state(path)
+        attempts = state.get("attempts", [])
+        if rid in attempts or state.get("archivedAt"):
+            return _restore(ctx, body["code"], receipt, body["revision"])
+        require(len(attempts) < 50, "此条尝试次数已达上限，请重新查新", 409)
+        state.update(attempts=[*attempts, rid], checkedAt=now(), gap="")
+
+        def save():
+            _still_active(ctx, access)
+            write_json(path, dict(data=state, sha256=digest(state)))
+
+        if not state.get("pending"):
+            require_dispatch(ctx["app"].OPERATING_ACCOUNTS.root)
+            state.update(stage="取得", fetchedAt=None)
+            try:
+                raw = _pinned_bytes(url, accept="text/html", allow_html=True)
+                state.update(stage="解析", fetchedAt=now(), sha256=sha256(raw).hexdigest())
+                text = _extract(raw)
+                source = dict(
+                    row["source"],
+                    text=text[:1200],
+                    locator="原页面 article 段落",
+                    visibility=("公开网页节选" if len(text) > 1200 else "公开网页原文")
+                    if row["source"]["published"]
+                    else "未确认",
+                )
+                source.pop("feedProof")
+                bounded(source, 8192)
+                state.update(
+                    stage="归档",
+                    parsedAt=now(),
+                    pending=dict(
+                        source=source, id=entry, clipped=len(text) > 1200, ready=bool(source["published"])
+                    ),
+                )
+            except PermissionError:
+                state["gap"] = "页面要求登录或订阅，保留原链，请补充获准材料"
+            except (OSError, httpx.HTTPError, TimeoutError):
+                state["gap"] = "网络读取失败，请稍后重试"
+            except (ValueError, HTTPException, AssertionError):
+                state["gap"] = (
+                    "未能确认单篇公开正文，请核对页面格式"
+                    if state["fetchedAt"]
+                    else "页面访问受限或不支持，保留原链"
+                )
+            save()
+        if state.get("pending"):
+            original = digest([receipt, entry, state["sha256"]])
+            data = dict(
+                receipt=original,
+                key=key,
+                version=latest["version"],
+                checkedAt=state["fetchedAt"],
+                sha256=state["sha256"],
+                rows=[state["pending"]],
+                gaps=[],
+                sourceUrl=url,
+            )
+            try:
+                _still_active(ctx, access)
+                write_json(_folder(ctx) / (original + ".json"), dict(data=data, sha256=digest(data)))
+            except OSError:
+                state["gap"] = "原文归档失败，重试将使用已解析的内容"
+            else:
+                state.pop("pending")
+                state.update(stage="已归档", archivedAt=now(), original=original)
+            save()
+    return _restore(ctx, body["code"], receipt, body["revision"])
+
+
 def _project(ctx, record):
     prior = read_json(home(ctx) / "delivery.json").get("events", {})
     history = {
@@ -560,6 +707,18 @@ def _project(ctx, record):
     items = []
     for row in record["rows"]:
         source = _freeze_row(row, record["key"], record["receipt"], record["version"])
+        state = _article_state(_article_path(ctx, record["receipt"], row["id"]))
+        if state.get("original"):
+            article = _read(ctx, record["key"], state["original"])
+            require(article and article["rows"][0]["id"] == row["id"], "原文归档缺失，请核对记录", 409)
+            row = dict(row, **article["rows"][0])
+            source = _freeze_row(row, record["key"], article["receipt"], article["version"])
+        if state:
+            row = dict(
+                row,
+                article={k: v for k, v in state.items() if k not in ("pending", "attempts")},
+                attemptCount=len(state["attempts"]),
+            )
         match = history.get(source["url"])
         status = "candidate" if row["ready"] else "lead"
         if match:
@@ -580,12 +739,14 @@ def command(service, account, body):
         "requestId",
         "confirmed",
     }
+    if body.get("action") == "article":
+        expected.update(("receipt", "entry"))
     require(set(body) == expected and body.get("confirmed") is True, "请先确认本次公开来源操作")
     code, action, rid = body["code"], body["action"], body["requestId"]
     require(
         isinstance(code, str)
         and code in _PRESETS
-        and action in ("enable", "revoke", "check", "readLast")
+        and action in ("enable", "revoke", "check", "readLast", "article")
         and isinstance(rid, str)
         and re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", rid),
         "请选择目录中的公开订阅和操作",
@@ -596,6 +757,9 @@ def command(service, account, body):
         "账号或流程版本发生变化",
         409,
     )
+    if action == "article":
+        with running_writer(service.root):
+            return _article(ctx, body)
     if action == "readLast":
         return _restore(ctx, code, rid, body["revision"])
     path = home(ctx) / "access.json"

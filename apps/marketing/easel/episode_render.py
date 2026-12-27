@@ -1,5 +1,7 @@
 """Frame-quantized local episode rendering. Sources are admitted snapshots."""
 
+from collections import OrderedDict
+from threading import Lock
 import json
 import subprocess
 from hashlib import file_digest
@@ -106,7 +108,64 @@ def overlay(shot, path):
     return bounds
 
 
-def render_shot(shot, sources, output, mask):
+# A bounded process-local cache of normalized, silent frames. Callers must first
+# admit and snapshot every input in the current workspace. No account metadata,
+# caption, soundtrack, or public path is stored here.
+_PICTURES = OrderedDict()
+_CACHE_BYTES = 32 * 1024**2
+_CACHE_LOCK = Lock()
+_FFMPEG = ("ffmpeg", "-nostdin", "-v", "error", "-xerror", "-y")
+
+
+def normalized_picture(shot, source, source_hash, path):
+    key = (source_hash, shot.start, shot.frames, WIDTH, HEIGHT, FPS)
+    with _CACHE_LOCK:
+        data = _PICTURES.get(key)
+        if data is not None:
+            _PICTURES.move_to_end(key)
+    if data is not None:
+        path.write_bytes(data)
+        return
+    # Keep frames lossless between normalization and captioning.
+    run(
+        *_FFMPEG,
+        *FORMATS,
+        "-ss",
+        str(shot.start),
+        "-i",
+        source,
+        "-map",
+        "0:v:0",
+        "-map_metadata",
+        "-1",
+        "-map_chapters",
+        "-1",
+        "-vf",
+        f"setpts=PTS-STARTPTS,fps={FPS},scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase,"
+        f"crop={WIDTH}:{HEIGHT},setsar=1",
+        "-frames:v",
+        str(shot.frames),
+        "-c:v",
+        "libx264",
+        "-preset",
+        "veryfast",
+        "-crf",
+        "0",
+        "-pix_fmt",
+        "yuv420p",
+        path,
+    )
+    if int(probe(path)["video"].get("nb_frames", 0)) != shot.frames:
+        raise HTTPException(422, "片段实际帧数不足，请缩短终点后重试")
+    if path.stat().st_size <= _CACHE_BYTES:
+        data = path.read_bytes()
+        with _CACHE_LOCK:
+            _PICTURES[key] = data
+            while sum(map(len, _PICTURES.values())) > _CACHE_BYTES:
+                _PICTURES.popitem(last=False)
+
+
+def render_shot(shot, sources, output, mask, source_hash, picture=None):
     source = sources[shot.path]
     info = probe(source)
     if (
@@ -114,57 +173,48 @@ def render_shot(shot, sources, output, mask):
         or shot.end > float(info["video"].get("duration", info["duration"])) + 0.001
     ):
         raise HTTPException(422, "高光范围超出原片，请核对起止秒数")
-    args = [
-        "ffmpeg",
-        "-nostdin",
-        "-v",
-        "error",
-        "-xerror",
-        "-y",
-        *FORMATS,
-        "-ss",
-        str(shot.start),
-        "-i",
-        source,
-        "-i",
-        mask,
-    ]
+    if picture:
+        args = [*FORMATS, "-i", picture]
+        video = ["-map", "0:v:0", "-c:v", "copy"]
+    else:
+        normalized = mask.with_name("normalized.mp4")
+        normalized_picture(shot, source, source_hash, normalized)
+        args = [*FORMATS, "-i", normalized, "-i", mask]
+        video = [
+            "-filter_complex",
+            "[0:v][1:v]overlay=0:0[v]",
+            "-map",
+            "[v]",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "veryfast",
+            "-crf",
+            "19",
+            "-pix_fmt",
+            "yuv420p",
+        ]
+    audio = "1:a:0" if picture else "2:a:0"
     if shot.voice:
         voice = sources[shot.voice.path]
         if "audio" not in probe(voice):
             raise HTTPException(422, "配音文件缺少声音轨")
         args += [*FORMATS, "-i", voice]
-        audio = "2:a:0"
     elif shot.sound == "silent" or "audio" not in info:
         args += ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]
-        audio = "2:a:0"
     else:
-        audio = "0:a:0"
-    duration = shot.frames / FPS
-    graph = (
-        f"[0:v:0]setpts=PTS-STARTPTS,fps={FPS},scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase,"
-        f"crop={WIDTH}:{HEIGHT},setsar=1,trim=end_frame={shot.frames}[picture];"
-        "[picture][1:v]overlay=0:0[v];"
-        f"[{audio}]asetpts=PTS-STARTPTS,aresample=48000,apad,atrim=duration={duration}[a]"
-    )
+        args += [*FORMATS, "-ss", str(shot.start), "-i", source]
+    duration = str(shot.frames / FPS)
     run(
+        *_FFMPEG,
         *args,
-        "-filter_complex",
-        graph,
+        *video,
         "-map",
-        "[v]",
-        "-map",
-        "[a]",
+        audio,
+        "-af",
+        f"asetpts=PTS-STARTPTS,aresample=48000,apad,atrim=duration={duration}",
         "-t",
-        str(duration),
-        "-c:v",
-        "libx264",
-        "-pix_fmt",
-        "yuv420p",
-        "-preset",
-        "veryfast",
-        "-crf",
-        "19",
+        duration,
         "-ac",
         "2",
         "-c:a",
@@ -175,36 +225,32 @@ def render_shot(shot, sources, output, mask):
         raise HTTPException(422, "片段实际帧数不足，请缩短终点后重试")
 
 
-def assemble(clips, ready, total):
+def assemble(clips, ready, total, picture=None):
     graph, tracks, args = [], [], []
     for i, (path, frames) in enumerate(clips):
         args += [*FORMATS, "-i", path]
-        graph += [
-            f"[{i}:v]setpts=PTS-STARTPTS[v{i}]",
-            f"[{i}:a]atrim=duration={frames / FPS},asetpts=PTS-STARTPTS[a{i}]",
-        ]
-        tracks.append(f"[v{i}][a{i}]")
-    graph.append("".join(tracks) + f"concat=n={len(clips)}:v=1:a=1[v][a]")
+        if not picture:
+            graph.append(f"[{i}:v]setpts=PTS-STARTPTS[v{i}]")
+            tracks.append(f"[v{i}]")
+        graph.append(f"[{i}:a]atrim=duration={frames / FPS},asetpts=PTS-STARTPTS[a{i}]")
+        tracks.append(f"[a{i}]")
+    if picture:
+        args += [*FORMATS, "-i", picture]
+        video = ["-map", f"{len(clips)}:v:0", "-c:v", "copy"]
+        suffix = "v=0:a=1[a]"
+    else:
+        video = ["-map", "[v]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18"]
+        suffix = "v=1:a=1[v][a]"
+    graph.append("".join(tracks) + f"concat=n={len(clips)}:{suffix}")
     movie = ready / "episode.mp4"
     run(
-        "ffmpeg",
-        "-nostdin",
-        "-v",
-        "error",
-        "-xerror",
+        *_FFMPEG,
         *args,
         "-filter_complex",
         ";".join(graph),
-        "-map",
-        "[v]",
+        *video,
         "-map",
         "[a]",
-        "-c:v",
-        "libx264",
-        "-preset",
-        "veryfast",
-        "-crf",
-        "18",
         "-c:a",
         "aac",
         "-movflags",
@@ -229,11 +275,7 @@ def assemble(clips, ready, total):
         "-xerror",
         "-i",
         movie,
-        "-map",
-        "0:v",
-        "-frames:v",
-        "1",
-        ready / "cover.jpg",
+        *([] if picture else ["-map", "0:v", "-frames:v", "1", ready / "cover.jpg"]),
         "-map",
         "0:a",
         "-c:a",

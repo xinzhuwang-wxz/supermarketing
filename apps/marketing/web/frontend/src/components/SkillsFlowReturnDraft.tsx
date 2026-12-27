@@ -8,7 +8,7 @@ import { SummaryFields } from './SkillsFlowArtwork'
 import { CitationPicker } from './SkillsFlowCitations'
 
 export type ReturnRef = { run: Run; receipt: string; event: string; sources: Fields[] }
-type Picture = { sha256: string; caption: string; purpose: string; position: number; source: string | {label?: string}; license: string }
+type Picture = { sha256: string; caption: string; purpose: string; position: number; source: string | { label?: string }; license: string }
 
 export function ReturnSource({ value, number, full = false }: { value: unknown; number: number; full?: boolean }) {
   const source = publicSource(value)
@@ -68,14 +68,16 @@ function ReturnImage({ image, url, sourceNumber }: { image: Picture; url: string
 }
 
 export function ReturnImages({ record, review, revision }: {
-  record: ReturnRef; review: Fields; revision: number
+  record: ReturnRef
+  review: Fields
+  revision: number
 }) {
   const { run, receipt, event } = record
   const digest = (review.generationReport as Fields | undefined)?.digest
   const images = review.verifiedImages as Picture[] | undefined
   if (typeof digest !== 'string' || !Array.isArray(images)) return null
   const base = location.pathname.replace(/\/index\.html$/, '').replace(/\/$/, '')
-  return images.map(image => {
+  return images.map((image) => {
     const query = new URLSearchParams({ accountId: run.accountId, runId: run.id, flowId: run.flowId, version: String(run.version),
       waitId: run.waitId, editorialRef: receipt, event, revision: String(revision), digest, sha256: image.sha256 })
     const sourceNumber = record.sources.findIndex(source => source.url === image.source) + 1
@@ -86,7 +88,11 @@ export function ReturnImages({ record, review, revision }: {
 
 const split = (body: string) => body.split(/\r?\n(?:[ \t]*\r?\n)+/)
 export function ReturnDraft({ storage, draft, story, busy, repair }: {
-  storage: DraftKey; draft: Fields; story: Fields; busy: boolean; repair: (data: Fields) => void
+  storage: DraftKey
+  draft: Fields
+  story: Fields
+  busy: boolean
+  repair: (data: Fields) => void
 }) {
   const [prior] = useState(() => readArticle(storage))
   const [editing, setEditing] = useState(!!prior)
@@ -132,7 +138,7 @@ export function ReturnDraft({ storage, draft, story, busy, repair }: {
     {editing && <div className="sf-fields">
       <p>只修改本地副本。原审校和配图记录保留在上方。</p>
       <label>修订标题<input value={title} maxLength={1000} onChange={e => change({ ...fields, titleRefs: [] }, e.target.value)} /></label>
-      <label>修订正文<textarea rows={10} value={body} onChange={e => {
+      <label>修订正文<textarea rows={10} value={body} onChange={(e) => {
         const text = e.target.value
         const refs = split(text).map((part, i) => part === paragraphs[i] ? chosen.refs[i] : [])
         change({ ...fields, refs }, title, text)

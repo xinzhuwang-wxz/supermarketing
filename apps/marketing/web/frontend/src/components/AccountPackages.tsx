@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { PLATFORMS } from '../lib/publicationPlatforms'
-import { ApiError, onAccountBindingChange, onAccountSelectionChange, request } from '../lib/api'
+import { ApiError, notifyAccountDirectoryChange, onAccountBindingChange, onAccountSelectionChange, request } from '../lib/api'
 import { accountLabel as displayAccount, accountPrefix } from './workspaceNavigation'
 import { PlatformMark } from './AccountDirectory'
 import { IconChevron, IconRefresh } from './icons'
 import { pendingCommandKey, readPendingCommand, storePendingCommand } from '../lib/pendingCommand'
+import PackageTrial from './PackageTrial'
 import AccountProduct from './AccountProduct'
 import ProductReferences from './ProductReferences'
-import { productLabel, readRef, type Product } from '../lib/accountOverview'
+import { productLabel, readRef, type Product, type Overview } from '../lib/accountOverview'
 import NodeContext from './NodeContext'
 import PackageRequirements from './PackageRequirements'
 import { describeRequirements, requirementIssue, type Requirement, type Readiness } from '../lib/generationContract'
@@ -24,7 +25,13 @@ const labels = {
   skills: '技能', preferences: '偏好', delivery: '交付政策', limit: '交付上限', measurement: '度量窗口',
 }
 type Fields = Record<keyof typeof labels, string>
-type Account = { accountId: string; displayName: string; platform: string; bindingGeneration: number }
+type Account = {
+  overview?: Overview
+  accountId: string
+  displayName: string
+  platform: string
+  bindingGeneration: number
+}
 type Version = {
   accountId?: string
   version: number
@@ -80,7 +87,7 @@ const prompts: Fields = {
   homepage:'平台账号主页地址', product:'', productUse:'适合哪些栏目、内容类型与销售场景？',
   visual:'构图、配色、字重与镜头要求', voice:'语速、语气、音色与停顿',
   deliveryMode:'', deliveryScope:'内容类型、复核人员、允许的交付时段', handoff:'例如，身份变化或超出费用时转人工',
-  feedbackMode:'', reconcile:'例如，发布后每天核对一次，单周预算 10 元', reminder:'例如，48 小时缺少回执时提醒运营',
+  feedbackMode:'', reconcile:'例如，发布后每天核对一次，单周预算 10 元', reminder:'例如，48 小时未收到平台结果时提醒运营',
   goal:'例如，每月用四篇入门教程解答读者的高频问题',
   audience:'希望触达哪些人？他们已了解什么，还缺少什么？',
   rules:'正文结构、配图方式和平台格式',
@@ -186,6 +193,12 @@ export default function AccountPackages({ onState, deliveryRequested = false }: 
         setRequirements(draft.requirements)
         setStatus('已恢复本页未保存的修改，请核对所选版本和生效版')
       } else show(data, preferred ?? data.active)
+      const live = data.versions.find(item => item.version === data.active)
+      if (live) {
+        const { positioning, brand, group, deliveryMode } = live.fields
+        const overview = { version: live.version, positioning, brand, group, deliveryMode }
+        setAccounts(list => list.map(item => item.accountId === id ? { ...item, overview } : item))
+      }
       setBatches(plans)
     }
   }
@@ -211,7 +224,7 @@ export default function AccountPackages({ onState, deliveryRequested = false }: 
       setAccounts([])
       setFailed(false)
       setPack(null); setFields(null); setBatches([]); setTargets([]); setFact(''); setBatchValue('')
-      request<{ accounts: Account[]; active: string | null }>(base).then((data) => {
+      request<{ accounts: Account[]; active: string | null }>(base + '?overview=true').then((data) => {
         if (!current || seq !== sequence.current) return
         setOtherDrafts([...drafts.current.keys()])
         setAccounts(data.accounts)
@@ -274,6 +287,7 @@ export default function AccountPackages({ onState, deliveryRequested = false }: 
       if (error instanceof ApiError && error.status < 500) forget()
       throw error
     }
+    if (action === 'activate') notifyAccountDirectoryChange(key)
     if (started !== sequence.current) {
       forget()
       return
@@ -330,7 +344,7 @@ export default function AccountPackages({ onState, deliveryRequested = false }: 
   function findAccounts(query:string) {
     const terms=query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean)
     return accounts.filter(account=>terms.every(term=>
-      [account.displayName, account.platform, platformName(account.platform),
+      [account.displayName, account.platform, platformName(account.platform), account.overview?.positioning || "",
         account.accountId].some(value => value.toLocaleLowerCase().includes(term))))
   }
   const choices = findAccounts(chooserSearch)
@@ -342,7 +356,13 @@ export default function AccountPackages({ onState, deliveryRequested = false }: 
   const visibleTargets = accounts.filter(account => selectedTargets.has(account.accountId) || matchingIds.has(account.accountId))
   const accountLabel = (id: string) => {
     const a = accountsById.get(id)
-    return a ? displayAccount(a.displayName, platformName(a.platform), (counts.get(identity(a)) ?? 0) > 1 ? accountPrefix(accounts,id) : '') : '账号 ' + id.slice(0,8)
+    if (!a) return '原账号暂不可用，请刷新后核对'
+    const summary = (item: Account) => item.overview?.positioning ||
+      [item.overview?.brand, item.overview?.group].filter(Boolean).join(' · ')
+    const hint = summary(a)
+    const duplicate = (counts.get(identity(a)) ?? 0) > 1
+    const unique = hint && !accounts.some(b => b.accountId !== id && identity(a) === identity(b) && summary(b) === hint)
+    return displayAccount(a.displayName, platformName(a.platform), duplicate ? unique ? hint : accountPrefix(accounts, id) : '')
   }
   function changeTab(next: number) {
     setTab(next)
@@ -407,7 +427,7 @@ export default function AccountPackages({ onState, deliveryRequested = false }: 
             </div>
           </div>
           {(chooser || !pack) && <section className="pack-panel" aria-label="账号包归属">
-            <label>搜索账号包<input type="search" autoFocus value={chooserSearch} placeholder="账号名称、平台或 ID"
+            <label>搜索账号包<input type="search" autoFocus value={chooserSearch} placeholder="账号名称、定位或平台"
               onKeyDown={(e)=>{
                 if(e.nativeEvent.isComposing)return
                 if(e.key==='Escape'&&!chooserSearch&&pack)setChooser(false)
@@ -479,7 +499,7 @@ export default function AccountPackages({ onState, deliveryRequested = false }: 
                   <h2 className="sm-section-title">{group.name}</h2>
                   {index === 0 && <p>运营目标仅用于本号长期规划。每轮活动的目标在选题库单独设定。</p>}
                   {index === 1 && <p>用真实素材说明本号偏好。
-                    <button type="button" className="sm-btn" onClick={()=>changeTab(styleTab)}>标注多模态正反例</button>
+                    <button type="button" className="sm-btn" onClick={()=>changeTab(styleTab)}>标注素材正反例</button>
                   </p>}
                   {index === 2 && <p>交付与反馈分别设置。保存偏好不会绑定身份、授予权限或启动任务。操作时仍需核对当前授权与审批。</p>}
                   {index === 3 && <p>品牌、分组和内容定位会显示在工作区账号目录。账号主页只用于识别。</p>}
@@ -524,6 +544,7 @@ export default function AccountPackages({ onState, deliveryRequested = false }: 
                   {edited && <p>对比包含未保存的修改。</p>}
                   {!edited && version === pack.active && activeProduct?.productId && activeProduct.catalogVersion &&
                   <ProductReferences account={pack.accountId} product={activeProduct.productId} revision={String(pack.revision)}/>}
+                  {!edited && version > 0 && <PackageTrial key={pack.accountId + ':' + version} account={pack.accountId} version={version} />}
                   {styleChanged && <>
                     <h3>风格参考与正反例</h3>
                     <div className="pack-diff">
@@ -581,7 +602,7 @@ export default function AccountPackages({ onState, deliveryRequested = false }: 
                   {pack.facts.map(f => <p key={f.id}>{f.text}</p>)}
                   <label>品牌事实 <input maxLength={4000} value={fact} onChange={e => setFact(e.target.value)}/></label>
                   <fieldset><legend>共享及批量操作目标（已选 {targets.length}）</legend>
-                    <input type="search" aria-label="搜索共享及批量账号" value={accountSearch} placeholder="名称、平台或 ID"
+                    <input type="search" aria-label="搜索共享及批量账号" value={accountSearch} placeholder="名称、定位或平台"
                       onChange={event=>setAccountSearch(event.target.value)}/>
                     {search && <button type="button" className="sm-btn"
                       disabled={!unselectedMatches.length || exceedsBatchLimit}
@@ -596,14 +617,19 @@ export default function AccountPackages({ onState, deliveryRequested = false }: 
                   </fieldset>
                   <button className="sm-btn" disabled={!fact.trim()} onClick={() => run(() => write('share',{ targets,value:fact },'共享事实已保存'))}>保存并授权读取</button>
                   <h3>批量编辑</h3>
-                  <p>选中两个及以上账号后，先冻结目标，再逐号生成候选。每个候选需在对应账号对比并启用。</p>
+                  <p>选中两个及以上账号后，先锁定所选账号及版本，再分别生成候选。每个候选需在对应账号对比并启用。</p>
                   <label>修改字段 <select value={batchField} onChange={e => setBatchField(e.target.value as keyof Fields)}>{keys.filter(k=>k !== 'product' && !(k in modes) && (k !== 'goal' || pack.goalEditable)).map(k => <option key={k} value={k}>{labels[k]}</option>)}</select></label>{' '}
                   <label>批量新值 <input value={batchValue} maxLength={4000} onChange={e => setBatchValue(e.target.value)}/></label>{' '}
-                  <button className="sm-btn" disabled={targets.length<2} onClick={() => run(() => write('freeze',{ targets,field:batchField,value:batchValue },'逐号前版已冻结'))}>冻结逐号目标</button>
+                  <button className="sm-btn" disabled={targets.length<2}
+                    onClick={() => run(() => write('freeze',{ targets,field:batchField,value:batchValue },'已锁定各账号的当前版本'))}>
+                    锁定账号与版本</button>
                   {batches.map(b => <div key={b.batch}>
                     <p>{labels[b.field]} → {b.value}</p>
-                    {b.items.map(i => <p key={i.account}>{accountLabel(i.account)} · 冻结时 v{i.initial_parent}（修订 {i.initial_revision}） · 执行前版 v{i.parent}（修订 {i.revision}） · {i.state==='saved' ? '已保存候选 v'+i.version : i.state==='conflict' ? '前版冲突' : '待执行'}{' '}
-                      {i.state==='conflict' && <button className="sm-btn" onClick={() => run(() => write('rebase',{ batch:b.batch,target:i.account },'已为冲突项重新冻结前版'))}>重新冻结此账号</button>}
+                    {b.items.map(i => <p key={i.account}>{accountLabel(i.account)} · 最初 v{i.initial_parent} · 本次基于 v{i.parent} ·
+                      {i.state==='saved' ? '已保存候选 v'+i.version : i.state==='conflict' ? '版本冲突' : '待执行'}{' '}
+                      {i.state==='conflict' && <button className="sm-btn" disabled={!accountsById.has(i.account)}
+                        onClick={() => run(() => write('rebase',{ batch:b.batch,target:i.account },'已更新冲突账号的版本'))}>
+                        按最新版本重新锁定</button>}
                     </p>)}
                     <button className="sm-btn" disabled={!b.items.some(i => i.state==='pending')} onClick={() => run(() => write('apply',{ batch:b.batch },'已逐号处理批次'))}>执行待处理项</button>
                   </div>)}

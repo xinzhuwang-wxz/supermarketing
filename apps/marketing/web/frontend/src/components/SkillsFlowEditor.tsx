@@ -14,24 +14,24 @@ import { Artwork, Suggestions, SummaryFields } from './SkillsFlowArtwork'
 import './SkillsFlowEditor.css'
 
 type Draft = Fields & { title:string; paragraphs:string[]; titleRefs?:number[]; refs?:number[][]; sourceNotes?:string[] }
-type Review = { reason?:string; pace?:string; issues?:(string|{where?:string;reason?:string})[] }
+type Review = { reason?:string; pace?:string; issues?:(string|{ where?:string;reason?:string })[] }
 type Row = GenerationResult & {
   sourceFooter?:string
-  verifiedImages?:{sha256:string;caption:string;position:number;source:string|{id:string;label?:string};license:string}[]
+  verifiedImages?:{ sha256:string;caption:string;position:number;source:string|{ id:string;label?:string };license:string }[]
   draft:Draft
   reviewDigest:string
-  story:Fields & {sources:Fields[]}
-  history:{draft:Draft;review:Review;editorialEdit?:{action:string}}[]
+  story:Fields & { sources:Fields[] }
+  history:{ draft:Draft;review:Review;editorialEdit?:{ action:string } }[]
 }
 
 const parts=(body:string)=>body.split(/\r?\n(?:[ \t]*\r?\n)+/)
-const originalFields=(row:Row)=>({summary:row.draft.summary,visual_review:row.draft.visual_review,
-  chart:row.story.chart,images:row.story.images,...citations(row.draft,row.draft.paragraphs)})
-type CheckedReport=GenerationReport & {generationReviewHistory?:GenerationReview[]}
+const originalFields=(row:Row)=>({ summary:row.draft.summary,visual_review:row.draft.visual_review,
+  chart:row.story.chart,images:row.story.images,...citations(row.draft,row.draft.paragraphs) })
+type CheckedReport=GenerationReport & { generationReviewHistory?:GenerationReview[] }
 
-function Evidence({row}:{row:Row}) {
+function Evidence({ row }:{ row:Row }) {
   const [feedback,setFeedback]=useState('')
-  const {draft,story}=row
+  const { draft,story }=row
   const used = new Set([...(draft.titleRefs||[]),...(draft.refs||[]).flat()])
   const links = new Map<string,string>()
   for (const [i,source] of story.sources.entries()) {
@@ -66,7 +66,7 @@ function Evidence({row}:{row:Row}) {
   </>
 }
 
-function Verdict({review}:{review:Review}) {
+function Verdict({ review }:{ review:Review }) {
   return <>
     <p>{scalarText(review.reason)}</p>
     {review.issues?.map((issue,i)=><p key={i}>{typeof issue==='string' ? issue :
@@ -75,10 +75,17 @@ function Verdict({review}:{review:Review}) {
   </>
 }
 
-function Article({row,waiting,run,busy,submit,returned,editing,edit,remaining,mark}:{
+function Article({ row,waiting,run,busy,submit,returned,editing,edit,remaining,mark }:{
   mark:(id:string,decision?:GenerationReview)=>void
-  row:Row; waiting:Step; run:Run; submit:Submit; busy:boolean; returned:boolean
-  editing:string; edit:(id:string)=>void; remaining:number|null
+  row:Row
+  waiting:Step
+  run:Run
+  submit:Submit
+  busy:boolean
+  returned:boolean
+  editing:string
+  edit:(id:string)=>void
+  remaining:number|null
 }) {
   const owner=useContext(FlowDraftScope)
   const key=useMemo(()=>owner && articleKey(owner,run.flowId,run.version,run.id,waiting.waitId!,row.reviewDigest),
@@ -104,20 +111,20 @@ function Article({row,waiting,run,busy,submit,returned,editing,edit,remaining,ma
     if (previousEdit.current===active) return
     previousEdit.current=active
     const target=active ? bodyField.current : editButton.current
-    target?.focus({preventScroll:true})
-    target?.scrollIntoView({block:'center'})
+    target?.focus({ preventScroll:true })
+    target?.scrollIntoView({ block:'center' })
   },[active])
   const changed=JSON.stringify(supplements)!==JSON.stringify(original) || title!==row.draft.title || body!==row.draft.paragraphs.join('\n\n')
-  const copy=useMemo(()=>changed || note ? {title,body,note,supplements} : undefined,
+  const copy=useMemo(()=>changed || note ? { title,body,note,supplements } : undefined,
     [changed,title,body,note,supplements])
   const memoryOnly=useFlowDraft(key ?? undefined,copy)
   const allowed=remaining===null || remaining>=1
-  const params=useMemo(()=>({runId:run.id,waitId:waiting.waitId!,baseDigest:row.reviewDigest}),
+  const params=useMemo(()=>({ runId:run.id,waitId:waiting.waitId!,baseDigest:row.reviewDigest }),
     [run.id,waiting.waitId,row.reviewDigest])
-  const query={...params,accountId:run.accountId}
+  const query={ ...params,accountId:run.accountId }
   const fetchReport=useCallback((review?:GenerationReview,signal?:AbortSignal)=>
     request<CheckedReport>('/api/skills-flow/editorial/check?accountId='+encodeURIComponent(run.accountId),{
-      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...params,review}),signal,
+      method:'POST',headers:{ 'Content-Type':'application/json' },body:JSON.stringify({ ...params,review }),signal,
     }),[params,run.accountId])
   const applyReport=useCallback((result:CheckedReport)=>{
     checked(result)
@@ -135,9 +142,9 @@ function Article({row,waiting,run,busy,submit,returned,editing,edit,remaining,ma
   useEffect(()=>{
     if(!hasReport) return
     const controller=new AbortController()
-    fetchReport(undefined,controller.signal).then(result=>{
+    fetchReport(undefined,controller.signal).then((result)=>{
       if(!controller.signal.aborted) applyReport(result)
-    }).catch(e=>{
+    }).catch((e)=>{
       if(!controller.signal.aborted) setRestoreError('读取本版人工审校记录失败。'+e.message)
     }).finally(()=>{if(!controller.signal.aborted) setReading(false)})
     return ()=>controller.abort()
@@ -146,12 +153,13 @@ function Article({row,waiting,run,busy,submit,returned,editing,edit,remaining,ma
     const warning=remaining===null ? '仅重新独审这篇修订稿。' :
       '将向方舟发送这篇修订稿和原有材料，最多调用 1 次模型，按实际用量计费。'
     if (!window.confirm(warning+'保留原稿和手改，复审后仍需人工确认。继续吗？')) return
-    const extra=report ? {summary:supplements.summary,visualReview:supplements.visual_review,chart:supplements.chart ?? null,images:supplements.images} : {}
-    void submit('reviseEditorial',{...params,...extra,title,paragraphs,...chosen,confirmed:true})
+    const extra=report ? { summary:supplements.summary,visualReview:supplements.visual_review,chart:supplements.chart ?? null,
+      images:supplements.images } : {}
+    void submit('reviseEditorial',{ ...params,...extra,title,paragraphs,...chosen,confirmed:true })
   }
   function decline() {
     if (!window.confirm('将此稿退回修改？本次不调用模型，旧确认立即失效。')) return
-    void submit('returnEditorial',{...params,reason:note})
+    void submit('returnEditorial',{ ...params,reason:note })
   }
   return <article className="sf-story sf-editorial">
     <small>{returned || report?.reviewState==='rework' ? '待修改' : '待编辑确认'} · 第 {row.history.length} 版</small>
@@ -168,16 +176,17 @@ function Article({row,waiting,run,busy,submit,returned,editing,edit,remaining,ma
         {paragraphs.map((p,i)=><p key={i}>{p}</p>)}
       </div>}
       <div className="sf-edit-fields">
-        <label>标题<textarea disabled={busy} rows={2} value={title} onChange={e=>{changeTitle(e.target.value);update({...supplements,titleRefs:[]})}}/></label>
-        <label>正文<textarea ref={bodyField} disabled={busy} rows={14} value={body} onChange={e=>{
+        <label>标题<textarea disabled={busy} rows={2} value={title}
+          onChange={(e)=>{changeTitle(e.target.value);update({ ...supplements,titleRefs:[] })}}/></label>
+        <label>正文<textarea ref={bodyField} disabled={busy} rows={14} value={body} onChange={(e)=>{
           changeBody(e.target.value)
-          update({...supplements,refs:parts(e.target.value).map((p,i)=>p===paragraphs[i]?chosen.refs[i]:[])})
+          update({ ...supplements,refs:parts(e.target.value).map((p,i)=>p===paragraphs[i]?chosen.refs[i]:[]) })
         }}/></label>
         <small>段落之间留一行空白。只复审本篇，不会自动改写。</small>
         <CitationPicker draft={supplements} paragraphs={paragraphs} sources={row.story.sources} update={update} disabled={busy}/>
         {report && <>
           <SummaryFields draft={supplements} update={update}/>
-          <EditorialChart story={{...supplements,sources:row.story.sources}} update={next=>update({...supplements,chart:next.chart})}/>
+          <EditorialChart story={{ ...supplements,sources:row.story.sources }} update={next=>update({ ...supplements,chart:next.chart })}/>
           <Artwork story={supplements} update={update}/>
         </>}
         <div className="sf-row">
@@ -197,14 +206,14 @@ function Article({row,waiting,run,busy,submit,returned,editing,edit,remaining,ma
       <h4>{row.draft.title}</h4>
       {row.draft.paragraphs.map((text,i)=><div key={i} className="sf-article-paragraph">
         <p>{text}</p>
-        {row.verifiedImages?.filter(image=>image.position===i+1).map(image=><figure key={image.sha256} style={{margin:0}}>
-          <img src={'/api/skills-flow/editorial/image?'+new URLSearchParams({...query,sha256:image.sha256})}
-            style={{maxWidth:'100%'}} alt={image.caption}/>
+        {row.verifiedImages?.filter(image=>image.position===i+1).map(image=><figure key={image.sha256} style={{ margin:0 }}>
+          <img src={'/api/skills-flow/editorial/image?'+new URLSearchParams({ ...query,sha256:image.sha256 })}
+            style={{ maxWidth:'100%' }} alt={image.caption}/>
           <figcaption>{image.caption}</figcaption>
           <small>{typeof image.source==='string'?image.source:image.source.label || image.source.id} · {image.license}</small>
         </figure>)}
       </div>)}
-      {row.sourceFooter && <p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{row.sourceFooter}</p>}
+      {row.sourceFooter && <p style={{ whiteSpace:'pre-wrap',overflowWrap:'anywhere' }}>{row.sourceFooter}</p>}
       <Suggestions draft={row.draft}/>
       {run.source==='ui' && <div className="sf-row">
         <button type="button" className="btn btn-sm" ref={editButton} disabled={busy || !!editing} onClick={()=>edit(row.reviewDigest)}>修改本篇</button>
@@ -234,21 +243,28 @@ function Article({row,waiting,run,busy,submit,returned,editing,edit,remaining,ma
   </article>
 }
 
-export default function SkillsFlowEditor({run,waiting,busy,submit}:{
-  run:Run; waiting:Step; busy:boolean; submit:Submit
+export default function SkillsFlowEditor({ run,waiting,busy,submit }:{
+  run:Run
+  waiting:Step
+  busy:boolean
+  submit:Submit
 }) {
   const owner=useContext(FlowDraftScope)
-  const packet=waiting.inputs.editorial as {providerBilling?:{admitted:number;callLimit:number}; approved:Row[]; needsRevision?:Row[]}
+  const packet=waiting.inputs.editorial as { providerBilling?:{ admitted:number;callLimit:number }; approved:Row[]; needsRevision?:Row[] }
   const budget=packet.providerBilling
   const remaining=budget ? Math.max(0,budget.callLimit-budget.admitted) : null
   const [decisions,record]=useState<Record<string,GenerationReview|undefined>>({})
-  const mark=useCallback((id:string,decision?:GenerationReview)=>record(items=>({...items,[id]:decision})),[])
+  const mark=useCallback((id:string,decision?:GenerationReview)=>record(items=>({ ...items,[id]:decision })),[])
   const missing=packet.approved.some(r=>r.generationReport && !decisions[r.reviewDigest])
-  const blocked=!!packet.needsRevision?.length || missing
+  const held=packet.needsRevision?.length ?? 0
+  const blocked=!packet.approved.length || missing
+  const action=held ? '仅交合格稿 · '+packet.approved.length+' 篇' : '确认送入稿库'
+  const prompt=held ? '只将已核对的 '+packet.approved.length+' 篇送入稿库待审并结束本轮？另 '+held+' 篇退修稿保留在本轮记录，可带回另开一轮修改。'
+    : '确认将本版稿件送入稿件工作室待审？'
   const rows=[...(packet.needsRevision || []),...packet.approved]
   const [editing,edit]=useState(()=>{
     if(!owner || !waiting.waitId) return ''
-    return rows.find(row=>{
+    return rows.find((row)=>{
       const prior=readArticle(articleKey(owner,run.flowId,run.version,run.id,waiting.waitId!,row.reviewDigest))
       return prior && (prior.title!==row.draft.title || prior.body!==row.draft.paragraphs.join('\n\n') ||
         !!prior.supplements && JSON.stringify(prior.supplements)!==JSON.stringify(originalFields(row)))
@@ -257,20 +273,22 @@ export default function SkillsFlowEditor({run,waiting,busy,submit}:{
   const [older]=useState(()=>owner && drafts(owner,'article').find(item=>item.key.flowId===run.flowId &&
     item.key.runId===run.id && item.key.waitId!==waiting.waitId))
   if(!owner || owner.accountId!==run.accountId ||
-    (run as Run & {bindingGeneration?:number|null}).bindingGeneration!==owner.generation)
+    (run as Run & { bindingGeneration?:number|null }).bindingGeneration!==owner.generation)
     return <p role="alert">原运行的账号绑定已变化，保留历史，暂停修改和确认。</p>
   return <section className="sf-audit">
     <h3>{packet.needsRevision?.length ? '有稿件需要修改' : missing ? '请核对本版图文' : '确认待交稿件'}</h3>
     <p>确认后送入稿件工作室待审，不自动发布。</p>
     {older && <details><summary>另一窗口已更新审校版本，查看本标签页旧手改</summary>
       <p>旧稿仅供对照，不会提交至本版。</p>
-      <h4>{older.data.title}</h4><p style={{whiteSpace:'pre-wrap'}}>{older.data.body}</p>
+      <h4>{older.data.title}</h4><p style={{ whiteSpace:'pre-wrap' }}>{older.data.body}</p>
       {older.data.note && <p>{older.data.note}</p>}
     </details>}
     {budget && <p>本轮已用 {budget.admitted} / {budget.callLimit} 次，剩余 {remaining} 次。单篇复审最多调用一次，按实际账单核对。</p>}
     {rows.map((row,i)=><Article key={row.reviewDigest} returned={i < (packet.needsRevision?.length || 0)}
-      {...{row,waiting,run,busy,submit,editing,edit,remaining,mark}}/>)}
+      {...{ row,waiting,run,busy,submit,editing,edit,remaining,mark }}/>)}
     <button className="btn btn-sm btn-primary" disabled={busy || blocked || !!editing}
-      onClick={()=>{if (window.confirm('确认将本版稿件送入稿件工作室待审？')) void submit('confirm',{runId:run.id,waitId:run.waitId,editorialReviews:decisions})}}>确认送入稿库</button>
+      onClick={()=>{if (window.confirm(prompt)) void submit('confirm',{
+        runId:run.id,waitId:run.waitId,editorialReviews:decisions,...(held ? { approvedOnly:true } : {}),
+      })}}>{action}</button>
   </section>
 }

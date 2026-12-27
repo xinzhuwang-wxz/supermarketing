@@ -196,7 +196,7 @@
 @container (max-width: 600px) {
   .il .il-tabs { column-gap: 16px; }
   .il .il-tab, .il .il-switch button, .il .il-check { min-height: 42px; }
-  .il .il-scope { grid-template-columns: minmax(0,1fr) minmax(0,126px); gap: 8px; }
+  .il .il-scope { grid-template-columns: minmax(0,1fr) minmax(0,156px); gap: 8px; }
   .il .il-scope .proto-label { font-size: 13px; }
   .il .il-stats > div + div { padding-left: 8px; }
   .il-main .il-permission, .il-timeline li { grid-template-columns: minmax(0,1fr); gap: 4px; }
@@ -219,4 +219,47 @@
   .il .il-body { gap: 12px; }
   .il .il-body > header { gap: 8px; }
   .il .il-body > header > div { gap: 2px; overflow: hidden; }
+}
+
+.il-main .il-start { display: grid; gap: 8px; padding: 18px 0; border-top: 1px solid var(--border); }
+.il-main .il-start .il-row { margin-top: 4px; }
+.il-main .il-decision { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px; margin: 0; }
+.il-main .il-decision > div { border-top: 1px solid var(--border); padding-block: 14px; }
+.il-main .il-decision dt { font-weight: 500; }
+.il-main .il-decision dd { font-weight: 400; margin: 6px 0 0; color: var(--text-secondary); font-size: 14px; }
+.il .il-rules { margin-block: 0; padding-inline-start: 20px; font-size: 14px; color: var(--text-secondary); }
+.il .il-rules li { padding: 4px 0 4px 2px; }
+.il-main .il-record .il-manage { margin: 0 0 4px; }
+.il-main .il-record .il-manage > summary {
+  display: inline-flex; align-items: center; min-height: 38px; padding: 7px 12px;
+  border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface);
+}
+.il-main .il-manage[open] > form { margin-top: 14px; padding-top: 8px; }
+.il .il-track { height: 4px; margin-top: 6px; background: var(--surface-2); border-radius: 3px; }
+.il .il-track > div { height: 100%; border-radius: inherit; background: var(--text-tertiary); }
+.il .il-track > div[data-current=true] { background: var(--accent-end); }
+.il .il-main table + .il-row { margin-top: 10px; }
+.il .il-main .il-gates { margin-block: 0; }
+.il .il-main .il-record > .il-row:first-child { gap: 6px 12px; align-items: baseline; }
+.il .il-main .il-record > .il-row:first-child h3 { font-size: 18px; }
+.il .il-main .il-record .il-hypothesis { max-width: 72ch; line-height: 1.7; }
+.il .il-main .il-credit { gap: 4px 18px; }
+.il .il-main .il-linked { padding-block: 10px; border-block-end: none; }
+.il .il-main .il-linked > a { padding-block: 5px; }
+.il .il-main .il-permission .il-row { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.il .il-main .il-permission .il-check:has(input:disabled) { color: var(--text-tertiary); }
+.il .il-blind .il-sides > fieldset { padding-top: 12px; border-top: 1px solid var(--border); }
+.il .il-main details.il-blind > summary { color: var(--accent-end); font-weight: 500; }
+.il .il-main details.il-blind[open] > summary { border-bottom: 1px solid var(--border); }
+@container (max-width: 620px) {
+  .il-main .il-decision { grid-template-columns: minmax(0,1fr); gap: 4px; }
+  .il .il-main .il-record > .il-row:first-child > span:last-child { flex-basis: 100%; }
+  .il .il-main .il-record .il-manage > summary { min-height: 44px; }
+  .il .il-main .il-record .il-manage .sm-btn { flex: 1; min-height: 44px; }
+  .il .il-main .il-stack > .sm-btn:only-of-type { min-height: 44px; }
+  .il .il-main .il-stack .il-grid .sm-field { min-height: 42px; }
+  .il .il-main .il-compact { min-width: 0; }
+}
+@container (max-width: 344px) {
+  .il .il-scope { grid-template-columns: minmax(0,1fr); }
 }

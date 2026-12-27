@@ -10,7 +10,7 @@ from uuid import uuid4
 from fastapi import HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from .manual_deliveries import Deliveries
+from .manual_deliveries import Deliveries, specific_work_link
 
 
 def enabled(directory):
@@ -69,6 +69,66 @@ def digest(value):
     return sha256(value.encode()).hexdigest()
 
 
+def publication_evidence(store, sample, row, delivery, window_start):
+    """Keep the provider acceptance intact. Only an independent, scoped read proves publication."""
+    operation = row["operationId"]
+    with store.channel.db() as db:
+        db.execute("""CREATE TABLE IF NOT EXISTS rehearsal_publication(
+                     operation TEXT PRIMARY KEY, evidence TEXT NOT NULL)""")
+        previous = db.execute(
+            "SELECT evidence FROM rehearsal_publication WHERE operation=?", (operation,)
+        ).fetchone()
+        proof = sample.get("publication")
+        if previous:
+            saved = json.loads(previous[0])
+            if proof is None or proof == "pending":
+                proof = saved
+            elif proof != saved:
+                raise HTTPException(409, "公开回执与原记录冲突，请核对原操作")
+        if proof is None and "publication" not in sample:
+            # Preserve independent, legacy handoff samples. A platform edit requires a final readback.
+            if row["state"] == "accepted" and delivery and any(
+                event.get("platformChanges") for event in delivery["events"]
+            ):
+                return {}
+            return None
+        if row["state"] != "accepted" or row["action"] != "submit" or row["mode"] != "simulation":
+            raise HTTPException(409, "只有原模拟受理操作可核查后续公开")
+        if proof == "pending":
+            return {}
+        expected = {
+            "operationId": operation, "requestId": row["requestId"], "mode": "simulation",
+            "channelReceiptId": row["receipt"]["channelReceiptId"], "effect": "published",
+            "reviewId": row["reviewId"], "workLink": sample.get("workLink"),
+            "versionId": row["versionId"], "accountId": row["accountId"], "generation": row["generation"],
+            "subject": row["subject"], "platform": row["platform"],
+        }
+        if (not delivery or not isinstance(proof, dict) or type(proof.get("generation")) is not int
+                or any(proof.get(k) != v for k, v in expected.items())
+                or proof.get("deliveryId") != delivery["deliveryId"]
+                or specific_work_link(row["platform"], delivery["workLink"]) != proof["workLink"]):
+            raise HTTPException(409, "公开回执与原请求、版本或交接链接不符")
+        original = next((f["sha256"] for f in delivery["files"] if f["key"] == "body"), None)
+        if (not original or proof.get("originalSha256") != original
+                or not isinstance(proof.get("finalBody"), str) or not proof["finalBody"].strip()
+                or set(proof) != {*expected, "deliveryId", "publishedAt", "changes", "originalSha256", "finalBody"}):
+            raise HTTPException(409, "平台最终稿或原文摘要不符")
+        changes = [e["platformChanges"] for e in delivery["events"] if e.get("platformChanges")]
+        if (not changes or proof.get("changes") not in changes
+                or not previous and proof["changes"] != changes[-1]):
+            raise HTTPException(409, "请先核对实际平台改动和原交接记录")
+        try:
+            published = datetime.fromisoformat(proof["publishedAt"])
+            accepted = datetime.fromisoformat(next(d["at"] for d in row["decisions"] if d["kind"] == "recorded"))
+            if not accepted <= published <= window_start:
+                raise ValueError
+        except (KeyError, TypeError, ValueError, StopIteration):
+            raise HTTPException(409, "请核对受理、公开和反馈窗口的先后顺序") from None
+        if not previous:
+            db.execute("INSERT INTO rehearsal_publication VALUES(?,?)", (operation, json.dumps(proof)))
+        return {**proof, "finalSha256": digest(proof["finalBody"])}
+
+
 def read_work(store, account, key, reply=None):
     if not enabled(store.directory):
         raise HTTPException(404, "未启用隔离演练")
@@ -93,7 +153,7 @@ def read_work(store, account, key, reply=None):
         observation = Observation.model_validate(sample)
         start, end = observation.window
         if not (
-            start.tzinfo and end.tzinfo and start < end <= datetime.now(timezone.utc)
+            start.tzinfo and end.tzinfo and start < end <= store.clock()
         ):
             raise ValueError
     except ValueError:
@@ -141,6 +201,13 @@ def read_work(store, account, key, reply=None):
         ),
         None,
     )
+    proof = publication_evidence(store, sample, row, delivery, start)
+    if proof is not None:
+        if not proof:
+            if reply:
+                raise HTTPException(409, "公开待核对，暂不能回复")
+            return {**result, "publicationPending": True}
+        result.update(publication=proof, publishedByOperation=1)
     if not delivery:
         if reply:
             raise HTTPException(409, "请核对原交付与演练链接")
@@ -150,6 +217,7 @@ def read_work(store, account, key, reply=None):
         deliveryId=delivery["deliveryId"],
         workLink=delivery["workLink"],
         source="simulation",
+        observationBasis="publication" if proof else "manual",
         commentId=comment,
         comment=sample["comment"],
         metrics=observation.metrics,

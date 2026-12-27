@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import sqlite3
@@ -421,6 +422,7 @@ def snapshot(archive, runtime, operations, seal=False, outputs=None):
                     if label in ("dsh/sessions", "dsh/attachments") and len(relative.parts) == 1 and (
                         relative.name == WRITER_RECORD
                         or (relative.name.startswith(".supermarketing-session-writer-") and relative.suffix == ".tmp")
+                        or re.fullmatch(r"\.supermarketing-session-writer-[0-9a-f]{32}\.retired", relative.name)
                     ):
                         continue
                     sha = store_object(archive, item, relative=Path(label) / relative)
@@ -894,6 +896,9 @@ def reconciliation(runtime, evidence=None, release=False, source_fence_evidence=
 def cli(argv, runtime, operations, outputs):
     parser = argparse.ArgumentParser(prog="supermarketing recovery")
     commands = parser.add_subparsers(dest="action", required=True)
+    writer = commands.add_parser("writer", help="检查共享写者，仅在原端及子进程已停后归档原记录")
+    writer.add_argument("store", choices=("sessions", "attachments"))
+    writer.add_argument("--retire-stopped-owner", metavar="OWNER", help="确认原端已停，按原写者编号归档")
     capture = commands.add_parser("snapshot")
     capture.add_argument("--archive", type=Path, required=True)
     capture.add_argument("--seal-source", action="store_true")
@@ -914,7 +919,11 @@ def cli(argv, runtime, operations, outputs):
     reconcile.add_argument("--source-fence-evidence", type=Path)
     args = parser.parse_args(argv)
     try:
-        if args.action == "snapshot":
+        if args.action == "writer":
+            from .shared_sessions import inspect_writer
+
+            result = inspect_writer(args.store, args.retire_stopped_owner)
+        elif args.action == "snapshot":
             cut = snapshot(args.archive, runtime, operations, args.seal_source, outputs)
             result = {
                 "watermark": cut["sequence"],

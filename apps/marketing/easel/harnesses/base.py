@@ -44,6 +44,7 @@ class RunRequest:
     frozen_skill: bool = False
     suppress_preferences: bool = False
     presented_file: Callable[[str], None] | None = field(default=None, repr=False, compare=False)
+    expected_route: tuple[str, str] | None = None
 
 
 class Adapter(Protocol):

@@ -21,7 +21,7 @@ class Window(BaseModel):
     kind: str = Field(default="", max_length=32)
     status: str = Field(default="", max_length=32)
     platform: str = Field(default="", max_length=64)
-    queue: Literal["action", "all", "done", "followed", "auto"] = "auto"
+    queue: Literal["action", "all", "active", "done", "followed", "auto"] = "auto"
     branch: str = Field(default="", max_length=640)
     anchor: str = Field(default="", max_length=640)
     query: str = Field(default="", max_length=256)

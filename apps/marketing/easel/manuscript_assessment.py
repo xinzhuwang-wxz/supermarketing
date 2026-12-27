@@ -177,10 +177,14 @@ def article_citations(body, *, footer_only=False):
     links = []
     if len(split) == 2:
         section = re.split(r"(?m)^#{1,6}[ \t]+", split[1], maxsplit=1)[0]
+        if footer_only and section != split[1]:
+            return []
         for line in section.splitlines():
             match = re.fullmatch(r"(.+?)[ \t]+·[ \t]+(https?://\S+)", line.strip())
             if match and substantive(match[1]) and public_url(match[2]):
                 links.append(match[2])
+            elif footer_only and line.strip():
+                return []
     if not footer_only:
         links.extend(
             link

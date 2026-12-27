@@ -1087,7 +1087,7 @@ def visible_signal(db, key, account):
 
 
 def signals(web, account):
-    from .marketing_signals import signal_owners
+    from .marketing_signals import QUESTION_PREFIX, signal_owners
 
     with ledger(web.OPERATING_ACCOUNTS.root / "signals.sqlite3", "signal") as db:
         if db is None:
@@ -1108,15 +1108,17 @@ def signals(web, account):
             i["id"] for i in web._read_ideas() if (i.get("accountId") or "") == account
         }
         for s in db.execute(
-            """SELECT s.id,s.key,s.campaign,s.source,c.idea,o.id opportunity,o.state,
+            """SELECT s.id,s.key,s.campaign,s.work,s.source,c.idea,o.id opportunity,o.state,
                       (SELECT MAX(ordinal) FROM revision WHERE signal=s.id) revision,
+                      (SELECT payload FROM revision WHERE signal=s.id ORDER BY ordinal DESC LIMIT 1) latest,
                       (SELECT MAX(received) FROM revision WHERE signal=s.id) received
                FROM signal s LEFT JOIN campaign c ON c.id=s.campaign
                LEFT JOIN opportunity o ON o.signal=s.id"""
         ):
             if s["id"] in owners and owners[s["id"]] != viewer:
                 continue
-            private = s["id"] in owners or s["key"].startswith("feedback-question:")
+            question = s["key"].startswith(QUESTION_PREFIX)
+            private = s["id"] in owners or question
             if not visible_signal(db, s["key"], account):
                 continue
             if (
@@ -1145,13 +1147,29 @@ def signals(web, account):
                 "reply": "回复",
                 "feedback": "作品反馈",
             }.get(s["source"], "经营")
+            # Only an explicit operator flag on the latest revision raises the
+            # queue priority. Never infer urgency from third-party evidence.
+            latest = json.loads(s["latest"] or "{}")
+            title, action = label + "信号", "查看信号归属"
+            # A question continued on the original work has no opportunity by design.
+            # Read the question only after both signal and feedback owner checks above.
+            if not s["opportunity"] and s["campaign"]:
+                status, effect = "done", "已关联活动"
+                if question and s["source"] == "reply" and s["work"] and isinstance(latest, dict):
+                    if latest.get("sourceWork") == s["work"] and isinstance(latest.get("evidence"), str):
+                        title = latest["evidence"][:160] or "读者问题"
+                        action = "查看读者问题"
+                        effect = "已关联原作品"
+            urgent = isinstance(latest, dict) and status == "waiting" and latest.get("gap") == "紧急核查"
+            if urgent:
+                effect = "紧急核查 · " + effect
             yield row(
                 "signal",
                 s["id"],
-                label + "信号",
+                title,
                 status,
                 effect,
-                "查看信号归属",
+                action,
                 "#/ideas/signal/" + s["id"],
                 revision=s["revision"],
                 at=s["received"],
@@ -1159,6 +1177,8 @@ def signals(web, account):
                     "活动": s["campaign"],
                     "信号": s["id"],
                     "机会": s["opportunity"],
+                    "优先处理": "紧急核查" if urgent else None,
+                    "记录类型": "本地演练" if question and isinstance(latest, dict) and latest.get("simulation") is True else None,
                 },
             )
 
@@ -1271,13 +1291,21 @@ def work_runs(web, account):
             elif r["state"] == "completed":
                 status, effect = "done", "节点已采用，作品审稿另查"
             elif r["state"] == "superseded":
-                status, effect = "stopped", "已由后续运行接手"
+                cancelled = "work_run_event" in tables(db) and db.execute(
+                    "SELECT 1 FROM work_run_event WHERE run=? AND kind='cancelled'", (r["id"],)
+                ).fetchone()
+                status, effect = "stopped", "已取消，保留原产物" if cancelled else "已由后续运行接手"
             elif r["state"] == "paused":
                 status, effect = "waiting", "已暂停，待核对后继续"
             elif details.get("简报变更"):
                 status, effect = "waiting", details["简报变更"]
             elif "failed" in states:
                 status, effect = "failed", "节点失败，先核对原请求"
+            elif "needs_image" in states:
+                status, effect = "waiting", "等待补图，请到计划与版本回答原问题"
+                for key, step in work_run_plan.settings(db, r["id"]).items():
+                    if question := step.get("question"):
+                        details["补图问题 " + key] = question["id"]
             elif "handoff" in states:
                 status, effect = "waiting", "待提交人工结果"
             elif "complete" in states:
@@ -1597,6 +1625,8 @@ def attach_decisions(web, account, items, sources, unavailable):
             items.append(target)
         target.update(title=str(decision["title"])[:160], result=decision["reason"][:400],
                       next=action, status="waiting", revision=str(decision["revision"]))
+        if target["context"].get("优先处理"):
+            target["result"] = "紧急核查 · " + target["result"]
         target["context"][{"brief": "活动", "opportunity": "机会", "attribution": "信号"}[decision["kind"]]] = decision["id"]
 
 

@@ -75,7 +75,7 @@ def work_snapshot(root, account, scope, now):
                     raise ValueError("Mismatched contract")
                 bindings[record[0]] = binding(record[1])
         limit = "work_run_fee_limit" in tables
-        requests = db.execute(f"""SELECT r.id,r.work,r.revision,q.id AS request,q.state,q.fee_status,
+        requests = db.execute(f"""SELECT r.id,r.work,r.revision,q.id AS request,q.state,q.fee_status,q.process_ended,
                   w.deadline,r.state AS run_state,q.fee_cents,a.generation,a.lease_until,a.mode,a.id AS attempt,a.node,n.kind,
                   {'l.ceiling' if limit else 'NULL'} AS ceiling
             FROM work_run_request q JOIN work_run_attempt a ON a.id=q.attempt
@@ -90,7 +90,8 @@ def work_snapshot(root, account, scope, now):
                     continue
                 live = q["state"] in {"dispatching", "running", "unknown", "stop_requested"}
                 # Global capacity includes every binding. Only count scoped requests as owned.
-                if live and q["kind"] == "cover":
+                released = q["state"] == "unknown" and q["process_ended"] == 1
+                if live and q["kind"] == "cover" and not released:
                     slots["render"]["own"] += 1
                 elif live and q["kind"] == "copy" and q["mode"] == "dsh":
                     slots["model"]["own"] += 1
@@ -191,6 +192,9 @@ def work_snapshot(root, account, scope, now):
                 resources = [n for n in nodes if n["state"] == status]
                 modes = {n["mode"] for n in resources}
                 mode = next(iter(modes)) if len(modes) == 1 and modes <= {"simulation", "local", "dsh"} else "plan"
+            elif "needs_image" in states:
+                status = "needs_image"
+                resources = [n for n in nodes if n["state"] == "needs_image"]
             elif "handoff" in states:
                 status = "handoff"
                 resources = [n for n in nodes if n["state"] == "handoff"]

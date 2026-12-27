@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "shared" / "scripts"))
-from output_paths import PROJECT_ROOT, validate_output_path  # noqa: E402
+from output_paths import OUTPUTS_DIR, PROJECT_ROOT, source_path, validate_output_path  # noqa: E402
 
 
 FORMATS = {"text": "文字", "image": "图文", "video": "视频"}
@@ -59,8 +59,7 @@ def check_media(data, format_key):
         source = text(item, "source")
         if kind not in {"image", "video", "cover"} or not raw_path:
             raise ValueError("素材需要 path 和 image、video 或 cover 类型")
-        path = Path(raw_path).expanduser()
-        path = (PROJECT_ROOT / path).resolve()
+        path = source_path(raw_path, base=PROJECT_ROOT).resolve()
         if not path.is_file() or not path.stat().st_size:
             needs_review.append(f"{path.name} 无可读取的本机文件")
             continue
@@ -220,7 +219,7 @@ def main():
             candidate = Path(directory) / "checklist.md"
             candidate.write_text(report, encoding="utf-8")
             os.link(candidate, target)
-        print(target.relative_to(PROJECT_ROOT))
+        print(Path("outputs") / target.relative_to(OUTPUTS_DIR.resolve()))
     except (OSError, ValueError) as exc:
         parser.exit(2, f"检查清单未保存：{exc}\n")
 

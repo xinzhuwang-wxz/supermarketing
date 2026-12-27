@@ -1,0 +1,42 @@
+.fw .trial-design {
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+.fw .trial-head, .fw .trial-picker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.fw .trial-picker { align-items: end; }
+.fw .trial-picker label { flex: 1; min-width: 0; }
+.fw .trial-design h4 { scroll-margin-top: 90px; outline: none; }
+.fw .trial-progress { display: flex; gap: 5px; }
+.fw .trial-progress i { flex: 1; height: 3px; background: var(--border); border-radius: 2px; }
+.fw .trial-progress [data-on=true] { background: var(--accent-end); }
+.fw .trial-round, .fw .trial-issues {
+  background: var(--surface-2);
+  padding: 16px;
+  border-radius: var(--radius);
+}
+.fw .trial-round p, .fw .improvement-trials pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.fw .trial-metrics { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
+.fw .trial-issues { display: grid; gap: 6px; }
+.fw .trial-issues button {
+  text-align: start;
+  color: var(--accent-end);
+  background: transparent;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+  padding: 4px 0;
+}
+.fw .trial-issues button:hover { text-decoration: underline; }
+.feedback-panel.fw .trial-design [aria-invalid=true] { border-color: var(--danger,#bd6348); }
+.fw .trial-import { padding-block: 14px; border-top: 1px solid var(--border); }
+.feedback-panel.fw .trial-import form { margin-top: 16px; }
+@container (max-width: 520px) {
+  .feedback-panel.fw .trial-design .fw-grid { grid-template-columns: minmax(0,1fr); }
+  .fw .trial-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .fw .trial-round { padding: 12px; }
+}

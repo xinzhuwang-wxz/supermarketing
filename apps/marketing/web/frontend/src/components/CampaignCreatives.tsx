@@ -1,3 +1,5 @@
+import { YuanInput } from './YuanInput'
+import { formatFen, parseYuan } from '../lib/money'
 import { scalarText, formText } from '../lib/inputText'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -106,7 +108,7 @@ const labels: Record<string, string> = {
   state: '状态',
   actor: '作者',
   minutes: '分钟',
-  cents: '费用（分）',
+  cents: '费用',
   changes: '实际改动',
   part: '部件',
   decision: '审稿处置',
@@ -127,16 +129,17 @@ const labels: Record<string, string> = {
   originalName: '原始文件', transform: '变换', sku: '商品编码', variant: '变体', replacementCover: '替换封面',
   photograph: '原图', detailPhoto: '局部图片', footage: '视频镜头', crop: '取景区域', verifiedFacts: '所用事实',
   capability: '能力', pixelBudget: '像素预算', sha256: '文件摘要', format: '作品形式', nodeReferences: '节点引用',
-  requestId: '请求编号', feeStatus: '结算状态', feeCents: '费用（分）', attempts: '执行记录', artifact: '产物',
+  requestId: '请求编号', feeStatus: '结算状态', feeCents: '费用', attempts: '执行记录', artifact: '产物',
 }
-function show(value: unknown): string {
+function show(value: unknown, field?: string): string {
+  if (field === 'cents' || field === 'feeCents') return formatFen(typeof value === 'number' ? value : null)
   if (value === null) return '待核实'
   if (value === true) return '通过'
   if (value === false) return '未通过'
-  if (Array.isArray(value)) return value.map(show).join('；')
+  if (Array.isArray(value)) return value.map(item=>show(item)).join('；')
   if (typeof value === 'object')
     return Object.entries(value as Receipt)
-      .map(([k, v]) => (labels[k] || k) + '：' + (k === 'interview' && v === null ? '未使用' : show(v)))
+      .map(([k, v]) => (labels[k] || k) + '：' + (k === 'interview' && v === null ? '未使用' : show(v,k)))
       .join(' · ')
   return scalarText(value)
 }
@@ -148,7 +151,7 @@ function Evidence({ name, value }: { name: string; value: unknown }) {
     {rows.map((v, i) => v && typeof v === 'object' && !Array.isArray(v)
       ? <dl key={i}>{Object.entries(v as Receipt).map(([field, entry]) => (
         <div key={field}><dt>{labels[field] || field}</dt><dd>{field === 'decision' ? entry === 'approve' ? '批准' : '提出修改'
-          : field === 'part' && entry === 'whole' ? '组合成品' : show(entry)}</dd></div>
+          : field === 'part' && entry === 'whole' ? '组合成品' : show(entry,field)}</dd></div>
       ))}</dl>
       : <p key={i}>{show(v)}</p>)}
   </details>
@@ -212,6 +215,34 @@ function ParagraphPicker({ paragraphs, edit = false, initial = 0 }: { paragraphs
   )
 }
 
+function fileType(file: FileRef) {
+  if(file.mime.startsWith('image/'))return '图片'
+  if(file.mime.startsWith('video/'))return '视频'
+  if(file.mime.startsWith('audio/'))return '音频'
+  return file.mime.startsWith('text/html')?'预览页':file.key==='body'?'正文':'附件'
+}
+
+function Storyboard({ detail }: { detail: Version }) {
+  const cards=detail.files.filter(file=>/^card-\d+$/.test(file.key)&&file.mime.startsWith('image/'))
+    .sort((a,b)=>a.key.localeCompare(b.key,undefined,{ numeric:true }))
+  const clips=detail.materials?.footage??[]
+  return <ol className="creative-story">
+    {detail.paragraphs.map((text,i)=><li key={i}>
+      {cards[i]&&<a href={cards[i].url} target="_blank" rel="noreferrer">
+        <img src={cards[i].url} loading="lazy" alt={'图卡 '+(i+1)}/>
+      </a>}
+      <div><small>第 {i+1} 段</small><p>{text}</p></div>
+    </li>)}
+    {cards.slice(detail.paragraphs.length).map(card=><li key={card.key}>
+      <a href={card.url} target="_blank" rel="noreferrer"><img loading="lazy" src={card.url} alt={card.name}/></a>
+      <span>{card.name}</span>
+    </li>)}
+    {clips.map((clip,i)=><li key={'clip'+i}>
+      <small>镜头 {i+1} · {clip.seconds.join('–')} 秒</small><p>{clip.description}</p>
+    </li>)}
+  </ol>
+}
+
 function CreativeFiles({ versionId, files, trace }: { versionId: string; files: FileRef[]; trace: (key: string) => void }) {
   const [checking, setChecking] = useState(false)
   const [verified, setVerified] = useState(false)
@@ -243,13 +274,13 @@ function CreativeFiles({ versionId, files, trace }: { versionId: string; files: 
     }
   }
   return (
-    <details aria-label="实际成品文件">
-      <summary>实际成品文件<small>{files.length} 件</small></summary>
+    <details aria-label="成品文件">
+      <summary>成品文件<small>{files.length} 件</small></summary>
       <button type="button" className="sm-btn" disabled={checking} onClick={() => void check()}>
         {checking ? '正在检查成品文件…' : '检查成品文件'}
       </button>
       {error && <p role="alert">{error}</p>}
-      {verified && <p role="status">成品文件摘要校验通过。</p>}
+      {verified && <p role="status">文件与保存的原件一致。</p>}
       {!error &&
         files.map(file => (
           <div key={file.key}>
@@ -257,7 +288,7 @@ function CreativeFiles({ versionId, files, trace }: { versionId: string; files: 
               {file.name}
             </a>
             <small>
-              {file.mime} · {file.sha256.slice(0, 12)}
+              {fileType(file)}
             </small>
             {/^(?:photo|detail|cover|(?:video|audio|card)-[0-9]+)$/.test(file.key) &&
               <button type="button" className="sm-btn" onClick={() => trace(file.key)}
@@ -295,7 +326,7 @@ function nextStep(detail: Version, handoff: Handoff | null | undefined | 'error'
     return { label: '交接包已生成', action: handoff.archiveServedAt ? '登记接收人' : '领取交接包', section }
   }
   if (handoff.simulation) {
-    return { label: '演练已登记', action: handoff.workLink ? '查看演练与反馈' : '补记演练链接', section }
+    return { label: handoff.workLink?'已登记':'待补链接', action: handoff.workLink ? '查看交付' : '补记链接', section }
   }
   if (handoff.manualConfirmed) {
     return { label: '已交接', action: handoff.workLink ? '交接与反馈' : '补记作品链接', section }
@@ -305,7 +336,7 @@ function nextStep(detail: Version, handoff: Handoff | null | undefined | 'error'
 
 const areas = [
   ['read', '正文'], ['review', '审稿'], ['revise', '修订'], ['delivery', '交付'],
-  ['compose', '组版'], ['sources', '素材与记录'],
+  ['compose', '制作'], ['sources', '素材'],
 ] as const
 type Area = typeof areas[number][0]
 function stepArea(section: string): Area {
@@ -365,7 +396,16 @@ function WorkCard({
   const [rework, setRework] = useState<{ version: string; id: string; index?: number }>()
   const [cover, setCover] = useState('')
   const [selectedRun, setSelectedRun] = useState(targetRun ?? '')
-  const [area, setArea] = useState<Area>(() => !selected || targetRun && !targetVersion ? 'compose' : 'read')
+  const deliveryRoute = !comparison && visible && !!selected && window.location.hash ===
+    '#/ideas/campaign/' + campaign + '/' + work.workId + '/' + selected.versionId + '?focus=delivery'
+  const [area, setArea] = useState<Area>(() =>
+    deliveryRoute ? 'delivery' : !selected || targetRun && !targetVersion ? 'compose' : 'read')
+  const [lastDeliveryRoute, setLastDeliveryRoute] = useState(deliveryRoute)
+  // An open work can be revisited from a different task without remounting its forms.
+  if (lastDeliveryRoute !== deliveryRoute) {
+    setLastDeliveryRoute(deliveryRoute)
+    setArea(deliveryRoute ? 'delivery' : 'read')
+  }
   const [handoffRevision, setHandoffRevision] = useState(0)
   const deliveryChanged = useCallback(() => setHandoffRevision(n => n + 1), [])
   const article = useRef<HTMLElement>(null)
@@ -591,6 +631,10 @@ function WorkCard({
   useEffect(() => {
     const nav = tabs.current
     if (!nav || !visible) return
+    if (deliveryRoute && panel === 'delivery') {
+      nav.querySelector<HTMLButtonElement>('[data-area=delivery]')?.focus({ preventScroll: true })
+      nav.scrollIntoView({ block: 'nearest' })
+    }
     const reveal = () => {
       const active = nav.querySelector<HTMLElement>('[aria-pressed=true]')
       if (!active) return
@@ -603,7 +647,7 @@ function WorkCard({
     const resize = new ResizeObserver(reveal)
     resize.observe(nav)
     return () => resize.disconnect()
-  }, [panel, visible, editing])
+  }, [panel, visible, editing, deliveryRoute])
   const reviewVersion = selected?.versionId
   const reviewRevision = current?.reviewRevision ?? current?.reviews.length
   const reviewScope = panel === 'review' && editing && visible
@@ -630,6 +674,7 @@ function WorkCard({
   const record = state?.versionId === reviewVersion ? state : undefined
   const conflict = !!record && (current && record.reviewRevision !== reviewRevision ||
     baseline?.version === record.versionId && baseline.revision !== record.reviewRevision)
+  const intermediate = stage !== 'delivery'
   const previewOnly = stage === 'preview'
   const image = editing ? coverFile?.url : selected?.publicCoverUrl
   const previewLink = preview ? <a className="sm-btn sm-btn--ghost creative-preview-link"
@@ -643,26 +688,25 @@ function WorkCard({
       <header className="creative-heading">
         <div className="creative-byline">
           <h4>{selected?.title || trace?.branch || workTitle(work)}</h4>
-          <span className="creative-phase" data-tone={step?.issue ? 'issue' : 'active'}>
+          {panel!=='delivery'&&<span className="creative-phase" data-tone={step?.issue ? 'issue' : 'active'}>
             {step?.label ?? workProgress(work)}
-          </span>
+          </span>}
         </div>
         <div className="creative-edition">
           <span className="creative-edition-owner" title={work.accountName}>{work.accountName}</span>
           {selected && <span>{formats[selected.format] || selected.format}</span>}
-          {editing && trace && trace.packageVersion !== undefined && <span>执行包 v{trace.packageVersion}</span>}
           {selected && (work.versions.length > 1 && editing ? <select className="sm-field" aria-label="作品版本"
             disabled={busy} value={selected.versionId} onChange={(e) => {
               window.location.hash = '#/ideas/campaign/' + campaign + '/' + work.workId + '/' + e.target.value
             }}>
             {work.versions.map(v => <option key={v.versionId} value={v.versionId}>
-              作品 v{v.number} · {v.head ? '当前' : '历史'}
+              第 {v.number} 版 · {v.head ? '当前' : '历史'}
             </option>)}
-          </select> : <span>作品 v{selected.number}</span>)}
+          </select> : <span>第 {selected.number} 版</span>)}
         </div>
         {selected && <div className="sm-actions creative-primary">
           {!toolbar && previewLink}
-          {step && !newDraft && (panel !== stepArea(step.section) || step.section === 'requirements-check') &&
+          {step && !newDraft && ((panel==='read'||panel==='sources') || panel==='review'&&step.section==='requirements-check') &&
             <button type="button" className="sm-btn sm-btn--primary" disabled={busy}
               onClick={() => showArea(stepArea(step.section), step.section)}>{step.action}</button>}
         </div>}
@@ -699,7 +743,7 @@ function WorkCard({
             setFormat(current.format)
             setSelectedRun(current.runId)
             showArea('compose', 'creative-generate')
-          }}>重新选择片段组版</button>}
+          }}>重新选择片段制作</button>}
         {panel !== 'revise' && (change.part === 'cover' || /^(paragraph:|video-)/.test(String(change.part))) &&
           <button className="sm-btn" type="button" disabled={busy} onClick={() => {
             if (!current) return
@@ -714,7 +758,7 @@ function WorkCard({
       {ready && panel === 'read' && <div className="creative-handoff-summary">
         {received && <span>{received.declaredOn} · 交给 {received.recipient}</span>}
         {ready.handoffState === 'handed_off' && <span>
-          {ready.simulation ? '演练登记 · 仅供复核' : <>
+          {ready.simulation ? '本机演练 · 未发布' : <>
             {ready.manualConfirmed ? '人工已确认发表' : '尚无发表声明'} · {ready.platformVerification ? '平台已核实' : '平台未核实'}
           </>}
         </span>}
@@ -775,21 +819,35 @@ function WorkCard({
             {detail.parent && detail.changedFiles && <details className="creative-evidence">
               <summary>本次修订 · {detail.changedFiles.length} 份文件变化</summary>
               <p>原批准只适用于原版。请核对改动并重新审阅组合成品。</p>
-              <p>已改动：{detail.files.filter(f => detail.changedFiles?.includes(f.key)).map(f => f.name).join('、') || '无'}</p>
-              <p>保留原件：{detail.files.filter(f => !detail.changedFiles?.includes(f.key)).map(f => f.name).join('、') || '无'}</p>
-              {!!detail.unchangedComponentReviews?.length && <p>未改动部件的原审稿凭据：{detail.unchangedComponentReviews.join('、')}</p>}
-              {!!detail.contributions?.at(-1)?.sourceReviewId && <p>原返工凭据：{String(detail.contributions?.at(-1)?.sourceReviewId)}</p>}
+              <p>改动文件 · {detail.files.filter(f => detail.changedFiles?.includes(f.key)).map(f => f.name).join('、') || '无'}</p>
+              <p>保留文件 · {detail.files.filter(f => !detail.changedFiles?.includes(f.key)).map(f => f.name).join('、') || '无'}</p>
+              {(!!detail.unchangedComponentReviews?.length||!!detail.contributions?.at(-1)?.sourceReviewId)&&
+              <details><summary>原审阅记录</summary>
+                {!!detail.unchangedComponentReviews?.length && <p>未改动部件的原审稿凭据：{detail.unchangedComponentReviews.join('、')}</p>}
+                {!!detail.contributions?.at(-1)?.sourceReviewId && <p>原返工凭据：{String(detail.contributions?.at(-1)?.sourceReviewId)}</p>}
+              </details>}
               <a href={'#/ideas/campaign/' + campaign + '/' + work.workId + '/' + detail.parent}>查看修订前版本</a>
             </details>}
             {detail.head && <div className="review-scope">
-              <ReviewStageControl stage={stage} choose={(value) => {
+              <ReviewStageControl individual stage={stage} choose={(value) => {
                 setStage(value); setReviewChoice({ version: detail.versionId, part: 'whole', region: '' })
               }} previewAvailable={!!preview}/>
-              <p>{previewOnly
+              {stage === 'design' ? <>
+                <p>只审结构与镜头顺序。通过后仍需核对成品。</p>
+                <Storyboard detail={detail}/>
+              </> : stage === 'technical' ? <>
+                <p>逐件打开原文件，确认规格和内容。通过后仍需批准完整组合。</p>
+                <div className="creative-originals">
+                  {detail.files.map(file => <a key={file.key} href={file.url} target="_blank" rel="noreferrer">
+                    {file.mime.startsWith('image/')&&<img src={file.url} alt="" loading="lazy"/>}
+                    <span>{file.name}<small>{fileType(file)}</small></span>
+                  </a>)}
+                </div>
+              </> : <p>{previewOnly
                 ? '只确认当前预览的画面和表达，不产生交接资格。'
-                : '批准完整组合后仍须核对交接条件。仅审部件不会批准整件，正式外发须单独确认账号与动作。'}</p>
+                : '单独批准封面或片段后，仍须审阅整件作品。'}</p>}
             </div>}
-            <div hidden={previewOnly}>
+            <div hidden={intermediate}>
               {detail.generationContract && <RequirementsCheck key={detail.versionId}
                 generationContract={detail.generationContract} generationReport={detail.generationReport}
                 generationReviewHistory={detail.generationReviewHistory}
@@ -797,7 +855,7 @@ function WorkCard({
                   ? checkRequirements : undefined} />}
             </div>
             {detail.head && <section className="creative-review" tabIndex={-1}>
-              <h5>审阅本版本 · v{detail.number}</h5>
+              <h5>审阅第 {detail.number} 版</h5>
               <fieldset className="creative-fields" disabled={busy || !record?.head || conflict || (previewOnly && !preview)}>
                 <form key={detail.versionId + ':' + stage} onChange={() => {
                   if (record && baseline?.version !== detail.versionId) setBaseline({ version: detail.versionId,
@@ -807,13 +865,13 @@ function WorkCard({
                   e.preventDefault()
                   const f = new FormData(e.currentTarget)
                   if (!record || !record.head || conflict) return
-                  const target = previewOnly ? 'whole' : ['paragraph', 'frame'].includes(reviewPart)
+                  const target = intermediate ? 'whole' : ['paragraph', 'frame'].includes(reviewPart)
                     ? reviewPart + ':' + formText(f, 'index')
                     : reviewPart
                   void act(() =>
                     write('/reviews', {
                       versionId: detail.versionId,
-                      stage: previewOnly ? 'preview' : target === 'whole' ? 'delivery' : 'component',
+                      stage: target === 'whole' ? stage : 'component',
                       expectedReviewRevision: record.reviewRevision,
                       decision: formText(f, 'decision'),
                       part: target,
@@ -825,7 +883,7 @@ function WorkCard({
                   )
                 }}
                 >
-                  <label hidden={previewOnly}>
+                  <label hidden={intermediate}>
                     审阅部件{' '}
                     <select className="sm-field"
                       aria-label="审阅部件"
@@ -878,24 +936,24 @@ function WorkCard({
                     审阅决定{' '}
                     <select key={reviewPart + region} className="sm-field" name="decision">
                       <option value="changes">提出修改</option>
-                      <option value="approve" disabled={!!clip || !!region || !previewOnly && ((reviewPart === 'whole' && detail.catalogCheck?.ready === false) ||
+                      <option value="approve" disabled={!!clip || !!region || !intermediate && ((reviewPart === 'whole' && detail.catalogCheck?.ready === false) ||
                           !!detail.generationContract && detail.generationReport?.status!=='passed')}>批准</option>
                     </select>
                   </label>
                   <label>
-                    审稿人 <input className="sm-field" key={detail.versionId} name="actor" defaultValue={previewOnly ? undefined : detail.generationReport?.review?.actor} required />
+                    审稿人 <input className="sm-field" key={detail.versionId} name="actor" defaultValue={intermediate ? undefined : detail.generationReport?.review?.actor} required />
                   </label>
                   <label>
-                    审稿意见 <textarea className="sm-field" key={detail.versionId} name="note" defaultValue={previewOnly ? undefined : detail.generationReport?.review?.evidence} required />
+                    审稿意见 <textarea className="sm-field" key={detail.versionId} name="note" defaultValue={intermediate ? undefined : detail.generationReport?.review?.evidence} required />
                   </label>
-                  <button className="sm-btn sm-btn--primary">{previewOnly ? '提交预览审阅' : '提交版本审阅'}</button>
+                  <button className="sm-btn sm-btn--primary">{stage === 'design' ? '提交方案审阅' : stage === 'technical' ? '提交实物检查' : previewOnly ? '提交预览审阅' : '提交版本审阅'}</button>
                 </form>
               </fieldset>
             </section>}
             <FeedbackLearning key={'feedback-' + detail.versionId} account={work.accountId} versionId={detail.versionId}/>
           </section>
           {detail.head && <section hidden={panel !== 'revise'} className="creative-revise" tabIndex={-1}>
-            <h5>局部修订成稿</h5>
+            <h5>修改第 {detail.number} 版</h5>
             <fieldset className="creative-fields" disabled={busy} key={detail.versionId}>
               <form
                 onSubmit={(e) => {
@@ -910,6 +968,9 @@ function WorkCard({
                   if (linked && linked.part === target) {
                     f.set('sourceReviewId', String(linked.reviewId))
                   }
+                  const cents = parseYuan(formText(f,'cents'),1e10)
+                  if (cents === null) return
+                  f.set('cents',String(cents))
                   f.set('expectedVersionId', detail.versionId)
                   f.set('sharePreview', String(f.has('sharePreview')))
                   void act(async () => {
@@ -965,17 +1026,17 @@ function WorkCard({
                       initial={String(linked?.part).startsWith('paragraph:') ? rework?.index : undefined} paragraphs={detail.paragraphs} edit />
                   )}
                 <label>
-                  修改者 <input className="sm-field" name="actor" required />
+                  修改人 <input className="sm-field" name="actor" required />
                 </label>
                 <label>
-                  实际修改理由 <input className="sm-field" name="reason" required />
+                  修改原因 <input className="sm-field" name="reason" required />
                 </label>
                 <label>
-                  人工分钟 <input className="sm-field" name="minutes" type="number" min="1" max="100000" inputMode="numeric" required />
+                  耗时（分钟） <input className="sm-field" name="minutes" type="number" min="1" max="100000" inputMode="numeric" required />
                 </label>
                 <label>
-                  人工成本（分）
-                  <input className="sm-field" name="cents" type="number" min="0" required />
+                  人工成本（元）
+                  <YuanInput className="sm-field" name="cents" maxFen={1e10} required />
                 </label>
                 <label>
                   <input type="checkbox" name="sharePreview" />
@@ -992,21 +1053,22 @@ function WorkCard({
               work={work.workId}
               version={detail.versionId}
               review={detail.reviewId}
-              approved={detail.approved}
+              approved={detail.head&&detail.approved}
+              historical={!detail.head}
               expanded={panel === 'delivery'}
               onChanged={deliveryChanged}
             />
           </section>
         </>}
         <section hidden={panel !== 'compose'} className="creative-generate" tabIndex={-1}>
-          <h5>从已完成的工作生成作品</h5>
+          <h5>{selected?'重新制作作品':'制作作品'}</h5>
           {workHref && <div className="creative-origin">
             <span>{trace?.branch || workStates[work.state] || '经营工作'}</span>
-            <a href={workHref}>{work.state === 'adopted' ? '查看采用记录' : '返回原工作与采用'}</a>
+            <a href={workHref}>{work.state === 'adopted' ? '查看采用记录' : '查看原任务'}</a>
           </div>}
           <fieldset className="creative-fields" disabled={busy}>
             {completed.length === 0 ? (
-              <p>请先在「工作执行与恢复」中完成这项工作，再生成作品。</p>
+              <p>请先完成原任务，再制作作品。</p>
             ) : (
               <form className="creative-compose"
                 onSubmit={(e) => {
@@ -1033,12 +1095,12 @@ function WorkCard({
                 }}
               >
                 <label>
-                  选择执行记录{' '}
+                  使用哪次任务的内容{' '}
                   <select name="runId" required className="sm-field" value={chosen?.runId ?? ''}
                     onChange={e => setSelectedRun(e.target.value)}>
                     {!chosen && <option value="" disabled>请重新核对已完成记录</option>}
-                    {completed.map(r => (
-                      <option key={r.runId} value={r.runId}>{r.branch ? r.branch + ' · 包 v' + r.packageVersion + ' · ' + r.runId.slice(0,8) : r.runId}</option>
+                    {completed.map((r,i) => (
+                      <option key={r.runId} value={r.runId}>{r.branch||'已完成任务'}{completed.length>1&&' · 第 '+(i+1)+' 项'}</option>
                     ))}
                   </select>
                 </label>
@@ -1054,7 +1116,7 @@ function WorkCard({
                   作品标题 <input className="sm-field" name="title" required maxLength={150} />
                 </label>
                 <label>
-                  补充局部摄影素材{' '}
+                  局部配图{' '}
                   <select name="detailAssetId" defaultValue="" className="sm-field">
                     <option value="">沿用已采用的取景</option>
                     {assets
@@ -1066,7 +1128,7 @@ function WorkCard({
                       ))}
                   </select>
                 </label>
-                {photoOnly ? <p className="creative-meta">采用执行记录中的正文、封面和图片。</p> : <>
+                {photoOnly ? <p className="creative-meta">沿用原任务的正文、封面和图片。</p> : <>
                   <label>
                     访谈原件{' '}
                     <select className="sm-field" value={audio} onChange={(e) => { setAudio(e.target.value); setSegments([]); setInclude([]) }} required>
@@ -1110,7 +1172,7 @@ function WorkCard({
                   允许在本活动展示本版成品
                 </label>
                 <button className="sm-btn sm-btn--primary" disabled={!chosen || (!photoOnly && !include.length)}>
-                  生成逐号作品
+                  生成作品
                 </button>
               </form>
             )}
@@ -1120,14 +1182,17 @@ function WorkCard({
           {selected && <CreativeLineage output={sourceFile} invalidate={invalidate} key={selected.versionId} active={panel === 'sources'} account={work.accountId} work={work.workId} version={selected.versionId}/>}
           {detail && detail.versionId === selected?.versionId && <>
             <h5>来源与费用</h5>
-            <Evidence name="选材单与采用片段" value={detail.materials} />
-            <Evidence name="表达简报" value={detail.expression} />
-            <Evidence name="媒体配方" value={detail.mediaRecipe} />
-            <Evidence name="验收清单" value={detail.acceptancePlan} />
-            <Evidence name="实际方法与固定版本" value={[detail.method, detail.sourceRun]} />
-            <Evidence name="执行器费用记录" value={detail.providerCosts} />
-            <Evidence name="自动节点覆盖" value={detail.coverage} />
+            {trace?.packageVersion!=null&&<p>制作时使用账号规则第 {trace.packageVersion} 版</p>}
             <Evidence name="人工贡献与成本" value={detail.contributions} />
+            <Evidence name="服务费用" value={detail.providerCosts} />
+            <details className="creative-evidence"><summary>制作依据与核对记录</summary>
+              <Evidence name="选材单与采用片段" value={detail.materials} />
+              <Evidence name="表达简报" value={detail.expression} />
+              <Evidence name="媒体配方" value={detail.mediaRecipe} />
+              <Evidence name="验收清单" value={detail.acceptancePlan} />
+              <Evidence name="实际方法与固定版本" value={[detail.method, detail.sourceRun]} />
+              <Evidence name="自动处理步骤" value={detail.coverage} />
+            </details>
           </>}
           <h5>操作记录</h5>
           <WorkEffectRecovery work={work.workId} />
@@ -1158,8 +1223,8 @@ function deliveryStatus(work: Work) {
 
 function workProgress(work: Work) {
   const current = work.versions.find(v => v.head) ?? work.versions[0]
-  if (current) return 'v' + current.number + (current.approved ? ' · 已批准' : ' · 待审阅')
-  if (work.runs.some(r => r.state === 'completed')) return '待组版'
+  if (current) return '第 ' + current.number + ' 版' + (current.approved ? ' · 已批准' : ' · 待审阅')
+  if (work.runs.some(r => r.state === 'completed')) return '待制作成品'
   return work.runs.length ? '制作中' : workStates[work.state] ?? '待制作'
 }
 
@@ -1305,7 +1370,7 @@ function Gallery(destination: GalleryProps) {
     {!ready && !error && <p role="status">正在读取活动作品…</p>}
     {targetWork && ready && resolved.error && <p role="alert">{resolved.error}</p>}
     <div hidden={!!targetWork}>
-      {ready && !works.length && <p className="signal-empty">还没有作品。请从关联信号匹配账号并分配工作。</p>}
+      {ready && !works.length && <p className="signal-empty">还没有作品。请在「关联线索」中选择素材或需求，匹配账号并分配任务。</p>}
       {ready && !!works.length && <>
         <div className="signal-tools creative-tools">
           {view === 'list' ? <label className="creative-query">

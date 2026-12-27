@@ -115,3 +115,30 @@
   .req-declarations li { grid-template-columns: max-content minmax(0, 1fr); gap: 4px 8px; }
   .req-declarations li > div { grid-column: 2; }
 }
+
+.ms-inspector .ms-approval {
+  display: grid; gap: 6px; padding: 12px; background: var(--surface-2); border-radius: var(--radius-sm);
+  font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; margin-block: 8px;
+}
+.ms-inspector .ms-approval strong { font-weight: 500; color: var(--text); }
+.ms-inspector .ms-approval p { margin: 0; color: var(--text); }
+.ms-inspector .ms-approval small { color: var(--text-secondary); font-size: 13px; }
+.ms-inspector .ms-approval .sm-btn { margin-top: 2px; justify-self: start; color: var(--accent-end); }
+.requirements-check .req-rule:focus { outline: 2px solid var(--accent-end); outline-offset: 2px; }
+@media (max-width: 768px), (pointer: coarse) {
+  .ms-inspector .ms-approval .sm-btn { min-height: 44px; }
+}
+
+.req-images { display: flex; flex-wrap: wrap; gap: 6px; margin-block: 8px; }
+.req-images .sm-btn { height: auto; min-height: 36px; font-size: 13px; }
+@media (max-width: 768px), (pointer: coarse) {
+  .req-images .sm-btn { min-height: 44px; }
+}
+
+.ms-confirm-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
+.ms-confirm-tools small { font-size: 13px; color: var(--text-secondary); overflow-wrap: anywhere; line-height: 1.45; }
+.ms-confirm-tools [role=alert] { flex-basis: 100%; color: var(--red); }
+@container studio-panel (max-width: 720px) {
+  .ms-tools .ms-confirm-tools { width: 100%; }
+  .ms-tools .ms-confirm-tools small { flex: 1 1 10em; }
+}

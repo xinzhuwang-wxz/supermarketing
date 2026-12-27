@@ -31,6 +31,8 @@ def video_excerpt(content, seconds, *, speed=1.0, region=(0, 0, 100, 100)):
     scale = "scale=960:960:force_original_aspect_ratio=decrease:force_divisible_by=2"
     with TemporaryDirectory(prefix="sm-creative-clip-") as temp:
         output = Path(temp) / "excerpt.mp4"
+        # A trailing MP4 index requires seeking back in the upload. Keep input restricted
+        # to stdin and let FFmpeg cache only the bounded bytes supplied here.
         command = [
             "ffmpeg",
             "-nostdin",
@@ -38,11 +40,13 @@ def video_excerpt(content, seconds, *, speed=1.0, region=(0, 0, 100, 100)):
             "error",
             "-xerror",
             "-protocol_whitelist",
-            "pipe",
+            "cache,pipe",
+            "-read_ahead_limit",
+            "-1",
             "-format_whitelist",
             "mov,matroska,webm",
             "-i",
-            "pipe:0",
+            "cache:pipe:0",
             "-map",
             "0:v:0",
             "-map",

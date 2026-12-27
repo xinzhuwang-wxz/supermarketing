@@ -1,3 +1,7 @@
+import { YuanInput } from './YuanInput'
+import { formatFen, parseYuan } from '../lib/money'
+import FeedbackAttribution from './FeedbackAttribution'
+import FeedbackPages from './FeedbackPages'
 import PublicationResearch from './PublicationResearch'
 import ManuscriptFeedback from './ManuscriptFeedback'
 import { formText } from '../lib/inputText'
@@ -113,9 +117,10 @@ type Report={
   previousReportId:string|null
   inputManifestSha256:string
   inputManifest:{ scope:string;windowStart:string;windowEnd:string;definition:Metric;inputs:Ref[] }
+  paired?:{ publicationId:string;kind:'roi'|'like_rate';base:number|null;count:number|null;percent:number|null;peerId:string|null }[]
   result:Result
 }
-type Routed={ action:string;signalId:string;workId:string|null;opportunityId:string|null;actor:string;reason:string }
+type Routed={ campaignId?:string;action:string;signalId:string;workId:string|null;opportunityId:string|null;actor:string;reason:string }
 type Question={
   questionId:string
   questionKey:string
@@ -144,6 +149,7 @@ type View={
   reports:Report[]
   questions:Question[]
 }
+const workCounts = ['plays','work_likes','saves','cost_fen','revenue_fen']
 const readingSources:Record<string,string> = { ...originLabels,platform:'平台本人采集' }
 const basisLabels = { observed:'实际观察',simulation:'本地演练',mixed:'历史混合口径' }
 const labelScope:Record<string,string>={ work:'作品',account:'账号汇总',unmapped:'未映射' }
@@ -152,11 +158,23 @@ const time=(data:FormData,key:string)=>new Date(val(data,key)).toISOString()
 const num=(data:FormData,key:string)=>val(data,key)===''?null:Number(val(data,key))
 
 
+function SourceReference({ name,label }: { name:string; label:string }) {
+  const [id]=useState(()=>crypto.randomUUID())
+  return <label>{label}（选填）
+    <input className="sm-field" name={name} maxLength={180} placeholder="有原始编号时填写"/>
+    <input type="hidden" name={name+'Default'} value={id}/>
+  </label>
+}
+
+function reference(data:FormData,name:string) {
+  return val(data,name)||val(data,name+'Default')
+}
+
 function ObservationSourceFields({ simulation=false, onChange }:{ simulation?:boolean;onChange?:(source:string)=>void }) {
   if(simulation)return <><input type="hidden" name="source" value="simulation"/><p className="feedback-simulated">仅作本地演练，不计入实际表现。</p>
-    <label>来源凭据 <input className="sm-field" name="evidence" required maxLength={2000}/></label></>
+    <label>来源凭据 <input className="sm-field" name="evidence" required maxLength={2000} placeholder="如报表日期或截图名称"/></label></>
   return <><label>来源类别 <select className="sm-field" name="source" onChange={event=>onChange?.(event.currentTarget.value)}><option value="manual">人工记录</option><option value="import">来源导入</option><option value="simulation">本地演练</option></select></label>
-    <label>来源凭据 <input className="sm-field" name="evidence" required maxLength={2000}/></label></>
+    <label>来源凭据 <input className="sm-field" name="evidence" required maxLength={2000} placeholder="如报表日期或截图名称"/></label></>
 }
 function localDateTime(){
   const d=new Date()
@@ -232,6 +250,11 @@ function FeedbackPanelContent({ account,deliveryId,direct,bindingGeneration,open
   function record(next:typeof recording[number]){setSection(next);go('记录与更正')}
 
   const notice = useRef<HTMLParagraphElement>(null)
+  useEffect(()=>{
+    const scroller=panel.current?.closest('.handoff-feedback-content')
+    if(scroller)scroller.scrollTop=0
+    if(tool!=='none')panel.current?.querySelector('.fw-editor:not([hidden])')?.scrollIntoView({ block:'nearest' })
+  },[tool,tab,section])
   const [open,setOpen]=useState(embedded)
   useEffect(() => {
     if (!target || !panel.current) return
@@ -380,10 +403,10 @@ function FeedbackPanelContent({ account,deliveryId,direct,bindingGeneration,open
   const timestamp = simulated ? chosen?.simulatedAt : chosen?.publishedAt
   const duplicateTitle = new Set(publications.map(p=>p.actualTitle)).size !== publications.length
   const blocked = busy||reading||requiresRefresh
-  const newLabel = practice ? '登记演练发表快照' : '登记实际发表快照'
+  const newLabel = practice ? '核对演练内容' : '核对发表内容'
   const caption = (p:Publication,i:number) => {
     const tag = p.source==='simulation'?'演练':p.platform==='wechat-oa'&&p.operationId?'历史发表':'实发'
-    const title = deliveryId ? '快照 '+(publications.length-i) : p.actualTitle
+    const title = deliveryId ? '记录 '+(publications.length-i) : p.actualTitle
     return [title, !deliveryId || practice!== (p.source==='simulation') ? tag : '', labelDate(p.observedAt),
       !deliveryId && duplicateTitle ? '第 '+(publications.length-i)+' 份' : ''].filter(Boolean).join(' · ')
   }
@@ -397,11 +420,11 @@ function FeedbackPanelContent({ account,deliveryId,direct,bindingGeneration,open
     {!embedded&&<button type="button" className="sm-btn" aria-expanded={open} onClick={()=>{if(!open)setRefresh(n=>n+1);setOpen(!open)}}>作品反馈与窗口报告</button>}
     {open&&<>
       {chosen&&(!deliveryId||publications.length>1||simulated!==practice)&&<div className="fw-identity">
-        {publications.length>1?<SettingsSelect label="切换作品快照" disabled={blocked} className="fw-picker" value={chosen.publicationId}
+        {publications.length>1?<SettingsSelect label="选择作品记录" disabled={blocked} className="fw-picker" value={chosen.publicationId}
           title={chosen.actualTitle} options={publications.map((p,i)=>({ value:p.publicationId,label:caption(p,i) }))}
           onChange={(id)=>{refreshClock(Date.now());setPub(id);setChoice('');setStatus('');setTool('none');setCommunitySeen(tab==='评论');setTrialsSeen(tab==='改进试验');setReview('独立比较')}}/> :
           <>{!deliveryId&&<h2 title={chosen.actualTitle}>{chosen.actualTitle}</h2>}
-            <span className="fw-tag">{simulated?'演练快照':historical?'历史发表':chosen.manuscriptId?'人工声明 · 未核验':'实际发表'}</span></>}
+            <span className="fw-tag">{simulated?'本机演练':historical?'历史发表':chosen.manuscriptId?'人工声明 · 未核验':'实际发表'}</span></>}
       </div>}
       <div className="fw-header">
         {chosen?<nav aria-label="作品复盘分区" className="fw-nav">
@@ -409,9 +432,10 @@ function FeedbackPanelContent({ account,deliveryId,direct,bindingGeneration,open
             key={name} onClick={()=>go(name)}><span>{name}</span><span>{shortPanel[name]}</span></button>)}
         </nav>:<h2>作品反馈</h2>}
         <div className="fw-actions">
-          {chosen&&wechat&&!deliveryId&&<button type="button" className="sm-btn" disabled={blocked} onClick={()=>setTool('original')}>关联公众号原操作</button>}
-          {chosen&&<button className="sm-btn sm-btn--ghost" aria-label="登记快照" title="登记快照" type="button" disabled={blocked}
-            onClick={()=>setTool(tool==='snapshot'?'none':'snapshot')}><IconPlus size={16}/><span>登记快照</span></button>}
+          {chosen&&wechat&&!deliveryId&&<button type="button" className="sm-btn fw-wechat-link" disabled={blocked}
+            onClick={()=>setTool('original')}>关联公众号原操作</button>}
+          {chosen&&<button className="sm-btn sm-btn--ghost" aria-label="核对内容" title="核对内容" type="button" disabled={blocked}
+            onClick={()=>setTool(tool==='snapshot'?'none':'snapshot')}><IconPlus size={16}/><span>核对内容</span></button>}
           <button className="sm-btn sm-btn--ghost" aria-label="重新读取反馈" title="重新读取反馈" type="button" disabled={busy||reading}
             onClick={()=>{setStatus('');setRefresh(value=>value+1)}}><IconRefresh size={16}/></button>
         </div>
@@ -422,9 +446,9 @@ function FeedbackPanelContent({ account,deliveryId,direct,bindingGeneration,open
       {missing&&<p role="alert">当前账号未找到指定作品。请核对账号或<a href="#/improvements">查看全部作品</a>。</p>}
       {view&&!missing&&<fieldset className="fw-content" disabled={blocked}>
         {!deliveryId&&(!chosen||tool==='snapshot')&&<ManuscriptFeedback key={refresh} account={account} generation={view.bindingGeneration}/>}
-        {!chosen&&<section className="fw-first">
-          <h3>{canRegister?'交付已回填，下一步登记作品快照':'还没有可复盘的作品'}</h3>
-          <p>{canRegister?'核对平台上的标题和正文，记录实际采用的版本。':'已在日历登记的稿件可从上方核对快照。成品交付请在原交付确认发表并填写链接。'}</p>
+        {!chosen&&tool==='none'&&<section className="fw-first" >
+          <h3>{canRegister?'已登记链接，待核对作品':'还没有可复盘的作品'}</h3>
+          <p>{canRegister?'核对标题和正文后，即可录入指标和读者反馈。':'可核对已在日历登记的稿件。成品交付请在原交付确认发表并填写链接。'}</p>
           <div className="sm-actions">
             {canRegister&&<button type="button" className="sm-btn sm-btn--primary" onClick={()=>setTool('snapshot')}>{newLabel}</button>}
             {!deliveryId&&<>{originalLabel&&<button type="button" className="sm-btn" onClick={()=>setTool('original')}>关联{originalLabel}</button>}
@@ -437,16 +461,18 @@ function FeedbackPanelContent({ account,deliveryId,direct,bindingGeneration,open
           <button type="button" className="sm-btn sm-btn--ghost" onClick={()=>setTool('none')}>收起</button>
         </div>}
         <section className="fw-editor" hidden={tool!=='snapshot'} key={'snapshot:'+String(newSnapshot)}>
-          <h3>{rehearsalSnapshot?'登记演练发表快照':'登记实际发表快照'}</h3>
+          <h3>{rehearsalSnapshot?'核对演练内容':'核对发表内容'}</h3>
           {!canRegister && <p>暂无已确认并回填链接的交付。</p>}
-          <form aria-label="登记作品快照" onSubmit={(e)=>{e.preventDefault();const f=new FormData(e.currentTarget)
-            void write('/publications',{ deliveryId:val(f,'delivery'),snapshotKey:val(f,'key'),observedAt:time(f,'at'),source:val(f,'source'),evidence:val(f,'evidence'),
+          <form aria-label="核对作品内容" onSubmit={(e)=>{e.preventDefault();const f=new FormData(e.currentTarget)
+            void write('/publications',{ deliveryId:val(f,'delivery'),snapshotKey:reference(f,'key'),
+              observedAt:time(f,'at'),source:val(f,'source'),evidence:val(f,'evidence'),
               sameAsDelivered:same,actualTitle:same?'':val(f,'title'),actualText:same?'':val(f,'text') })}}>
             {!deliveryId?<label>原人工交付 <select className="sm-field" name="delivery" value={chosenDelivery?.deliveryId??''} onChange={(e)=>{setDelivery(e.target.value);setSnapshotSource('manual');setSame(true);setNewSnapshot(n=>n+1)}} required>{deliveries.map(d=><option value={d.deliveryId} key={d.deliveryId} disabled={!d.manualConfirmed||!d.workLink}>{d.simulation?'演练 · ':''}{d.title} · {d.manualConfirmed&&d.workLink?'已回填':'尚无发表链接'}</option>)}</select></label>:<input type="hidden" name="delivery" value={deliveryId}/>}
-            <label>快照来源编号 <input className="sm-field" name="key" required/></label><label>快照观察时间 <input className="sm-field" name="at" type="datetime-local" required defaultValue={localDateTime()}/></label>
+            <SourceReference name="key" label="来源编号"/>
+            <label>核对时间 <input className="sm-field" name="at" type="datetime-local" required defaultValue={localDateTime()}/></label>
             <ObservationSourceFields simulation={practice} onChange={setSnapshotSource}/><label><input type="checkbox" checked={same} onChange={e=>setSame(e.target.checked)}/>观察到的标题和正文与交付稿一致</label>
             {!same&&<><label>实际发表标题 <input className="sm-field" name="title" required/></label><label>实际发表正文 <textarea className="sm-field" name="text" required/></label></>}
-            <button disabled={!canRegister} className="sm-btn sm-btn--primary">{rehearsalSnapshot?'保存演练快照':'保存实际快照'}</button>
+            <button disabled={!canRegister} className="sm-btn sm-btn--primary">{rehearsalSnapshot?'保存演练内容':'保存发表内容'}</button>
           </form>
         </section>
         {!deliveryId&&wechat&&tool==='original'&&<FeedbackWechat account={account} generation={view.bindingGeneration}
@@ -463,13 +489,14 @@ function FeedbackPanelContent({ account,deliveryId,direct,bindingGeneration,open
         {chosen && <section className="fw-editor" hidden={tool!=='time'} key={'time:' + chosen.publicationId + ':' + chosen.timeHistory?.length}>
           <h3>{simulated ? chosen.simulatedAt ? '演练时间凭据与更正' : '补记演练发表时间' : chosen.publishedAt ? '实发时间凭据与更正' : '补记实际发表时间'}</h3>
           <p>{simulated?'演练时刻仅用于演练回访。':'依据平台作品页的实际发表时刻。'}按本机时区填写，更正会重新计算参考窗口，原报告和登记保留。</p>
-          {related.length>1&&<p>{simulated?'本次只更正当前快照的演练时间。':'同一交付的实际快照共用发表时刻。'}</p>}
+          {related.length>1&&<p>{simulated?'仅更正这次演练的时间。':'同一交付的实际发表记录共用发表时刻。'}</p>}
           {declaredDay && <p>首次登记日期 <strong>{declaredDay}</strong> · 请在这一天内填写{simulated?'演练':'实发'}时刻。</p>}
-          <p>最晚可填 {upperTime.replace('T',' ')} · {Intl.DateTimeFormat().resolvedOptions().timeZone}（不晚于快照观察时间与当前时间）</p>
-          {dateConflict && <p role="alert">快照观察时间早于首次登记日期，请核对原交付和快照。</p>}
+          <p>最晚可填 {upperTime.replace('T',' ')}（本机时间）</p>
+          {dateConflict && <p role="alert">核对时间早于首次登记日期，请检查原交付记录。</p>}
           {!!chosen.timeHistory?.length&&
             <details><summary>历次时间凭据 · {chosen.timeHistory.length}</summary>{chosen.timeHistory.map(item => <p
-              key={item.revision}>v{item.revision} · {item.reportedAt} · {item.evidence} · 登记于 {localTime(item.recordedAt)}</p>)}</details>}
+              key={item.revision}>v{item.revision} · {localTime(item.reportedAt)} · {item.evidence} · 登记于 {localTime(item.recordedAt)}</p>)}
+            </details>}
           <form onSubmit={(e) => {
             e.preventDefault()
             const f = new FormData(e.currentTarget)
@@ -479,7 +506,8 @@ function FeedbackPanelContent({ account,deliveryId,direct,bindingGeneration,open
             <label>{simulated?'演练发表时间':'实际发表时间'} <input className="sm-field" type="datetime-local" name="published" step="1" required
               min={declaredDay ? declaredDay+'T00:00:00' : undefined}
               max={upperTime}/></label>
-            <label>{simulated?'演练时间凭据':'实发时间凭据'} <input className="sm-field" name="evidence" required maxLength={2000}/></label>
+            <label>{simulated?'演练时间凭据':'实发时间凭据'} <input className="sm-field" name="evidence" required maxLength={2000}
+              placeholder="如报表日期或截图名称"/></label>
             <button className="sm-btn sm-btn--primary" disabled={dateConflict}>{simulated?'确认演练时间':chosen.publishedAt ? '确认更正时间' : '确认实发时间'}</button>
           </form>
         </section>}
@@ -487,37 +515,54 @@ function FeedbackPanelContent({ account,deliveryId,direct,bindingGeneration,open
           {(['记录与更正','窗口报告'] as const).map(name=><button key={name} type="button"
             aria-pressed={tab===name} onClick={()=>go(name)}>{name}</button>)}
         </nav>}
-        {chosen&&<div hidden={tab!=='指标概览'} className="fw-pane">
-          {historical&&tab==='指标概览'&&<FeedbackWechatStatistics key={chosen.publicationId+':'+view.bindingGeneration}
-            account={account} generation={view.bindingGeneration} publication={chosen.publicationId}/>}
+        {chosen&&<div hidden={tab!=='指标概览'||tool!=='none'} className="fw-pane">
+          <div className="fw-summary">
+            <div>
+              <h3>{simulated?'演练数据':historical?'历史发表':chosen.operationId?'平台已确认发表':'人工登记'}</h3>
+              <p>{simulated?'仅用于演练，不计入经营数据。':chosen.observedAt&&'核对于 '+localTime(chosen.observedAt)}</p>
+            </div>
+            <button type="button" className="sm-btn sm-btn--primary" onClick={()=>record('手动录入')}>
+              <IconPlus size={16}/>录入指标
+            </button>
+          </div>
           <WorkWindow clock={clock} key={'window:' + chosen.publicationId + ':' + (chosen.timeHistory?.[0]?.revision ?? 0) + ':' + (observations[0]?.observationId || '')} work={chosen} view={view}/>
           <div className="sm-actions">
-            <button type="button" className="sm-btn sm-btn--primary" onClick={()=>record('手动录入')}><IconPlus size={16}/>录入指标</button>
             <button type="button" className="sm-btn" onClick={()=>record('批量导入')}>批量导入</button>
             <button type="button" className="sm-btn sm-btn--ghost" onClick={()=>record('观察历史')}>观察历史 · {observations.length}</button>
           </div>
-          {chosen&&<details><summary>{simulated?'演练来源与交付版本':'来源与交付版本'}</summary><p>快照 {chosen.publicationId}{chosen.observedAt&&' · '+localTime(chosen.observedAt)}</p><p>{originLabels[chosen.source]} · {chosen.evidence} · {simulated?<span>演练链接 {chosen.workLink}</span>:<a href={chosen.workLink} target="_blank" rel="noreferrer">作品链接</a>}</p>
-            {chosen.manuscriptId?<>
-              <p>日历人工登记 · 平台未核验 · 第 {chosen.bindingGeneration} 代 {chosen.declaredSubject} · 审核 v{
-                chosen.reviewedRevision
-              } · 登记 v{chosen.manuscriptRevision}</p>
+          <details className="fw-origin"><summary>{simulated?'演练内容与交付原文':'核对发表内容与原稿'}</summary>
+            <p>{readingSources[chosen.source]} · {chosen.evidence}</p>
+            {!simulated&&<a href={chosen.workLink} target="_blank" rel="noreferrer">打开平台作品</a>}
+            {chosen.manuscriptId?<><p>日历登记 · {chosen.declaredSubject} · 审核第 {chosen.reviewedRevision} 版</p>
               <a href={'#/manuscripts/'+chosen.manuscriptId+'/'+chosen.manuscriptVariantId}>查看原稿</a>
-              <pre style={{ whiteSpace:'pre-wrap' }}>{chosen.actualText}</pre>
-              <p>登记正文摘要 {chosen.actualBodySha256}</p>
-            </>:chosen.operationId?<>
-              <p>原发布操作 {chosen.operationId} · 绑定代次 {chosen.bindingGeneration}</p>
-              <p>原提交标题 {chosen.deliveredTitle}</p><p>原请求载荷摘要 {chosen.payloadSha256}</p>
-              {historical?<><p>公众号作品 {chosen.platformWorkId} · 原存稿第 {chosen.originalGeneration} 代 · 核实第 {chosen.bindingGeneration} 代</p>
-                <p>仅确认后台历史发表记录和标题。公众可访问性、正文一致性和发布人均未核实。</p>
-                <p>核实摘要 {chosen.readbackSha256}</p></>:<p>平台回执确认已发表。平台正文尚未采集。</p>}
+              <pre>{chosen.actualText}</pre>
+            </>:chosen.operationId?<><p>提交标题 · {chosen.deliveredTitle}</p>
+              <p>{historical?'公众号后台已确认发表记录和标题。正文、发布人和公开访问情况待核实。':'平台已确认发表，尚未读取正文。'}</p>
             </>:<>
-              <p>原工作 {chosen.workId} · 交付版本 {chosen.versionId}</p><p>交付标题 {chosen.deliveredTitle} · {simulated?'演练':'实发'}标题 {chosen.actualTitle}</p>
+              <p>交付标题 · {chosen.deliveredTitle}</p><p>{simulated?'演练':'发表'}标题 · {chosen.actualTitle}</p>
               <a href={'/api/creatives/versions/'+chosen.versionId+'/files/body'} target="_blank" rel="noreferrer">打开交付原文</a>
-              {chosen.sameAsDelivered?<p>本次观察声明{simulated?'演练':'实发'}正文与交付原文一致。</p>:<pre style={{ whiteSpace:'pre-wrap' }}>{chosen.actualText}</pre>}
-              <p>交付摘要 {chosen.deliveredBodySha256}</p><p>{simulated?'演练':'实发'}摘要 {chosen.actualBodySha256}</p>
-            </>}</details>}
+              {chosen.sameAsDelivered?<p>记录人已确认正文与交付原文一致。</p>:<pre>{chosen.actualText}</pre>}
+            </>}
+            <details><summary>操作记录</summary>
+              <p>作品记录 {chosen.publicationId}</p>
+              {chosen.operationId&&<p>发布操作 {chosen.operationId}</p>}
+              {chosen.versionId&&<p>交付版本 {chosen.versionId}</p>}
+              {chosen.deliveredBodySha256&&<p>原稿校验值 {chosen.deliveredBodySha256}</p>}
+              {chosen.actualBodySha256&&<p>正文校验值 {chosen.actualBodySha256}</p>}
+              {chosen.payloadSha256&&<p>提交校验值 {chosen.payloadSha256}</p>}
+              {chosen.readbackSha256&&<p>核实校验值 {chosen.readbackSha256}</p>}
+            </details>
+          </details>
+          {historical&&tab==='指标概览'&&<FeedbackWechatStatistics key={chosen.publicationId+':'+view.bindingGeneration}
+            account={account} generation={view.bindingGeneration} publication={chosen.publicationId}/>}
+          {chosen.versionId&&chosen.bindingGeneration===view.bindingGeneration&&<FeedbackAttribution key={chosen.publicationId}
+            accountId={account} generation={view.bindingGeneration} pid={chosen.publicationId}
+            refresh={observations[0]?.observationId??''}/>}
+          {!deliveryId&&chosen.bindingGeneration===view.bindingGeneration&&(chosen.publishedAt||chosen.simulatedAt)&&
+            <FeedbackPages key={chosen.publicationId+':'+view.bindingGeneration} accountId={account} generation={view.bindingGeneration}
+              pub={chosen} works={view.publications} write={write} busy={busy}/>}
         </div>}
-        <div className="fw-pane" hidden={tab!=='记录与更正'}>
+        <div className="fw-pane" hidden={tab!=='记录与更正'||tool!=='none'}>
           <Switcher label="记录方式" items={deliveryId?recording.slice(0,3):recording} value={section} choose={setSection}/>
           {!deliveryId&&section==='采集对账'&&tab==='记录与更正'&&<FeedbackInbox key={view.bindingGeneration} accountId={account}
             generation={view.bindingGeneration} manual={()=>record('批量导入')} refresh={()=>setRefresh(n=>n+1)}
@@ -529,26 +574,35 @@ function FeedbackPanelContent({ account,deliveryId,direct,bindingGeneration,open
             }}
             report={(id)=>{setChoice(id);go('窗口报告')}}/>}
           <div hidden={section!=='手动录入'}>
-            <p>按来源凭据填写起止时间和区间值。已有记录请从「观察历史」更正。</p>
-            <form key={'manual:' + chosen?.publicationId + ':' + newRecord} onSubmit={(e)=>{e.preventDefault();const f=new FormData(e.currentTarget);void write('/observations',{
-              eventId:val(f,'event'),revision:Number(val(f,'revision')),supersedes:val(f,'supersedes'),reason:val(f,'reason'),scope:observationScope,
-              publicationId:observationScope==='work'?chosen?.publicationId:null,externalRef:observationScope==='unmapped'?val(f,'ref'):'',metric,
-              windowStart:time(f,'start'),windowEnd:time(f,'end'),observedAt:time(f,'at'),sourceReceivedAt:val(f,'received')?time(f,'received'):null,
-              value:num(f,'value'),missingReason:val(f,'missing'),denominatorValue:metric==='engagement_rate'?num(f,'denominator'):null,source:val(f,'source'),evidence:val(f,'evidence') })}}>
+            <p className="fw-help">已有数据请到「观察历史」更正。</p>
+            <form className="fw-manual" key={'manual:' + chosen?.publicationId + ':' + newRecord}
+              onSubmit={(e)=>{e.preventDefault();const f=new FormData(e.currentTarget);void write('/observations',{
+                eventId:reference(f,'event'),revision:Number(val(f,'revision')),supersedes:val(f,'supersedes'),reason:val(f,'reason'),
+                scope:observationScope,
+                publicationId:observationScope==='work'?chosen?.publicationId:null,externalRef:observationScope==='unmapped'?val(f,'ref'):'',metric,
+                windowStart:time(f,'start'),windowEnd:time(f,'end'),observedAt:time(f,'at'),sourceReceivedAt:val(f,'received')?time(f,'received'):null,
+                value:metric.endsWith('_fen')?parseYuan(val(f,'value'),1e15):num(f,'value'),
+                  missingReason:val(f,'missing'),denominatorValue:metric==='engagement_rate'?num(f,'denominator'):null,
+                    source:val(f,'source'),evidence:val(f,'evidence') })}}>
               {deliveryId?null:<label>观察归属 <select className="sm-field" value={scope} onChange={(e)=>{
                 setScope(e.target.value)
-                if(e.target.value==='work'&&metric==='followers')setMetric('valid_questions')
+                if((e.target.value==='work'&&metric==='followers')||(e.target.value==='account'&&workCounts.includes(metric)))setMetric('valid_questions')
               }}>{Object.entries(labelScope).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>}
               {observationScope==='unmapped'&&<label>待映射的外部标识 <input className="sm-field" name="ref" required/></label>}
-              <label>指标口径 <select className="sm-field" value={metric} onChange={e=>setMetric(e.target.value)}>{Object.entries(view.metrics).filter(([key])=>!key.startsWith('point_')&&(observationScope!=='work'||key!=='followers')).map(([k,v])=><option key={k} value={k}>{v.name} · {v.unit}</option>)}</select></label>
-              {observationScope==='work'&&!chosen && <p>先登记或选择作品快照，才能保存作品指标。</p>}
+              <label>指标口径 <select className="sm-field" value={metric} onChange={e=>setMetric(e.target.value)}>
+                {Object.entries(view.metrics).filter(([key])=>!key.startsWith('point_')
+                  &&(observationScope!=='account'||!workCounts.includes(key))&&(observationScope!=='work'||key!=='followers'))
+                    .map(([k,v])=><option key={k} value={k}>{v.name} · {k.endsWith('_fen')?'元':v.unit}</option>)}</select></label>
+              {observationScope==='work'&&!chosen && <p>先核对或选择作品，才能保存作品指标。</p>}
+              {metric.endsWith('_fen')&&<p>填入本作品在该窗口内的人民币总额，单位为元。凭据中注明账单号、收入归属或成本包含的模型、制作与返工费用。缺项请留空并注明原因。</p>}
               {observationScope==='unmapped' && <p>未映射的观察保留在列表中，暂不计入窗口报告。</p>}
+              <h4>统计区间</h4>
               <div className="fw-presets sm-actions">{observationScope==='work'&&chosen&&<button type="button" className="sm-btn" onClick={(e)=>{
                 const form=e.currentTarget.form!
                 const { start,end }=completedWeek();
                 (form.elements.namedItem('start') as HTMLInputElement).value=start;
                 (form.elements.namedItem('end') as HTMLInputElement).value=end
-              }}>填入最近7个已结束自然日</button>}
+              }}>最近 7 个完整自然日</button>}
               {observationScope === 'work' && chosen && feedbackPeriods(chosen,now).map(period =>
                 <button key={period.label} type="button" className="sm-btn" disabled={!period.ready}
                   onClick={(event) => {
@@ -557,15 +611,21 @@ function FeedbackPanelContent({ account,deliveryId,direct,bindingGeneration,open
                       const field = form.elements.namedItem(key) as HTMLInputElement
                       field.value = localField(period[key])
                     }
-                  }}>填入{simulated?'演练':'发表后'} {period.label}{!period.ready && '（未结束）'}</button>)}
+                  }}>{simulated?'演练后':'发表后'} {period.label}{!period.ready && '（未结束）'}</button>)}
               </div>
               <label>窗口开始 <input className="sm-field" name="start" type="datetime-local" step="any" required/></label><label>窗口结束 <input className="sm-field" name="end" type="datetime-local" step="any" required/></label>
-              <label>观察时间 <input className="sm-field" name="at" type="datetime-local" required defaultValue={localDateTime()}/></label><label>来源接收时间 <input className="sm-field" name="received" type="datetime-local"/></label>
-              <label>来源事件编号 <input className="sm-field" name="event" required placeholder="来源中唯一的记录编号"/></label>
+              <h4>指标读数</h4>
               <input type="hidden" name="revision" value="1"/>
-              <label>{metric==='engagement_rate'?'互动次数':'指标值'}（空白表示缺失） <input className="sm-field" name="value" type="number" min="0"/></label>
+              {metric.endsWith('_fen') ? <label key={metric}>金额（元，空白表示缺失）
+                <YuanInput className="sm-field" name="value" maxFen={1e15}/></label> :
+                <label key={metric}>{metric==='engagement_rate'?'互动次数':'指标值'}（空白表示缺失）
+                  <input className="sm-field" name="value" type="number" min="0"/></label>}
               <label>缺失原因<input className="sm-field" name="missing" placeholder="缺数时填写，真实零值请填 0" maxLength={1000}/></label>
               {metric==='engagement_rate'&&<label>曝光分母 <input className="sm-field" name="denominator" type="number" min="0"/></label>}
+              <h4>数据来源</h4>
+              <label>观察时间 <input className="sm-field" name="at" type="datetime-local" required defaultValue={localDateTime()}/></label>
+              <label>来源接收时间（选填） <input className="sm-field" name="received" type="datetime-local"/></label>
+              <SourceReference name="event" label="来源编号"/>
               <ObservationSourceFields simulation={observationScope==='work'&&simulated}/><button className="sm-btn sm-btn--primary"  disabled={observationScope==='work'&&!chosen}>保存指标观察</button>
             </form>
           </div>
@@ -579,7 +639,7 @@ function FeedbackPanelContent({ account,deliveryId,direct,bindingGeneration,open
               bindingGeneration={view.bindingGeneration} write={write}/>
           </div>
         </div>
-        {communitySeen&&chosen&&<div hidden={tab!=='评论'} className="fw-pane" key={'community:'+chosen.publicationId}>
+        {communitySeen&&chosen&&<div hidden={tab!=='评论'||tool!=='none'} className="fw-pane" key={'community:'+chosen.publicationId}>
           <CommunityPanel account={account} publication={chosen.publicationId}/>
           {chosen?.workId&&<details><summary>{simulated&&'演练 · '}读者问题与后续工作</summary>
             <form onSubmit={(e)=>{e.preventDefault();const f=new FormData(e.currentTarget)
@@ -591,8 +651,16 @@ function FeedbackPanelContent({ account,deliveryId,direct,bindingGeneration,open
             </form>
             {view.questions.filter(q=>q.publicationId===chosen.publicationId).map(q=><article key={q.questionId}
               data-reader-question={q.questionKey}>
-              <p>{q.text} · {q.evidence} · 原工作 {q.workId}</p>
-              {q.disposition?<p>{q.disposition.action==='continue'?'已续接原工作 '+q.disposition.workId:'已建新机会 '+q.disposition.opportunityId} · {q.disposition.actor} · {q.disposition.reason}</p>:
+              <p>{q.text} · {q.evidence}</p>
+              {q.disposition?<div>
+                <p>{q.disposition.action==='continue'?'已续接原工作':'已建新机会'} · {q.disposition.actor} · {q.disposition.reason}</p>
+                <div className="signal-tools">
+                  {q.disposition.campaignId&&chosen.versionId&&q.workId===chosen.workId&&
+                    <a href={'#/ideas/campaign/'+q.disposition.campaignId+'/'+q.workId+'/'+chosen.versionId}>查看原交付版本与选材</a>}
+                  <a href={'#/ideas/signal/'+q.disposition.signalId}>
+                    {q.disposition.action==='continue'?'查看续接信号':'进入衍生机会与分配'}</a>
+                </div>
+              </div>:
                 <form onSubmit={(e)=>{e.preventDefault();const f=new FormData(e.currentTarget)
                   void write('/questions/'+q.questionId+'/route',{ action:val(f,'action'),actor:val(f,'actor'),reason:val(f,'reason') })}}>
                   <label>后续归属 <select className="sm-field" name="action"><option value="continue">续接原工作</option><option value="opportunity">建立衍生机会</option></select></label>
@@ -601,7 +669,7 @@ function FeedbackPanelContent({ account,deliveryId,direct,bindingGeneration,open
             </article>)}
           </details>}
         </div>}
-        <section aria-label="窗口报告" hidden={tab!=='窗口报告'&&tab!=='改进试验'} className="fw-pane">
+        <section aria-label="窗口报告" hidden={tool!=='none'||tab!=='窗口报告'&&tab!=='改进试验'} className="fw-pane">
           {!reports.length?<div className="fw-first"><h3>暂无窗口报告</h3><p>先录入一条作品观察，保存后即可核对报告和原始依据。</p>
             <button className="sm-btn" type="button" onClick={()=>record('手动录入')}>录入指标</button></div>:
             <><SettingsSelect label="报告版本" value={report?.reportId??''} onChange={setChoice}
@@ -615,15 +683,19 @@ function FeedbackPanelContent({ account,deliveryId,direct,bindingGeneration,open
                   {nextReport&&<button className="sm-btn" type="button" onClick={()=>setChoice(nextReport.reportId)}>查看下一版 · v{nextReport.version}</button>}
                 </div>
                 <ReportOverview report={report} publications={view.publications} observations={view.observations}/>
-                <button type="button" className="sm-btn" onClick={()=>void reproduce(report.reportId)}>按原输入复算</button>
+                <div className="sm-actions">
+                  {chosenInReport&&chosen?.workId&&<button type="button" className="sm-btn sm-btn--primary"
+                    onClick={()=>go('改进试验')}>从这份报告改进</button>}
+                  <button type="button" className="sm-btn" onClick={()=>void reproduce(report.reportId)}>按原输入复算</button>
+                </div>
                 {verified===report.reportId&&<p role="status">已按冻结输入复算一致</p>}
-                {!deliveryId&&chosen&&!simulated&&report.observationBasis==='observed'&&chosenInReport&&<ReportIdeaLink key={report.reportId+':'+chosen.publicationId}
+                {!deliveryId&&chosen&&!simulated&&report.observationBasis==='observed'&&chosenInReport&&<ReportIdeaLink generation={view.bindingGeneration} key={'idea:'+report.reportId+':'+chosen.publicationId}
                   account={account} reportId={report.reportId} publicationId={chosen.publicationId}/>}
                 {openStudy&&chosen&&chosenInReport&&report.inputManifest.scope==='work'&&<PublicationResearch
                   key={report.reportId+':'+chosen.publicationId} account={account} generation={view.bindingGeneration}
                   reportId={report.reportId} publicationId={chosen.publicationId} openStudy={openStudy}
                   inputs={report.inputManifest.inputs.filter(i=>i.publicationId===chosen.publicationId)}/>}
-                {chosenInReport&&chosen?.workId&&<button type="button" className="sm-btn sm-btn--primary" onClick={()=>go('改进试验')}>从这份报告改进</button>}
+
               </div>
               {trialsSeen&&<div hidden={tab!=='改进试验'} className="fw-pane">
                 {chosenInReport&&!simulated&&report.observationBasis==='observed'&&<Switcher label="改进路径"
@@ -639,7 +711,8 @@ function FeedbackPanelContent({ account,deliveryId,direct,bindingGeneration,open
 
                       seed={learning?.reportId===report.reportId&&
                         learning.publicationId===chosen.publicationId?learning.seed:undefined} account={account}
-                      publication={chosen.publicationId} report={report.reportId} questions={view.questions}/>
+                      generation={view.bindingGeneration} publication={chosen.publicationId}
+                      report={report.reportId} questions={view.questions}/>
                     : <p>请选择包含当前作品的报告，或切换到报告中的作品，再提出改进。</p>)}
                 </>}
               </div>}
@@ -685,7 +758,7 @@ function WorkWindow({ work, view, clock }: { work: Publication; view: View; cloc
     </div>}
     {active&&!active.ready?<p role="status">观察中，窗口将在 {labelDate(active.end)} 结束。</p>:issue?<p role="alert">{issue}</p>:<>
       <dl className="fw-kpis">
-        {['views','impressions','engagement_rate','valid_questions'].filter(key=>view.metrics[key]).map((key)=>{
+        {['views','impressions','engagement_rate','valid_questions',...workCounts.filter(key=>latest.has(key))].filter(key=>view.metrics[key]).map((key)=>{
           const definition=view.metrics[key]
           const row=latest.get(key)
           const rate=definition.aggregation==='pooled_percent'
@@ -694,20 +767,34 @@ function WorkWindow({ work, view, clock }: { work: Publication; view: View; cloc
           return <div key={key}>
             <dt>{definition.name}</dt>
             <dd data-empty={value==null} aria-label={unavailable?'曝光为零，比率无定义':value==null?'缺失':undefined}>
-              {unavailable?'无定义':value==null?'—':amount(value)+(rate?'%':'')}</dd>
+              {unavailable?'无定义':value==null?'暂无数据':key.endsWith('_fen')?formatFen(value):amount(value)+(rate?'%':'')}</dd>
             {row?.missingReason&&<p className="fw-missing" title={row.missingReason}>{row.missingReason}</p>}
             {rate&&row&&<p>互动 {amount(row.value)} / 曝光 {amount(row.denominatorValue)}</p>}
           </div>
         })}
       </dl>
-      {!latest.size?<p>暂无完整观察。横线表示缺失，实测零值显示为 0。</p>:
+      {(['plays','cost_fen'] as const).map((key)=>{
+        const roi=key==='cost_fen'
+        const other=roi?'revenue_fen':'work_likes'
+        if (!latest.has(key)&&!latest.has(other)) return null
+        const base=latest.get(key)?.value
+        const count=latest.get(other)?.value
+        const value=base&&count!=null?100*(roi?count-base:count)/base:null
+        return <p key={key}>{roi?'ROI（收入 − 成本）÷ 成本':'点赞率（点赞 ÷ 播放）'} · {percentText(base,value)}</p>
+      })}
+      {!latest.size?<p>此区间还没有完整数据。可切换区间，或录入已有读数。</p>:
         <details className="fw-evidence"><summary>指标依据 · {latest.size} 项</summary>
           {[...latest].map(([key,row])=><p
             key={key}>{view.metrics[key]?.name||key} · {originLabels[row.source]} · v{row.revision} · {row.evidence}
-            {row.missingReason&&' · '+row.missingReason} · {localTime(row.observedAt)} · {row.eventId}</p>)}
+            {row.missingReason&&' · '+row.missingReason} · {localTime(row.observedAt)}</p>)}
         </details>}
     </>}
   </section>
+}
+
+function percentText(base:number|null|undefined,value:number|null) {
+  if (base===0) return '分母为 0，比率无定义'
+  return value==null?'缺少同窗数据，暂无法计算':amount(value)+'%'
 }
 
 function ReportOverview({ report, publications, observations }: {
@@ -719,40 +806,60 @@ function ReportOverview({ report, publications, observations }: {
   const { inputs, definition } = manifest
   const records = new Map(observations.map(row => [row.observationId,row]))
   const titles = new Map(publications.map(p => [p.publicationId, p.actualTitle]))
+  const money = definition.unit === '分'
+  const display = money ? formatFen : amount
   const rate = definition.aggregation === 'pooled_percent'
   const point = definition.aggregation==='point'
-  const sources = point ? report.observationBasis==='simulation'?'本地演练快照':'绑定账号平台采集' : reportSources(inputs)
+  const sources = point ? report.observationBasis==='simulation'?'本机演练':'绑定账号平台采集' : reportSources(inputs)
   const simulated = new Set(publications.filter(p => p.source === 'simulation').map(p => p.publicationId))
   const hasSimulatedWork = inputs.some(i => i.publicationId && simulated.has(i.publicationId))
   return <>
-    <h3 className="sm-section-title">{basisLabels[report.observationBasis]} · {definition.name} · {labelScope[manifest.scope]} · v{report.version}</h3>
-    {report.observationBasis === 'mixed' && <p role="status">该历史报告合并了实际与演练数据。原结果可复算，请按各自口径查看后续报告。</p>}
-    <p>{point?'采集时点 '+localTime(manifest.windowStart):localTime(manifest.windowStart)+' 至 '+localTime(manifest.windowEnd)}（本机时间）</p>
-    <p className={hasSimulatedWork || inputs.some(i => i.source === 'simulation') ? 'feedback-simulated' : ''}>
-      观察来源 · {sources}{hasSimulatedWork && ' · 含演练作品'} · {manifest.scope === 'work' ? '合计 ' + inputs.length + ' 件作品' : '账号汇总'}
-    </p>
-    <dl className="insight-metrics" data-long={amount(result.value).length > 8}>
-      <div><dt>结果</dt>{' '}<dd>{rate && result.denominator === 0 ? '无定义' : amount(result.value)}{result.value != null && <small> {definition.unit}</small>}</dd></div>
+    <h3 className="sm-section-title">{definition.name} · {labelScope[manifest.scope]}{hasSimulatedWork&&' · 演练'}</h3>
+    {report.observationBasis === 'mixed' && <p role="status">此报告混合了实际与演练数据，请分开查看后续报告。</p>}
+    <p>{point?'采集时点 '+localTime(manifest.windowStart):rangeLabel(manifest.windowStart,manifest.windowEnd)}</p>
+    <dl className="insight-metrics" data-long={display(result.value).length > 8}>
+      <div><dt>结果</dt>{' '}<dd>{rate && result.denominator === 0 ? '无定义' : display(result.value)}
+        {!money && result.value != null && <small> {definition.unit}</small>}</dd></div>
       <div><dt>有值 / 纳入</dt><dd>{result.known} / {result.included}</dd></div>
       <div><dt>缺失</dt><dd>{result.missing}</dd></div>
     </dl>
-    {point?<p>账号时点总量，不参与作品区间汇总。</p>:<p>分母 {amount(result.denominator)}（{definition.denominator}） · {rate ? '合计互动次数 ÷ 合计曝光次数' : '有值记录求和'}</p>}
     {rate && !result.denominator && <p>{result.denominator===0?'曝光分母为 0，互动率无定义。':'缺少有效曝光分母，无法计算互动率。'}</p>}
-    <p>{report.reason} · {result.interpretation}</p>
+    {report.paired?.map((pair)=>{
+      const peer=pair.peerId?records.get(pair.peerId):null
+      const roi=pair.kind==='roi'
+      return <article key={pair.publicationId}>
+        <h4>{titles.get(pair.publicationId)} · {roi?'ROI':'点赞率'} · {percentText(pair.base,pair.percent)}</h4>
+        <p>{roi?'（收入 − 成本）÷ 成本 · 收入 '+formatFen(pair.count)+' / 成本 '+formatFen(pair.base):
+          '点赞 '+amount(pair.count)+' / 播放 '+amount(pair.base)}</p>
+        <p>同窗配对依据 · {peer?readingSources[peer.source]+' · '+peer.evidence+' · v'+peer.revision:'未取得'}</p>
+      </article>
+    })}
+    <p>{report.reason}</p>
     <details>
-      <summary>冻结的报告输入</summary>
-      <p>修订事件 {report.changedByEvent} · 报告 {report.reportId}</p>
-      {report.previousReportId && <p>上一报告 {report.previousReportId}</p>}
-      <p>{manifest.windowStart} 至 {manifest.windowEnd}</p>
-      <p>清单摘要 {report.inputManifestSha256}</p>
+      <summary>查看计算依据</summary>
+      <p className={hasSimulatedWork || inputs.some(i => i.source === 'simulation') ? 'feedback-simulated' : ''}>
+        观察来源 · {sources}{hasSimulatedWork && report.observationBasis!=='simulation' && ' · 含演练作品'} ·{' '}
+        {manifest.scope === 'work' ? '合计 ' + inputs.length + ' 件作品' : '账号汇总'}
+      </p>
+      {point?<p>账号时点总量，不参与作品区间汇总。</p>:<p>分母 {amount(result.denominator)}（{definition.denominator}） ·{' '}
+        {rate ? '合计互动次数 ÷ 合计曝光次数' : '有值记录求和'}</p>}
+      <p>{result.interpretation}</p>
+      <details><summary>报告编号与校验</summary>
+        <p>修订事件 {report.changedByEvent} · 报告 {report.reportId}</p>
+        {report.previousReportId && <p>上一报告 {report.previousReportId}</p>}
+        <p>清单摘要 {report.inputManifestSha256}</p>
+      </details>
       {inputs.map(i => <article key={i.observationId}>
         <h4>{i.publicationId ? titles.get(i.publicationId) ?? '作品' : '账号级'} · {readingSources[i.source]}</h4>
-        <p>{i.eventId} v{i.revision}{i.supersedes && ' · 更正 ' + i.supersedes} · {i.evidence}</p>
-        {records.has(i.observationId)&&<p>原记录 {amount(records.get(i.observationId)?.value)}
+        <p>第 {i.revision} 版 · {i.evidence}</p>
+        {records.has(i.observationId)&&<p>原记录 {display(records.get(i.observationId)?.value)}
           {rate && ' / 曝光 ' + amount(records.get(i.observationId)?.denominatorValue)}
           {records.get(i.observationId)?.missingReason && ' · ' + records.get(i.observationId)?.missingReason}</p>}
-        {i.publicationId && <p>作品快照 {i.publicationId}</p>}
-        <p>输入摘要 {i.sha256}</p>
+        <details><summary>原始记录编号</summary>
+          <p>{i.eventId}{i.supersedes && ' · 更正 ' + i.supersedes}</p>
+          {i.publicationId && <p>作品 {i.publicationId}</p>}
+          <p>校验值 {i.sha256}</p>
+        </details>
       </article>)}
     </details>
   </>
@@ -763,6 +870,7 @@ function ObservationList({ deliveryId, observations, metrics, publications, writ
     deliveryId?:string
     write:(path:string,body:Record<string,unknown>)=>Promise<boolean|undefined>
   }) {
+  const [onlyCurrent,setOnlyCurrent]=useState(false)
   const [pendingOnly,setPendingOnly] = useState(false)
   const superseded = new Set(observations.map(row=>row.supersedes).filter(Boolean))
   const linked = new Map(observations.filter(row=>row.mappedFrom).map(row=>[row.mappedFrom!.observationId,row]))
@@ -771,7 +879,7 @@ function ObservationList({ deliveryId, observations, metrics, publications, writ
   const [query, setQuery] = useState('')
   const [source, setSource] = useState('')
   const titles = new Map(publications.map(p => [p.publicationId, p.actualTitle]))
-  const matches = (pendingOnly?pending:observations).filter(o => (!source || source === o.source) &&
+  const matches = (pendingOnly?pending:observations).filter(o => (!onlyCurrent||current(o))&&(!source || source === o.source) &&
     [o.eventId, o.externalRef, o.evidence, metrics[o.metric]?.name, labelScope[o.scope], o.publicationId && titles.get(o.publicationId)]
       .some(s => s?.toLowerCase().includes(query.trim().toLowerCase())))
   const { rows,pager,resetPage } = useFeedbackPage(matches)
@@ -781,6 +889,7 @@ function ObservationList({ deliveryId, observations, metrics, publications, writ
       <div className="sm-actions matrix-filter">
         {!deliveryId&&<button className="sm-btn" aria-pressed={pendingOnly} onClick={()=>{resetPage();setPendingOnly(!pendingOnly)}}>
           {pendingOnly?'显示全部观察':'只看待关联（'+pending.length+'）'}</button>}
+        <label><input type="checkbox" checked={onlyCurrent} onChange={(e)=>{resetPage();setOnlyCurrent(e.target.checked)}}/>只看有效版本</label>
         <input className="sm-field" type="search" aria-label="搜索指标观察" placeholder="作品、指标、事件或凭据" value={query} onChange={(e) => {resetPage();setQuery(e.target.value)}}/>
         <select className="sm-field" aria-label="按来源筛选观察" value={source} onChange={(e) => {resetPage();setSource(e.target.value)}}>
           <option value="">全部来源</option>
@@ -793,16 +902,19 @@ function ObservationList({ deliveryId, observations, metrics, publications, writ
           <thead><tr><th scope="col">归属与指标</th><th scope="col">观察值</th><th scope="col">来源与凭据</th></tr></thead>
           <tbody>{rows.map(o => <tr key={o.observationId} data-feedback-event={o.eventId}>
             <th scope="row">{metrics[o.metric]?.name}<p>{labelScope[o.scope]}{o.publicationId ? ' · ' + (titles.get(o.publicationId) ?? o.publicationId) : o.externalRef && ' · ' + o.externalRef}</p></th>
-            <td>{o.metric === 'engagement_rate' ? '互动 ' + amount(o.value) + ' / 曝光 ' + amount(o.denominatorValue) : amount(o.value)}
+            <td>{o.metric === 'engagement_rate' ? '互动 ' + amount(o.value) + ' / 曝光 ' + amount(o.denominatorValue)
+              : o.metric.endsWith('_fen')?formatFen(o.value):amount(o.value)}
               {o.metric==='engagement_rate'&&o.denominatorValue===0&&<p>比率无定义</p>}
               {o.missingReason&&<p>缺失 · {o.missingReason}</p>}</td>
             <td><details>
-              <summary>{o.observationBasis==='simulation'?'演练 · ':''}{readingSources[o.source]} · v{o.revision}</summary>
+              <summary>{o.observationBasis==='simulation'&&o.source!=='simulation'?'演练 · ':''}
+                {readingSources[o.source]} · v{o.revision}</summary>
               {o.importReceipt&&<p>导入人 {o.importReceipt.actor} · 行 {o.importReceipt.row} · 文件摘要 {o.importReceipt.sheetSha256}</p>}
               {o.mappedFrom&&<p>由 {o.mappedFrom.actor} 从 {o.mappedFrom.eventId} 关联 · {o.mappedFrom.reason}</p>}
               <p>{o.eventId}{o.supersedes && ' · 更正 ' + o.supersedes} · {o.evidence} {o.reason}</p>
-              <p>{o.metric.startsWith('point_')?'账号时点 '+o.observedAt:'窗口 '+o.windowStart+' 至 '+o.windowEnd}</p>
-              <p>观察 {o.observedAt} · 来源接收 {o.sourceReceivedAt??'未知'} · 本地入账 {o.recordedAt}
+              <p>{o.metric.startsWith('point_')?'账号时点 '+localTime(o.observedAt):rangeLabel(o.windowStart,o.windowEnd)}</p>
+              <p>观察 {localTime(o.observedAt)} · 接收 {o.sourceReceivedAt?localTime(o.sourceReceivedAt):'未知'}
+                · 入账 {localTime(o.recordedAt)}
                 {!o.metric.startsWith('point_') && o.sourceReceivedAt && Date.parse(o.sourceReceivedAt)>Date.parse(o.windowEnd) ? ' · 窗口结束后收到' : ''}</p>
             </details>
             {linked.has(o.observationId)&&<p>已关联 · {titles.get(linked.get(o.observationId)!.publicationId!)}</p>}

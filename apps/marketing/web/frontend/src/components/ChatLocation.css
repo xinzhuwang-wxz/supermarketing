@@ -7,7 +7,7 @@
 .chat-location :is(p, footer) { margin: 0; }
 .chat-location label { display: grid; min-width: 0; gap: 6px; }
 .chat-location :is(input, select) { width: 100%; }
-.chat-location pre { padding: 12px; background: var(--surface-2); border-radius: var(--radius); }
+.chat-location pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px; background: var(--surface-2); border-radius: var(--radius); }
 .chat-location-image { position: relative; width: fit-content; margin-inline: auto; overflow: hidden; }
 .chat-location-image img, .chat-location video { display: block; max-height: 28dvh; max-width: 100%; }
 .chat-location video { width: 100%; background: var(--surface-2); }
@@ -17,3 +17,6 @@
 }
 .chat-location-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; }
 .chat-location-summary { font-size: 13px; color: var(--accent-end); overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .chat-location-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

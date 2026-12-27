@@ -15,7 +15,7 @@ function MediaOption({ file, order, onToggle }: {
   const url = mediaUrl(file.path)
   return <div className="library-option">
     <button type="button" className={selected ? 'media-cell sel' : 'media-cell'}
-      aria-label={file.path} aria-pressed={selected} title={file.path}
+      aria-label={[file.path.split('/').at(-2),file.name].filter(Boolean).join(' · ')} aria-pressed={selected} title={file.path}
       onClick={() => onToggle(file.path)}>
       <span className="library-option-cover">
         {failed ? <span>缩略图不可用</span> : file.kind === 'image'
@@ -24,10 +24,10 @@ function MediaOption({ file, order, onToggle }: {
         {selected && <span className="media-check" aria-hidden="true">{order}</span>}
       </span>
       <span className="library-option-name">{file.name}</span>
-      <span className="library-option-folder">{file.path.slice(0, -file.name.length)}</span>
+      <span className="library-option-folder">{file.path.split('/').at(-2) || '内容库'}</span>
     </button>
     <a className="sm-btn sm-btn--ghost" href={url} target="_blank" rel="noreferrer"
-      aria-label={'预览 ' + file.path}>{file.kind === 'image' ? '预览图片' : '预览视频'} ↗</a>
+      aria-label={'预览 ' + file.name}>{file.kind === 'image' ? '预览图片' : '预览视频'} ↗</a>
   </div>
 }
 
@@ -51,7 +51,7 @@ export default function PublishMediaPicker({ files, selected, onToggle }: {
   return <div className="library-picker">
     <label className="field-label">
       搜索内容库素材
-      <input className="sm-field" type="search" placeholder="按文件名、目录或标签搜索" value={query} onChange={event => {
+      <input className="sm-field" type="search" placeholder="按文件名、目录或标签搜索" value={query} onChange={(event) => {
         setQuery(event.target.value)
         reset()
       }} />

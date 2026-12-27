@@ -69,7 +69,8 @@ def processes(pid=None):
     result={}
     for line in raw.splitlines():
         parts=line.strip().split(None,9)
-        if len(parts)!=10:continue
+        if len(parts)!=10:
+            continue
         try:
             pid,ppid,pgid=map(int,parts[:3])
         except ValueError:
@@ -100,7 +101,8 @@ def inspect_group(receipt, table):
     if leader and leader[3]!=receipt["born"]:
         return None
     members={p:v for p,v in table.items() if v[1]==pid and not v[2].startswith("Z")}
-    if not members:return {}
+    if not members:
+        return {}
     # The fixed supervisor and renderer carry both UUIDs; an unrelated group is never signalled.
     if any(receipt["attemptId"] not in v[4] or receipt["requestId"] not in v[4] or WORKER.name not in v[4] for v in members.values()):
         return None
@@ -125,8 +127,17 @@ def model_authorization(root, account):
     return {}
 
 
-def model_fee_limit(root, account):
+def model_fee_limit(root, account, choice=None, generation=None):
     conf = model_authorization(root, account)
+    if choice:
+        from .work_composition import options
+        selected = next((row for row in options(conf, generation) if row["choice"] == choice), None)
+        if not selected:
+            raise HTTPException(409, "正文替代通道权限、能力或报价已变化，未提交")
+        count = conf.get("maxUnreportedRequests")
+        if type(count) is not int or count < 1:
+            raise HTTPException(409, "替代通道须有明确的未报账上限")
+        return {**selected, "pendingLimit": count}
     count = conf.get("maxUnreportedRequests")
     maximum = conf.get("maxRequestFeeCents")
     if "maxUnreportedRequests" not in conf and "maxRequestFeeCents" not in conf:
@@ -156,7 +167,8 @@ class WorkRunExecutor:
     def patch(self,attempt,**values):
         with self.db() as db:
             row=db.execute("SELECT body FROM attempt WHERE id=?",(attempt,)).fetchone()
-            if not row:raise HTTPException(404,"原执行请求不存在")
+            if not row:
+                raise HTTPException(404,"原执行请求不存在")
             receipt=json.loads(row[0])
             if receipt["state"] in {"completed","failed","stopped"} and values.get("state",receipt["state"]) != receipt["state"]:
                 return receipt
@@ -174,16 +186,18 @@ class WorkRunExecutor:
         with self.db() as db:
             row=db.execute("SELECT signature,body FROM attempt WHERE id=? OR request=?",(attempt,request)).fetchone()
             if row:
-                if row[0]!=sign:raise HTTPException(409,"原请求与执行代次不一致")
+                if row[0]!=sign:
+                    raise HTTPException(409,"原请求与执行代次不一致")
                 return json.loads(row[1]),False
-            if not start and not seal_missing:raise HTTPException(404,"此尝试尚未提交")
+            if not start and not seal_missing:
+                raise HTTPException(404,"此尝试尚未提交")
             node=c.get("nodeKind") or {"body":"copy","cover":"cover"}.get(ident["node"])
             rec={**ident,"nodeKind":node,"mode":c.get("mode") or ("local" if node=="cover" else "dsh"),
                  "fault":c.get("fault") or "","state":"running","feeStatus":"not_submitted",
                  "created":time.time(),"processTreeEnded":False}
             if start and "planRevision" in c:
                 rec.update(planRevision=c["planRevision"], controlEpoch=c["controlEpoch"],
-                           stageManifestId=c.get("stageManifestId"))
+                           stageManifestId=c.get("stageManifestId"), cover=c.get("cover"))
             owner=(processes(os.getpid()) or {}).get(os.getpid())
             rec.update(executorPid=os.getpid(),executorBorn=owner[3] if owner else None)
             if seal_missing and c.get("effectPossible"):
@@ -235,7 +249,14 @@ class WorkRunExecutor:
                 f"账号平台：{self.directory.get(r['accountId'])['platform']}\n"
                 f"获准材料：\n{document}")
 
+    def current_limit(self, r):
+        choice = (r.get("modelFeeLimit") or {}).get("choice")
+        generation = self.directory.get(r["accountId"])["bindingGeneration"] if choice else None
+        return model_fee_limit(self.root, r["accountId"], choice, generation)
+
     def approved(self,r):
+        if (r.get("modelFeeLimit") or {}).get("choice"):
+            return self.current_limit(r)["model"]
         return model_authorization(self.root, r["accountId"]).get("model")
 
     def folder(self,r):
@@ -256,20 +277,23 @@ class WorkRunExecutor:
             return row[0] if row else None
 
     def finish_text(self,r,text,fee):
-        if not text.strip():return self.patch(r["attemptId"],state="failed",reason="未取得非空正文",feeStatus=fee)
+        if not text.strip():
+            return self.patch(r["attemptId"],state="failed",reason="未取得非空正文",feeStatus=fee)
         try:
             current=self.context(r,outbound=r["mode"]=="dsh")
         except HTTPException as error:
             return self.patch(r["attemptId"],state="failed",reason=str(error.detail),feeStatus=fee)
         if digest(current["document"].encode())!=r["inputSha256"]:
             return self.patch(r["attemptId"],state="failed",reason="固定输入已变化，结果不可采用",feeStatus=fee)
-        path=self.folder(r)/"copy.md";write_file(path,text.encode())
+        path=self.folder(r)/"copy.md"
+        write_file(path,text.encode())
         return self.patch(r["attemptId"],state="completed",reason="正文已写入并复核摘要",
                           feeStatus=fee,artifact=artifact(path,"text/markdown"),**({"feeCents":0} if fee=="simulated" else {}))
 
     async def execute(self,c):
         r,fresh=self.claim(c,True)
-        if not fresh:return r
+        if not fresh:
+            return r
         attempt=r["attemptId"]
         writer = ExitStack()
         try:
@@ -295,15 +319,17 @@ class WorkRunExecutor:
                 if r["fault"]=="unknown-after-send":
                     return self.patch(attempt,state="unknown",feeStatus="unknown",reason="受理回执中断，须核对原请求")
                 return self.finish_text(r,text,"simulated")
+            if c.get("modelFeeLimit"):
+                r = self.patch(attempt, modelFeeLimit=c["modelFeeLimit"])
             model=self.approved(r)
             if not model or not os.environ.get("SUPERMARKETING_DSH_TOKEN") or not os.environ.get("SUPERMARKETING_DSH_URL"):
                 raise HTTPException(403,"本账号缺少有效的模型授权或本机 DSH 连接，未提交")
             if c.get("modelFeeLimit") is not None:
-                if (c["modelFeeLimit"] != model_fee_limit(self.root, r["accountId"])
+                if (c["modelFeeLimit"] != self.current_limit(r)
                         or c["modelFeeLimit"]["model"] != model):
                     raise HTTPException(409, "模型费用策略已变化，请核对后再执行")
-                r = self.patch(attempt, modelFeeLimit=c["modelFeeLimit"])
-            workdir=self.folder(r)/"session";workdir.mkdir(mode=0o700,exist_ok=True)
+            workdir=self.folder(r)/"session"
+            workdir.mkdir(mode=0o700,exist_ok=True)
             prompt=self.writing_prompt(r,document)
             r=self.patch(attempt,promptVersion="marketing-copy-v2",promptSha256=digest(prompt.encode()),model=model)
             self.preflight(r)
@@ -344,34 +370,55 @@ class WorkRunExecutor:
             writer.close()
 
     async def send_dsh(self,r,model,document,workdir):
-        attempt=r["attemptId"];text=[];native_ids=set();stop=[]
+        attempt=r["attemptId"]
+        text=[]
+        native_ids=set()
+        stop=[]
+        limit = r.get("modelFeeLimit") or {}
+        expected = (limit["protocol"], limit["endpointId"]) if limit.get("choice") else None
         request=RunRequest(prompt=document,cwd=workdir,env=dict(os.environ),model=model,sandbox="read-only",
-                           session_key=attempt,node_request_id=r["requestId"])
+                           session_key=attempt,node_request_id=r["requestId"],expected_route=expected)
         def emit(kind,value):
-            if kind=="token":text.append(value)
-            elif kind=="replace":text[:]=[value]
+            if kind=="token":
+                text.append(value)
+            elif kind=="replace":
+                text[:]=[value]
             elif kind=="prompt_identity":
                 event=json.loads(value)
-                if event["request_id"]!=r["requestId"]:raise HarnessError("原生请求标识不匹配")
+                if event["request_id"]!=r["requestId"]:
+                    raise HarnessError("原生请求标识不匹配")
                 if "planRevision" in r:
                     try:
-                        if model != self.approved(r) or r.get("modelFeeLimit") != model_fee_limit(self.root, r["accountId"]):
+                        if model != self.approved(r) or r.get("modelFeeLimit") != self.current_limit(r):
                             raise HarnessError("模型授权或费用上限已变化")
                         self.preflight(r, dispatch=True)
                     except HTTPException as exc:
                         raise HarnessError(str(exc.detail)) from exc
-                elif r.get("modelFeeLimit") and r["modelFeeLimit"] != model_fee_limit(self.root, r["accountId"]):
+                elif r.get("modelFeeLimit") and r["modelFeeLimit"] != self.current_limit(r):
                     raise HarnessError("模型授权或费用上限已变化")
                 self.patch(attempt,sessionId=event["native_id"],afterSeq=event["after_seq"],submitted=True,feeStatus="unknown")
             elif kind=="node_native_identity":
                 event=json.loads(value)
-                if event.get("callId"):native_ids.add(event["callId"])
+                if event.get("callId"):
+                    native_ids.add(event["callId"])
+                usage = event.get("usage")
+                if isinstance(usage, dict) and all(type(usage.get(k)) is int and usage[k] >= 0
+                                                    for k in ("inputTokens", "outputTokens")):
+                    self.patch(attempt, usage={k: usage[k] for k in ("inputTokens", "outputTokens")})
                 self.patch(attempt,turnId=event["turn"],callIds=sorted(native_ids),
                            **({"modelAttemptId":event["modelAttemptId"]} if event.get("modelAttemptId") else {}))
-            elif kind=="stop_receipt":stop.append(value)
+            elif kind=="stop_receipt":
+                stop.append(value)
         async def ask(*args,**kwargs):
             return {"permission":["拒绝"]}
         try:
+            if model.startswith("supermarketing-"):
+                from .harnesses.dsh_model_config import admission_route
+                route = await admission_route(request.env, model)
+                if expected and (route.get("protocol"), route.get("endpointId")) != expected:
+                    self.patch(attempt, state="failed", reason="正文替代通道的地址或协议与授权不符，未提交")
+                    return
+                self.patch(attempt, route=route)
             await DSHAdapter().run(request,emit,ask,lambda native:self.patch(attempt,sessionId=native))
             if r["fault"] in ("disconnect-after-model","unknown-after-send") and os.environ.get("SUPERMARKETING_RUN_FIXTURES")=="1":
                 self.patch(attempt,state="unknown",feeStatus="unknown",reason="隔离演练在原生完成后中断交接，核查原请求")
@@ -390,7 +437,11 @@ class WorkRunExecutor:
         context = self.context(r)
         cover_style = next((ref for ref in context.get("styleReferences", []) if ref["step"] == "cover"), None)
         compiled=read_compilation(self.directory,r["accountId"],r["compileId"])
-        selected=compiled["selectionManifest"];recipe=compiled["mediaRecipe"]
+        selected=r.get("cover") or compiled["selectionManifest"]
+        recipe=compiled["mediaRecipe"]
+        if r.get("cover") and not any(ref["kind"] == "asset" and ref["key"] == selected["assetId"]
+                                      and ref["version"] == selected["assetVersion"] for ref in context["references"]):
+            raise HTTPException(409, "指定封面不属于本次步骤清单")
         with sku_library.connect(self.root) as db:
             src=sku_library.allow(db,selected["assetId"],"production",account=r["accountId"])
             if src["version"]!=selected["assetVersion"] or src["digest"]!=selected["sourceSha256"]:
@@ -399,17 +450,29 @@ class WorkRunExecutor:
             raise HTTPException(409,"首图配方规格超出预算")
         folder=self.folder(r)
         write_file(folder/"recipe.json",encoded({"requestId":r["requestId"],"size":recipe["width"],"sourceSha256":src["digest"],"assetId":src["id"],
-                                               "assetVersion":src["version"],"accountId":r["accountId"],
+                                               "assetVersion":src["version"],"accountId":r["accountId"],"frame":selected.get("frame","fit"),
                                                **({"coverStyle": cover_style} if cover_style else {})}).encode())
-        if os.name!="posix":raise HTTPException(409,"当前平台缺少可验证的进程组追踪")
+        if os.name!="posix":
+            raise HTTPException(409,"当前平台缺少可验证的进程组追踪")
         flag="hold-fixture" if r["fault"]=="hold-after-spawn" else "render-now"
-        env = {"HOME": str(folder), "PATH": os.defpath, "PYTHONPATH": str(WORKER.parents[1])}
+        # The durable recipe, output and receipt outlive the execution directory.
+        scratch = folder / "scratch"
+        env = {"HOME": str(scratch), "TMPDIR": str(scratch), "PATH": os.defpath,
+               "PYTHONPATH": str(WORKER.parents[1])}
         if "SUPERMARKETING_SHARED_OBJECT_DIR" in os.environ:
             env["SUPERMARKETING_SHARED_OBJECT_DIR"] = os.environ["SUPERMARKETING_SHARED_OBJECT_DIR"]
         self.preflight(r, dispatch=True)
-        proc=subprocess.Popen([sys.executable,str(WORKER),"supervise",str(folder),r["requestId"],flag,str(lease_fd)],
-                stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True,
-                env=env,pass_fds=(lease_fd,))
+        scratch.mkdir(mode=0o700)
+        try:
+            proc = subprocess.Popen(
+                [sys.executable, str(WORKER), "supervise", str(folder), r["requestId"], flag, str(lease_fd)],
+                cwd=scratch, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                start_new_session=True, env=env, pass_fds=(lease_fd,),
+            )
+        except OSError:
+            scratch.rmdir()
+            raise
+        admitted = False
         try:
             owner=(processes(proc.pid) or {}).get(proc.pid)
             if not owner or owner[1]!=proc.pid:
@@ -418,10 +481,16 @@ class WorkRunExecutor:
                               inputSha256=digest((folder/"recipe.json").read_bytes()),feeStatus="local",feeCents=0,
                               reason="本机首图处理中")
             _children[(str(self.root),r["attemptId"])]=proc
-            proc.stdin.write(b"begin\n");proc.stdin.flush()
+            admitted = True
+            proc.stdin.write(b"begin\n")
+            proc.stdin.flush()
             return result
         finally:
             proc.stdin.close()
+            if not admitted:
+                # No begin signal: EOF ends the supervisor without spawning a renderer.
+                proc.wait()
+                scratch.rmdir()
 
     def observe_cover_group(self, receipt):
         key=(str(self.root), receipt["attemptId"])
@@ -430,37 +499,61 @@ class WorkRunExecutor:
         # still required: a known child exit alone cannot establish descendant exit.
         if child is not None and child.poll() is not None:
             _children.pop(key,None)
-        return owned_group(receipt)
+        members = owned_group(receipt)
+        if members is None and child is not None and child.poll() is not None:
+            # ps may have raced the supervisor's exit. Recheck the entire group
+            # after reaping it. A surviving renderer must still pass identity checks.
+            _children.pop(key, None)
+            return owned_group(receipt)
+        return members
 
     def cover_result(self,r):
-        folder=self.folder(r);attempt=r["attemptId"]
+        folder=self.folder(r)
+        attempt=r["attemptId"]
         members=self.observe_cover_group(r)
-        if members is None:return self.patch(attempt,state="unknown",reason="无法核实所属进程组")
-        if members:return self.patch(attempt,state="running",processIds=sorted(members),reason="原进程组仍在运行")
+        if members is None:
+            return self.patch(attempt,state="unknown",reason="无法核实所属进程组")
+        if members:
+            return self.patch(attempt,state="running",processIds=sorted(members),reason="原进程组仍在运行")
+        try:
+            (folder / "scratch").rmdir()
+        except FileNotFoundError:
+            pass  # Already reconciled, or dispatched by an earlier worker.
+        except OSError:
+            return self.patch(attempt, state="unknown", processTreeEnded=True,
+                              reason="进程组已退出，临时目录仍有占用或未归档文件，请核对后查回原请求")
         if (folder/"completion.json").is_file():
             try:
                 raw=json.loads((folder/"completion.json").read_text())
                 file=artifact(folder/"cover.png","image/png")
                 if raw["requestId"]!=r["requestId"] or raw["sha256"]!=file["sha256"] or raw["size"]!=file["size"]:
                     raise ValueError
-                self.context(r);read_compilation(self.directory,r["accountId"],r["compileId"])
+                self.context(r)
+                read_compilation(self.directory,r["accountId"],r["compileId"])
             except (ValueError,OSError,KeyError,HTTPException):
                 return self.patch(attempt,state="failed",processTreeEnded=True,reason="原首图回执、字节或使用资格不符")
-            return self.patch(attempt,state="completed",processTreeEnded=True,artifact=file,reason="首图字节与原请求已核对")
-        if r.get("stopRequested"):return self.patch(attempt,state="stopped",processTreeEnded=True,reason="已确认本次进程组退出")
+            return self.patch(attempt,state="completed",processTreeEnded=True,artifact=file,reason="首图字节与原请求已核对，临时工作目录已释放")
+        if r.get("stopRequested"):
+            return self.patch(attempt, state="stopped", processTreeEnded=True,
+                              reason="已确认本次进程组退出，临时工作目录已释放，原请求和已保存文件保留")
         return self.patch(attempt,state="failed",processTreeEnded=True,reason="所属进程已退出，缺少有效首图产物")
 
     async def reconcile(self,c):
-        r,_=self.claim(c,False,seal_missing=True);attempt=r["attemptId"]
-        if r["state"] in ("completed","stopped","failed"):return r
+        r,_=self.claim(c,False,seal_missing=True)
+        attempt=r["attemptId"]
+        if r["state"] in ("completed","stopped","failed"):
+            return r
         if r.get("journalRegistered") and not r.get("submitted"):
             return r
-        if r["nodeKind"]=="cover":return self.cover_result(r)
+        if r["nodeKind"]=="cover":
+            return self.cover_result(r)
         if r["mode"]=="simulation":
             text=self.provider(r)
-            if text:return self.finish_text(r,text,"simulated")
+            if text:
+                return self.finish_text(r,text,"simulated")
             return self.patch(attempt,state="unknown",reason="原服务尚无可核对回执")
-        if (str(self.root),attempt) in _tasks:return r
+        if (str(self.root),attempt) in _tasks:
+            return r
         if not r.get("submitted"):
             if r.get("journalRegistered"):
                 return r
@@ -474,15 +567,19 @@ class WorkRunExecutor:
         try:
             reason,text=await asyncio.wait_for(recover_prompt(dict(os.environ),r["sessionId"],r["requestId"],r["afterSeq"],
                               cwd=self.folder(r)/"session"),10)
-            if reason=="completed":return self.finish_text(r,text,"unreported")
-            if reason=="running":return self.patch(attempt,state="running",reason="原生会话仍在运行")
+            if reason=="completed":
+                return self.finish_text(r,text,"unreported")
+            if reason=="running":
+                return self.patch(attempt,state="running",reason="原生会话仍在运行")
         except (OSError,HarnessError,KeyError,ValueError,TimeoutError):
             pass
         return self.patch(attempt,state="unknown",reason="原生请求或费用尚无可读回执")
 
     async def stop(self,c):
-        r,_=self.claim(c,False,seal_missing=True);attempt=r["attemptId"]
-        if r["state"] in ("completed","failed","stopped"):return r
+        r,_=self.claim(c,False,seal_missing=True)
+        attempt=r["attemptId"]
+        if r["state"] in ("completed","failed","stopped"):
+            return r
         if r["nodeKind"]!="cover":
             if r.get("journalRegistered") and not r.get("submitted"):
                 return r
@@ -497,16 +594,23 @@ class WorkRunExecutor:
                     return latest
             return self.patch(attempt,state="unknown",reason="不能用关闭页面或本地标记代替原请求的停止回执")
         before=self.observe_cover_group(r)
-        if before is None:return self.patch(attempt,state="unknown",reason="所属进程身份未确认，不实施终止")
-        if not before:return self.cover_result(r)
+        if before is None:
+            return self.patch(attempt,state="unknown",reason="所属进程身份未确认，不实施终止")
+        if not before:
+            return self.cover_result(r)
         self.patch(attempt,stopRequested=True,observedProcessIds=sorted(before))
         for sig in (signal.SIGTERM,signal.SIGKILL):
             members=self.observe_cover_group(r)
-            if members is None:break
-            if not members:return self.cover_result(self.claim(c,False)[0])
-            try:os.killpg(r["pgid"],sig)
-            except ProcessLookupError:pass
+            if members is None:
+                break
+            if not members:
+                return self.cover_result(self.claim(c,False)[0])
+            try:
+                os.killpg(r["pgid"],sig)
+            except ProcessLookupError:
+                pass
             for _ in range(15):
                 await asyncio.sleep(.1)
-                if self.observe_cover_group(r)=={}:return self.cover_result(self.claim(c,False)[0])
+                if self.observe_cover_group(r)=={}:
+                    return self.cover_result(self.claim(c,False)[0])
         return self.patch(attempt,state="unknown",reason="终止请求已提交，进程范围未确认退出")

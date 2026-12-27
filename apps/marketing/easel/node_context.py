@@ -1,8 +1,9 @@
 """Materialize the inputs actually consumed by a node, under current account and rights."""
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from datetime import datetime
 from hashlib import sha256
 import json
+import sqlite3
 import time
 from typing import Literal
 from uuid import UUID, uuid4
@@ -13,8 +14,9 @@ from pydantic import BaseModel, Field
 from . import asset_knowledge, asset_retrieval, asset_search, node_memory, sku_library as sku, style_references
 from .account_packages import AccountPackages
 
-Purpose = Literal["research", "production", "review", "evaluation", "outbound"]
+Purpose = Literal["routing", "research", "production", "review", "evaluation", "outbound"]
 NODE_FIELDS = {
+    "routing": ("positioning", "audience", "productUse", "limit"),
     "research": ("positioning", "productUse", "audience", "examples", "counterexamples"),
     "production": ("visual", "voice", "productUse", "rules", "examples", "preferences", "delivery", "counterexamples"),
     "review": ("visual", "voice", "deliveryScope", "handoff", "rules", "counterexamples", "delivery", "limit"),
@@ -31,6 +33,7 @@ class SupportingAsset(BaseModel):
 
 class NodeInput(BaseModel):
     commandId: UUID
+    flowId: str = Field(default="", pattern=r"^(?:[0-9a-f]{32})?$")
     workId: str = Field(min_length=1, max_length=180)
     branch: str = Field(min_length=1, max_length=180)
     purpose: Purpose
@@ -43,7 +46,12 @@ class NodeInput(BaseModel):
     supportingAssets: list[SupportingAsset] = Field(default_factory=list, max_length=16)
 
 
+class FragmentUse(BaseModel):
+    bindingGeneration: int = Field(ge=0)
+
+
 class MemoryInput(BaseModel):
+    flowId: str = Field(default="", pattern=r"^(?:[0-9a-f]{32})?$")
     commandId: UUID | None = None
     bindingGeneration: int | None = Field(default=None, ge=0)
     text: str = Field(min_length=1, max_length=4000)
@@ -55,6 +63,21 @@ class NodeContext:
     def __init__(self, accounts):
         self.packages = AccountPackages(accounts)
         self.root = accounts.root
+
+    def columns(self, account):
+        path = self.root / "skills-flow.sqlite3"
+        if not path.is_file():
+            return []
+        with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
+            rows = db.execute(
+                "SELECT id, json_extract(body, '$.name') FROM objects WHERE account=? AND kind='flow' ORDER BY updated DESC",
+                (account,),
+            )
+            return [{"id": key, "name": name} for key, name in rows]
+
+    def check_column(self, account, flow):
+        if flow and not any(row["id"] == flow for row in self.columns(account)):
+            raise HTTPException(409, "请重新选择本号栏目")
 
     @contextmanager
     def db(self):
@@ -214,9 +237,10 @@ class NodeContext:
 
     def execute(self, account, command: NodeInput):
         # Initializes v0 if needed. The selected version is fixed for this command and for session recovery.
+        self.check_column(account, command.flowId)
         package = self.packages.pin(account,command.packageVersion)
         data = command.model_dump(mode="json",exclude={"commandId"})
-        for field in ("query", "memoryBudget", "bindingGeneration"):
+        for field in ("flowId", "query", "memoryBudget", "bindingGeneration"):
             if data[field] == NodeInput.model_fields[field].default:
                 data.pop(field)
         if not command.supportingAssets:
@@ -241,7 +265,7 @@ class NodeContext:
             if command.purpose != "outbound":
                 candidates += [self.ref("brand",r["fact"],1,"共享品牌事实",r["owner"]) for r in db.execute(
                     "SELECT g.fact,f.owner FROM directory.package_fact_grant g JOIN directory.package_fact f ON g.fact=f.id WHERE g.account=? ORDER BY f.rowid",(account,))]
-            if command.purpose != "research":
+            if command.purpose not in ("routing", "research"):
                 candidates += [
                     {**self.ref("style", ref["assetId"], ref["assetVersion"], style_references.LABELS[ref["step"]], account),
                      "styleReference": ref}
@@ -275,6 +299,8 @@ class NodeContext:
             # material only, never add assets, supporting clips or outbound fields.
             terms = asset_search.words(command.query)
             retrieval = {"similarAssets": related} if related else {}
+            if command.flowId:
+                retrieval["flowId"] = command.flowId
             if terms and not command.fragments and command.purpose != "outbound":
                 usage = "production" if command.purpose == "production" else "research"
                 try:
@@ -298,7 +324,7 @@ class NodeContext:
     def save(self, db, account, work, branch, purpose, asset_id, version, command, signature,
              candidates, query, budget, pinned=None, **stage):
         gen = node_memory.generation(db, account)
-        memories, omitted = node_memory.select(db, account, purpose, work, branch, query, budget, gen, pinned)
+        memories, omitted = node_memory.select(db, account, purpose, work, branch, query, budget, gen, pinned, stage.get("flowId", ""))
         usage = "production" if purpose in ("production", "outbound") else "research"
         assets = [r["key"] for r in candidates if r["kind"] == "asset"]
         selected = {(r["key"], r["version"]) for r in candidates if r["kind"] == "fragment"}
@@ -336,7 +362,7 @@ class NodeContext:
         metadata = dict(bindingGeneration=gen, accessCheckAt=time.time(), memoryBudget=budget,
                         inheritedQuery=pinned is not None,
                         queryDigest=sha256(query.encode()).hexdigest() if query else "",
-                        rankingPolicy="事实和偏好优先 · 关键词命中 · 工作范围 v1",
+                        rankingPolicy="事实和偏好优先 · 具体偏好优先 · 关键词命中 · 工作范围 v2",
                         omitted=omitted, **{"causedBy": "explicit", **stage})
         db.execute("INSERT INTO node_selection VALUES(?,?)", (manifest, json.dumps(metadata)))
         return self.view(db,db.execute("SELECT * FROM node_manifest WHERE id=?",(manifest,)).fetchone())
@@ -366,8 +392,8 @@ class NodeContext:
             # Keep private pins for later permission checks even when the public view omits them.
             candidates.extend(ref for ref in json.loads(source["refs"])
                               if ref["kind"] not in {"package", "memory", "assessment"}
-                              and not (purpose == "research" and ref["kind"] == "style"))
-            if purpose != "research" and source["purpose"] == "research":
+                              and not (purpose in ("routing", "research") and ref["kind"] == "style"))
+            if purpose not in ("routing", "research") and source["purpose"] in ("routing", "research"):
                 for ref in self.packages.style_references(db, account, source["package"]):
                     if ref["step"] == "example":
                         candidates.append({
@@ -382,6 +408,7 @@ class NodeContext:
                              source["package"], command, signature, candidates, query,
                              current["selection"].get("memoryBudget", 12), parentManifest=manifest_id, pinned=pinned,
                              runId=run_id, stepId=step_id, planRevision=plan_revision, causedBy=caused_by,
+                             **({"flowId":current["selection"]["flowId"]} if current["selection"].get("flowId") else {}),
                              **({"similarAssets":related} if related else {}))
 
     def recover(self, account, manifest_id, outbound=False):
@@ -440,7 +467,9 @@ def routes(accounts, active):
         with store.db() as db:
             if not data.text.strip():
                 raise HTTPException(422, "请输入反例内容")
+            store.check_column(account, data.flowId)
             return node_memory.change(db, account, node_memory.Proposal(
+                flowId=data.flowId,
                 commandId=data.commandId or uuid4(), bindingGeneration=data.bindingGeneration if data.bindingGeneration is not None else node_memory.generation(db, account),
                 subject="限时反例", kind="counterexample", source="本号人工登记", evidence="人工确认",
                 text=data.text, start=data.start, end=data.end), immediate=True)
@@ -452,10 +481,16 @@ def routes(accounts, active):
         with store.db() as db:
             return node_memory.listing(db, account)
 
+    @router.get("/columns")
+    def columns(account_id: UUID, request: Request, response: Response):
+        response.headers["Cache-Control"] = "no-store"
+        return store.columns(owner(account_id, request))
+
     @router.post("/memories/proposals")
     def propose(account_id: UUID, data: node_memory.Proposal, request: Request):
         account = owner(account_id, request)
         with store.db() as db:
+            store.check_column(account, data.flowId)
             return node_memory.change(db, account, data)
 
     @router.post("/memories/{memory_id}")
@@ -463,6 +498,56 @@ def routes(accounts, active):
         account = owner(account_id, request)
         with store.db() as db:
             return node_memory.change(db, account, data, str(memory_id))
+
+    def fragment(db, account, manifest_id, index, generation):
+        source = sku.row(db, "SELECT * FROM node_manifest WHERE account=? AND id=?",
+                         (account, str(manifest_id)), "当前账号无此清单")
+        row = store.view(db, source, materialize=False)
+        if generation != row["selection"].get("bindingGeneration", 0) or generation != node_memory.generation(db, account):
+            raise HTTPException(409, "账号绑定已变化")
+        refs = [ref for ref in row["references"] if ref["kind"] == "fragment"]
+        if not 1 <= index <= len(refs):
+            raise HTTPException(404, "原清单没有此片段")
+        ref = refs[index - 1]
+        # A sibling fragment may be withdrawn. Never reuse the merged document in this case.
+        if ref not in row["inputs"] or any(g["kind"] != "fragment" for g in row["gaps"]):
+            raise HTTPException(409, "片段或依赖依据已失效，请返回原清单复核")
+        value = store.read(db, ref, account, "research")
+        if sha256(value.encode()).hexdigest() != ref.get("digest"):
+            raise HTTPException(409, "片段内容已变化")
+        return row, ref
+
+    @router.get("/{manifest_id}/fragments/{index}")
+    def check_fragment(account_id: UUID, manifest_id: UUID, index: int, bindingGeneration: int,
+                       request: Request, response: Response):
+        response.headers["Cache-Control"] = "no-store"
+        with store.db() as db:
+            row, ref = fragment(db, owner(account_id, request), manifest_id, index, bindingGeneration)
+            return {"version": ref["version"], "branch": row["branch"]}
+
+    @router.post("/{manifest_id}/fragments/{index}")
+    def use_fragment(account_id: UUID, manifest_id: UUID, index: int, data: FragmentUse, request: Request):
+        account = owner(account_id, request)
+        with store.db() as db:
+            row, ref = fragment(db, account, manifest_id, index, data.bindingGeneration)
+            signature = asset_knowledge.digest([account, str(manifest_id), index, data.bindingGeneration])
+            command = "fragment-" + signature  # Reopening the same citation must not duplicate a selection.
+            old = db.execute("SELECT * FROM node_manifest WHERE command=?", (command,)).fetchone()
+            if old:
+                if old["signature"] != signature:
+                    raise HTTPException(409, "操作编号已用于另一份清单")
+                return store.view(db, old)
+            asset = next((r for r in row["inputs"] if r["kind"] == "asset" and r["key"] == ref["key"]), None)
+            if not asset:
+                raise HTTPException(409, "缺少片段的原素材")
+            package = json.loads(sku.row(db, "SELECT body FROM directory.package_version WHERE account=? AND version=?",
+                                         (account, row["packageVersion"]), "固定账号包不存在")[0])
+            fields = [store.ref("package", account, row["packageVersion"], field, account)
+                      for field in NODE_FIELDS["research"] if package.get(field)]
+            return store.save(db, account, row["workId"], row["branch"], "research", ref["key"],
+                              row["packageVersion"], command, signature, [*fields, asset, ref], "", 0,
+                              parentManifest=str(manifest_id), causedBy="chat_fragment",
+                              flowId=row["selection"].get("flowId", ""))
 
     @router.get("/{manifest_id}")
     def recover(account_id: UUID,manifest_id: UUID,request: Request,response: Response,outbound:bool=False):

@@ -35,7 +35,8 @@ export function sectionsFor<T extends { page: string; label: string; group?: str
 }
 
 type Account = Pick<OperatingAccount,
-  'accountId' | 'displayName' | 'platform' | 'bindingGeneration' | 'revision' | 'duplicate' | 'prefix' | 'compactPrefix'>
+  'accountId' | 'displayName' | 'platform' | 'bindingGeneration' | 'revision' | 'duplicate' | 'prefix' | 'compactPrefix'
+  | 'overview' | 'subject'>
 export type Directory = {
   active: string | null
   accounts: Account[]
@@ -56,6 +57,11 @@ export function accountLabel(name:string, platform:string, suffix='') {
   return [name, alreadyNamed ? '' : platform, suffix].filter(Boolean).join(' · ')
 }
 
+export function accountHint(account: Account) {
+  const profile = account.overview
+  return [profile?.positioning || profile?.brand, profile?.group].filter(Boolean).join(' · ')
+}
+
 export function workspaceName({ active, accounts, current, platforms }: Directory) {
   if (!active) return '本地工作区'
   const account = current?.accountId === active ? current : accounts.find(row => row.accountId === active)
@@ -63,7 +69,11 @@ export function workspaceName({ active, accounts, current, platforms }: Director
   const platform = platforms?.find(item => item.platform === account.platform)?.name || account.platform
   const duplicate = account.duplicate || accounts.some(row => row.accountId !== active && row.platform === account.platform &&
     row.displayName === account.displayName)
-  return [duplicate ? account.prefix ?? accountPrefix(accounts, active) : '', accountLabel(account.displayName, platform)]
+  const hint = accountHint(account)
+  const ambiguous = accounts.some(other => other.accountId !== active && other.platform === account.platform &&
+    other.displayName === account.displayName && accountHint(other) === hint)
+  const identity = !ambiguous && hint || account.subject || account.prefix || accountPrefix(accounts, active)
+  return [duplicate ? identity : '', accountLabel(account.displayName, platform)]
     .filter(Boolean).join(' · ')
 }
 

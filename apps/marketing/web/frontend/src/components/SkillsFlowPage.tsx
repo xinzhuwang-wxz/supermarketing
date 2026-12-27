@@ -18,9 +18,9 @@ export default function SkillsFlowPage() {
     let key:string|undefined
     const changed = () => { alive = false; setError(''); setScope(undefined); reload(n => n + 1) }
     const unsubscribe = onAccountSelectionChange(changed)
-    const unbind = onAccountBindingChange(id => { if (key===undefined || key===id) changed() })
+    const unbind = onAccountBindingChange((id) => { if (key===undefined || key===id) changed() })
     async function open() {
-      const { accounts, active } = await request<{accounts: Account[]; active: string | null}>('/api/operating-accounts')
+      const { accounts, active } = await request<{ accounts: Account[]; active: string | null }>('/api/operating-accounts')
       if (!alive) return
       key = active || ''
       const selected = accountChoices(accounts).find(row => row.account.accountId === key)
@@ -29,10 +29,10 @@ export default function SkillsFlowPage() {
       const initial = await request<Catalog>('/api/skills-flow?accountId=' + encodeURIComponent(key))
       if (initial.accountId !== key) throw Error('经营账号已变化，请重新加载。')
       const platform = isChannel(account?.platform) ? account.platform : undefined
-      if (alive) setScope({ initial, platform, owner:{accountId:key,generation:account?.bindingGeneration ?? null},
+      if (alive) setScope({ initial, platform, owner:{ accountId:key,generation:account?.bindingGeneration ?? null },
         label: selected?.label ?? '本地工作区' })
     }
-    open().catch(e => { if (alive) setError(e.message) })
+    open().catch((e) => { if (alive) setError(e.message) })
     return () => { alive = false; unsubscribe(); unbind() }
   }, [revision])
   return <section className="sf" aria-label="工作流">

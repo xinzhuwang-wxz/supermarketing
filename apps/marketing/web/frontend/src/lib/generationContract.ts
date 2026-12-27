@@ -66,6 +66,10 @@ export type GenerationReview = {
   created?: string
 }
 export type GenerationCheck = {
+  imageIssues?: {
+    number: number
+    fields: ('position' | 'source' | 'caption' | 'license')[]
+  }[]
   id: string
   kind: string
   source: string
@@ -87,6 +91,7 @@ export type GenerationReport = {
   reviewState?: 'not_started' | 'incomplete' | 'rework' | 'accepted' | 'stale'
 }
 export type GenerationResult = {
+  directConfirmation?: boolean
   generationReviewHistory?: GenerationReview[]
   generationUnavailable?: boolean
   generationContract?: GenerationContract | null

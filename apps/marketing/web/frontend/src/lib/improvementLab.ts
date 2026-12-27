@@ -66,20 +66,33 @@ export type Research = {
 }
 export type Experiment = RecordInfo & {
   research?:Research
+  releaseRevision?:number
+  release?:{
+    grantRevision:number; baseRevision:number; digest:string; datasets:Record<string,string>
+    nodes:{nodeId:string;kind:string;version:number;configDigest:string;dependencyDigest:string;declaration:string}[]
+  }
   admission?:{revision:number;standardDigest:string;methodDigest:string;sampleDigest:string;evidenceDays:number}
   admissionBlock?:string;usage?:TrialUsage;regressions?:Regression[]
   scope: Scope & {flowDigest:string}
   feedbackIds?: string[]
   baselineSnapshot?: View['baseline'] & { ids:string[] }
-  objectVersion?: { revision: number; steps: string[]; digest: string; type: string }
+  objectVersion?: { index?:{version:number;weights:Record<string,number>}; openings?:string[]; revision: number; steps: string[]; digest: string; type: string }
   eligible: boolean; runs?: Record<string,string>; expiresAt?: number
-  standard: { version: string; minimumIndependentUnits: number; window: string[]; repeats: number; settings: Settings
-    thresholds: Record<string,{ baseline_mean: number }> }
+  standard: {
+    firstPassFloor?: number
+    version: string
+    minimumIndependentUnits: number
+    window: string[]
+    repeats: number
+    settings: Settings
+    thresholds: Record<string,{ baseline_mean: number }>
+  }
   review?: { evidence: string; reviewer: string; grades: { id: string; left: Grade; right: Grade }[] }
   packets?: (Pair & {candidate: 'left'|'right'; repeat: number; cohort: string; inputDigest: string})[]
   units?: { inputDigest:string; split: string; event: string; materialDigest: string; cohort: string; runId?: string }[]
   hypothesis: string; key: string; classification: string; reason: string; pairs: Pair[]
   metrics?: {
+    replay?:{ok:boolean;reason:string;records:{inputDigest:string;originalDigest:string;outputDigest:string;ok:boolean}[]}
     baseline: Metrics; candidate: Metrics; units: number; spentFen: number
     pairedScoreRange?: [number,number] | null
     disagreements: { unit: string; arm: string; records: { repeat: number; score: number; firstPass: boolean; adopted: boolean }[] }[]
@@ -104,7 +117,7 @@ export const states: Record<string, string> = {
   pending: '待人工审批', approved: '已批准，未上线', withdrawn: '已撤回',
 }
 export const targets: Record<string, string> = {
-  code: '代码', plugin: '插件', permission: '权限或凭据', evaluator: '评价标准', experiment: '试验方法',
+  code: '代码', schema: '数据模型', plugin: '插件', permission: '权限或凭据', evaluator: '评价标准', experiment: '试验方法',
 }
 export const feedbackKinds: Record<string, string> = {
   edit: '编辑改稿', reject: '退稿', reader: '读者反馈', incident: '异常', adopt: '采纳',
@@ -172,7 +185,7 @@ export function shortDate(at:string) {
 export function runLabel(run: Run) {
   const title = [run.output?.title,run.inputs?.title, ...run.steps.map(step => step.output?.title)]
     .find((t): t is string => typeof t === 'string' && !!t.trim())
-  return [title || '正式运行',shortDate(new Date(run.createdAt * 1000).toISOString()),run.id.slice(0,6)].join(' · ')
+  return [title || '未命名任务',when(new Date(run.createdAt * 1000).toISOString())].join(' · ')
 }
 
 export function delta(base:number|null, candidate:number|null, lower=false, rate=false) {

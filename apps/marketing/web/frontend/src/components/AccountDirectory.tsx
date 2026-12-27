@@ -22,7 +22,7 @@ export function PlatformMark({ platform }: { platform: string }) {
 
 export function VerificationTime({ ts }: { ts?: number }) {
   return ts ? new Date(ts).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
-    : '本页尚未核验'
+    : '尚未检查'
 }
 
 type Row = { id: string; platform: string; title: string; subtitle: string; preview?: string; status: ReactNode }
@@ -87,7 +87,7 @@ export default function AccountDirectory(props: Props) {
   useEffect(() => {
     if (detailOpen === previous.current) return
     previous.current = detailOpen
-    if (!window.matchMedia('(max-width: 768px)').matches) return
+    if (!window.matchMedia('(max-width: 1024px)').matches) return
     const node = detailOpen ? detail.current : list.current?.querySelector<HTMLElement>('[aria-current=true]') ??
       list.current?.querySelector('input')
     node?.focus({ preventScroll: true })
@@ -167,7 +167,7 @@ export default function AccountDirectory(props: Props) {
             </button>}
           </div>}
           <button className="ac-row" aria-current={current === row.id}
-            disabled={props.disabled} onClick={() => props.onChoose(row.id)} title={row.title + ' · ' + row.id}>
+            disabled={props.disabled} onClick={() => props.onChoose(row.id)} title={row.title}>
             <PlatformMark platform={row.platform} />
             <span className="ac-name"><strong>{row.title}</strong><span>{row.subtitle}</span>
               {row.preview && <span className="ac-preview" title={row.preview}>{row.preview}</span>}</span>

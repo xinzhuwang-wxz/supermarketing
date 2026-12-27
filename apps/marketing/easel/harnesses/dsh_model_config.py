@@ -212,6 +212,26 @@ async def read_chat_config(env: Mapping[str, str]) -> dict:
         raise DSHModelConfigError('无法读取 DSH 模型配置，请检查本机连接', stage='read') from None
 
 
+def receipt_route(route: Mapping) -> dict:
+    """Allow only public routing facts. Never persist an endpoint or provider secret."""
+    result = {}
+    protocol = route.get('protocol')
+    if isinstance(protocol, str) and protocol in PROTOCOLS:
+        result['protocol'] = protocol
+    revision = route.get('revision')
+    if isinstance(revision, str) and re.fullmatch(r'[0-9a-f]{12,64}', revision):
+        result['revision'] = revision[:12]
+    if type(route.get('imageInput')) is bool:
+        result['imageInput'] = route['imageInput']
+    address = route.get('endpoint')
+    tag = route.get('endpointId')
+    if isinstance(address, str) and address:
+        result['endpointId'] = sha256(address.encode()).hexdigest()[:12]
+    elif isinstance(tag, str) and re.fullmatch('[a-f0-9]{12}', tag):
+        result['endpointId'] = tag
+    return result
+
+
 async def admission_route(env: Mapping[str, str], selected: str) -> dict:
     """Capture the editor's route before admission. Never retain keys or infer historical routes later."""
     try:
@@ -219,8 +239,9 @@ async def admission_route(env: Mapping[str, str], selected: str) -> dict:
         route = selected or config['primary']
         for row in config['rows']:
             if PREFIX + row['name'] + '/' + row['model'] == route:
-                return {'model': route, 'endpoint': _base(row['baseUrl']), 'protocol': row['protocol'],
-                        'revision': config['revision'], 'imageInput': row['imageInput']}
+                facts = receipt_route(dict(endpoint=_base(row['baseUrl']), protocol=row['protocol'],
+                                           revision=config['revision'], imageInput=row['imageInput']))
+                return {'model': route, **facts}
     except DSHModelConfigError:
         # Native profiles may not expose an editable provider namespace.
         pass

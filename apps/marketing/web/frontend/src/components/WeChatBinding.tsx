@@ -53,7 +53,7 @@ export default function WeChatBinding({ account, onBound, onClose }: Props) {
         if (!live) return
         if (bound.accountId !== account.accountId || !bound.bound || !Number.isInteger(bound.bindingGeneration) ||
             bound.bindingGeneration !== (account.bindingGeneration ?? 0) + 1) {
-          throw Error('绑定回执与所选公众号不一致，请重新核对。')
+          throw Error('扫码结果与所选公众号不一致，请重新核对。')
         }
         notifyAccountBindingChange(account.accountId, commandId)
         setView(bound.draftTargetsPending
@@ -111,11 +111,12 @@ export default function WeChatBinding({ account, onBound, onClose }: Props) {
   }, [account.accountId, account.bindingGeneration, attempt])
 
   return <dialog ref={dialog} className="account-dialog ac-new" aria-label={`扫码绑定 ${account.displayName}`}
-    onKeyDown={cycleDialogFocus} onCancel={event => { event.preventDefault(); onClose() }}>
+    onKeyDown={cycleDialogFocus} onCancel={(event) => { event.preventDefault(); onClose() }}>
     <h2>扫码绑定「{account.displayName}」</h2>
     <p>使用公众号管理员微信扫码。确认身份后自动完成绑定，只开通身份核对和公众号草稿权限。</p>
     <div role={view.state === 'error' ? 'alert' : 'status'}>
-      <p>{view.message || view.state}</p>
+      <p>{view.message || (view.state === 'qr_ready' ? '请使用微信扫码' : view.state === 'expired'
+        ? '二维码已失效，请重新获取。' : view.state === 'error' ? '未能完成登录，请核对账号后重试。' : '正在核对登录状态…')}</p>
       {view.state === 'qr_ready' && view.qr && <img className="qr-img" src={`/api/accounts/wechat-oa/mp-login/qr?v=${view.qrTs || attempt}`} alt="公众号绑定二维码" />}
       {view.state === 'starting' || view.state === 'verifying' || view.state === 'scanned' ? <p>正在等待平台确认…</p> : null}
       {view.state === 'success' && <p>绑定完成，可继续创建和审核公众号稿件。</p>}

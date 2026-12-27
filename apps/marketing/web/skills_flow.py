@@ -37,6 +37,45 @@ def routes(web):
         flow = service(request)
         return flow.catalog(flow.scope() if accountId is None else accountId)
 
+    @router.get("/trial-image")
+    def trial_image(accountId: str, runId: str, actionId: str, request: Request):
+        from hashlib import sha256
+
+        from easel import flow_skills, sku_library
+        from easel.skills_flow.service import load
+
+        if not accountId or "X-Flow-Grant" in request.headers:
+            raise HTTPException(403, "请由当前账号的编辑查看试运行图片")
+        flow = service(request)
+        generation = flow.account(accountId)
+        with flow.db() as db:
+            run = load(db, accountId, "run", runId)
+        if not run["trial"] or run["bindingGeneration"] != generation or run["source"] != "ui":
+            raise HTTPException(403, "请核对试运行账号和绑定")
+        step = next((s for s in reversed(run["steps"]) if s["actionId"] == actionId
+                     and s["flowId"] == run["flowId"] and s["status"] == "completed"), None)
+        pin = run["snapshot"]["nodes"].get(step["nodeId"]) if step else None
+        if not pin or pin["kind"] != "skill" or pin["config"].get("skillId") not in {"image-enhance", "meme-generator"}:
+            raise HTTPException(404, "该步骤没有图片预览")
+        data = step["inputs"]
+        try:
+            if flow_skills.freeze(pin["config"]) != pin["frozen"]:
+                raise ValueError
+            with sku_library.connect(flow.root) as db:
+                _, raw = flow_skills.source(db, {"accountId": accountId}, data)
+            if pin["config"]["skillId"] == "meme-generator":
+                png, _, _ = flow_skills.render_meme(raw, flow_skills.text(data, "top"), flow_skills.text(data, "bottom"))
+            else:
+                png, _, _ = flow_skills.render(raw)
+            if sha256(png).hexdigest() != step["output"].get("previewDigest") or flow.account(accountId) != generation:
+                raise ValueError
+            with sku_library.connect(flow.root) as db:
+                flow_skills.source(db, {"accountId": accountId}, data)
+        except (ValueError, OSError) as exc:
+            raise HTTPException(409, "原图、步骤或试运行结果已变化，请核对后再试") from exc
+        return Response(png, media_type="image/png", headers={"Cache-Control": "no-store",
+                        "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "same-origin"})
+
     @router.post("")
     def command(body: dict, request: Request, response: Response, accountId: str = ""):
         response.headers["Cache-Control"] = "no-store"

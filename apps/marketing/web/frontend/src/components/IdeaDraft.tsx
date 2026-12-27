@@ -6,10 +6,14 @@ import { createFromIdea, rejected, type Receipt } from '../lib/editorial'
 import { channels, isChannel, type Channel } from '../lib/manuscripts'
 import type { OperatingAccount } from './OperatingAccounts'
 import { accountCaption, type PlanningAccount } from './planningAccount'
+import { ideaNote } from './ideaPreview'
 import './IdeaDraft.css'
 
 export function IdeaDialog({ title, close, busy, children }: {
-  title: string; close: () => void; busy: boolean; children: ReactNode
+  title: string
+  close: () => void
+  busy: boolean
+  children: ReactNode
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   useLayoutEffect(() => {
@@ -20,8 +24,8 @@ export function IdeaDialog({ title, close, busy, children }: {
   }, [])
   return <dialog className="modal idea-dialog" ref={ref} aria-labelledby="idea-dialog-title"
     onKeyDown={cycleDialogFocus}
-    onCancel={event => { event.preventDefault(); if (!busy) close() }}
-    onClick={event => {
+    onCancel={(event) => { event.preventDefault(); if (!busy) close() }}
+    onClick={(event) => {
       if (busy || event.target !== event.currentTarget) return
       const rect = event.currentTarget.getBoundingClientRect()
       if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) close()
@@ -39,12 +43,17 @@ const href = (row: Receipt) => '#/manuscripts/' + row.manuscriptId + '/' + row.v
 
 export function IdeaLinks({ rows, account }: { rows: Receipt[]; account?: PlanningAccount }) {
   return <>{rows.map(row => <a key={row.variantId} className="idea-act idea-open" href={href(row)}>
-    打开稿件 · {channels[row.platform]?.label || row.platform} · 选题 v{row.ideaRevision} · {row.accountId ? account?.accountId === row.accountId ? account.displayName + ' · ' + row.accountId.slice(0, 8) : row.accountId.slice(0, 8) : '本地稿'}
+    打开稿件 · {channels[row.platform]?.label || row.platform} · 选题 v{row.ideaRevision} · {
+      row.accountId ? account?.accountId === row.accountId ? account.displayName : '原账号' : '本地稿'}
   </a>)}</>
 }
 
 export default function IdeaDraft({ idea, receipts, close, refresh, workspace }: {
-  workspace?: PlanningAccount; idea: Idea; receipts: Receipt[]; close: () => void; refresh: () => void
+  workspace?: PlanningAccount
+  idea: Idea
+  receipts: Receipt[]
+  close: () => void
+  refresh: () => void
 }) {
   const [directory, setDirectory] = useState<Directory>()
   const [accountId, setAccountId] = useState(idea.accountId || '')
@@ -61,11 +70,11 @@ export default function IdeaDraft({ idea, receipts, close, refresh, workspace }:
     const invalidate = () => {
       active.current = false
       setInvalid(true)
-      setError('经营账号或绑定已变更，请返回选题库重新核对')
+      setError('经营账号或授权已变更，请返回选题库重新核对')
     }
     const unbind = onAccountBindingChange(invalidate)
     const unselect = onAccountSelectionChange(invalidate)
-    request<Directory>('/api/operating-accounts').then(result => {
+    request<Directory>('/api/operating-accounts').then((result) => {
       if (!current || !active.current) return
       const selected = result.accounts.find(row => row.accountId === result.active)
       if ((result.active || '') !== (workspace?.accountId || '') ||
@@ -89,7 +98,7 @@ export default function IdeaDraft({ idea, receipts, close, refresh, workspace }:
   const target = accountId && account?.accountId === accountId ? account : undefined
   const destination = target && isChannel(target.platform) ? target.platform : platform
   const reason = !directory || !accountId ? '' : !target ? '请先在「账号」切换到选题所属的经营账号'
-    : !isChannel(target.platform) ? '此账号的平台暂不支持建稿，可用「做内容」继续' : ''
+    : !isChannel(target.platform) ? '此账号的平台暂不支持建稿，可用「讨论」继续' : ''
   const matches = receipts.filter(row => row.ideaRevision === idea.revision && row.platform === destination &&
     row.accountId === accountId && row.bindingGeneration === (target?.bindingGeneration ?? null))
   const disabled = !directory || invalid || !!reason || !!matches.length
@@ -116,15 +125,15 @@ export default function IdeaDraft({ idea, receipts, close, refresh, workspace }:
   }
   return <IdeaDialog title="建待审稿" close={close} busy={busy}>
     <p><strong>{idea.title}</strong> · 选题 v{idea.revision}</p>
-    <p>{idea.accountId ? accountCaption(workspace) : '公共选题'} · 编号 {idea.id}</p>
-    {idea.note && <p className="idea-draft-note">{idea.note}</p>}
-    <form onSubmit={e => { e.preventDefault(); void submit() }}>
+    <p>{idea.accountId ? accountCaption(workspace) : '公共选题'}</p>
+    {idea.note && <p className="idea-draft-note">{ideaNote(idea)}</p>}
+    <form onSubmit={(e) => { e.preventDefault(); void submit() }}>
       <fieldset disabled={busy || pending || invalid}>
         <label className="field-label">稿件账号
           <select className="field" disabled={!directory || !!idea.accountId} value={accountId} onChange={e => setAccountId(e.target.value)}>
             <option value="">无账号 · 本地编辑</option>
-            {accountId && !target && <option value={accountId}>{accountId}</option>}
-            {account && <option value={account.accountId}>{accountCaption(account)}</option>}
+            {accountId && !target && <option value={accountId}>正在核对原账号</option>}
+            {account && <option value={account.accountId}>{accountCaption(workspace || account)}</option>}
           </select>
         </label>
         <label className="field-label">目标平台

@@ -17,7 +17,7 @@ const STATUS = {
   expired: '授权已过期',
   unbound: '未绑定',
   unsupported: '不支持',
-  operation_required: '需要原操作',
+  operation_required: '暂无发布记录',
 }
 
 const GRANT = {
@@ -29,12 +29,63 @@ const GRANT = {
 
 const GRANTED_ACTION = {
   identity: '身份读取',
-  publish: '离线写入',
+  publish: '仅可模拟提交',
   collect: '账号统计读取',
   draft_create: '创建公众号草稿',
   draft_read: '读回公众号草稿',
   browser_draft: '公众号网页存稿',
   browser_draft_read: '公众号原草稿只读核实',
+}
+
+// Translate only known service-generated capability notes. Keep new restrictions verbatim.
+const guidance = new Map([
+  ['绑定代次已变更，请刷新经营账号','账号已重新绑定，请刷新账号信息。'],
+  ['绑定代次已变更，原操作已拒绝','账号已重新绑定，本次操作未获准。请核对账号和授权。'],
+  ['当前绑定代次缺少有效的公众号登录资料','请重新登录当前绑定的公众号。'],
+  ['绑定写权与单次外部回复批准','账号回复权限和本次回复的单独审批'],
+  ['本机快照的账号、代次、外部身份及观察时间','本地记录中的账号、绑定状态、平台身份和统计时间'],
+  ['账号页可读取该代本地模拟统计快照；作品及平台反馈读回待核验','账号页显示本次绑定的演练统计，真实作品和反馈仍需核实。'],
+
+  ['当前代次的身份读取授权','当前账号的身份读取授权'],
+  ['可按作品使用人工路径','选中作品后即可人工处理'],
+  ['本地 ZIP、清单与 SHA-256','本机交接包、文件清单与校验值'],
+  ['以包内冻结版本为准','以打包时的版本为准'],
+  ['绑定草稿写权与逐版本批准','存稿授权及当前版本的审批'],
+  ['草稿 ID 与平台后台读回；模拟使用离线回执','核对平台草稿编号和草稿箱。演练仅查看模拟结果'],
+  ['绑定写权、逐动作与逐版本批准及预算','发布授权、当前版本与操作的单独审批、预算'],
+  ['原意图、原操作 ID 与渠道回执；模拟使用离线回执','核对提交内容、发布编号与平台结果。演练仅查看模拟结果'],
+  ['当前经营账号持有已存原操作','当前账号已有发布记录'],
+  ['发布中心或日历的原操作与回执；网络效果由平台证据另行核验','发布中心与日历只显示已有记录。是否公开需到平台核实'],
+  ['限原操作，授权失效或改绑后仍可核查','授权失效或改绑后仍可核对已有记录'],
+  ['原评论 ID、回复版本、平台回执与读回','原评论编号、回复版本和平台显示的回复'],
+  ['可按原操作只读核实同一公众号的草稿去向','可以核实本公众号已保存的草稿去向'],
+  ['可在内容日历核查原操作','在内容日历查看排期结果'],
+  ['可在发布中心核查原操作','在发布中心查看提交结果'],
+  ['可在发布中心和内容日历核查原操作','在发布中心和内容日历查看提交结果'],
+  ['选择持有原操作的经营账号','请切换到提交稿件的经营账号'],
+  ['审核本版后导出人工包，提交后凭原回执核对结果。','审核通过后导出交接包，手动发布后核对平台结果。'],
+  ['核对登录主体、素材和本次审批，提交结果以回执为准。','核对登录账号、素材和本次审批，提交后查看平台结果。'],
+  ['逐版审批并核对草稿回执，公开发表另行确认。','每版都需审批。请先核对草稿是否保存，再确认是否公开。'],
+  ['当前写入目标有待核查操作','本账号有待确认的提交，请先核对发布记录'],
+  ['本机已核对公众号草稿创建和读取授权。执行仍须通过作品与审批检查，平台结果以回执和读回为准',
+    '已核对公众号的存稿和读取授权。作品仍需审核，提交后请核对草稿箱。'],
+  ['发布中心原操作、平台作品编号和公开状态回读','发布记录、作品编号和平台公开状态'],
+  ['浏览器存稿查发布中心原操作与草稿编号；日历存稿查排期回执及读回','网页存稿请查发布记录与草稿编号，定时存稿请查排期结果与草稿箱'],
+  ['当前实例的发布写权限受限，请核对恢复状态','当前工作区已暂停发布，请核对恢复状态'],
+  ['暂时无法核对发布写权限，请稍后重试。','暂时无法确认发布权限，请稍后重试。'],
+  ['此实例的发布写权限已封存或转移。请在当前经营实例操作。','发布权限已封存或转移，请在接管的工作区继续。'],
+  ['仅发布中心本次具名提交，内容日历不执行此真实动作','仅限本次指定账号提交，日历不会自动发布'],
+  ['具名提交待确认','发布账号待确认'],
+  ['本地模拟快照','演练数据'],
+  ['仅核对本代模拟统计，实绩另行取证。','仅显示当前绑定的演练数据，实际效果请另行核实。'],
+])
+function channelNote(value: string | undefined) {
+  const suffix='。到采集来源核对本代授权。'
+  if (value?.endsWith(suffix)) return value.slice(0,-suffix.length)+'。请到采集来源核对当前账号授权。'
+  return value && (guidance.get(value) ?? value)
+}
+function actionName(action: Action) {
+  return action.id==='reconcile'?'查询发布记录':action.id==='manual_export'?'导出交接包':action.label
 }
 
 type Action = {
@@ -90,7 +141,7 @@ type ChannelNavigation = {
 
 const filters = {
   '': '全部状态',
-  pending: '待核查操作',
+  pending: '发布待确认',
   blocked: '缺少条件',
   ...STATUS,
 }
@@ -133,7 +184,7 @@ function directory(matrix: Matrix, filter: Filter, returning?: string) {
   return matrix.platforms.flatMap(({ platform, name, bindings }) => {
     if (filter.platform && platform !== filter.platform) return []
     const accounts = bindings.flatMap(row => row.binding ? [row.binding] : [])
-    return bindings.flatMap(row => {
+    return bindings.flatMap((row) => {
       const { binding, active } = row
       const duplicate = binding && accounts.some(other =>
         other.accountId !== binding.accountId && other.displayName === binding.displayName)
@@ -146,7 +197,7 @@ function directory(matrix: Matrix, filter: Filter, returning?: string) {
       const operationTerms = terms.filter(term => !fields.some(field => field?.toLowerCase().includes(term)))
       const result = matchingHistory(row, operationTerms, filter.status === 'pending', returning)
       if (!result) return []
-      const matches = row.actions.filter(action => {
+      const matches = row.actions.filter((action) => {
         if (filter.action && action.id !== filter.action) return false
         if (filter.status === 'blocked') return ['expired', 'unavailable', 'unbound'].includes(action.status)
         return !filter.status || filter.status === 'pending' || action.status === filter.status
@@ -169,17 +220,17 @@ function summary({ row, matches }: Entry) {
   if (!row.binding) return '先到账号页添加经营账号'
   if (matches.length === 1) {
     const action = matches[0]
-    return action.label + ' · ' + (available(action) ? STATUS[action.status] : action.reason || STATUS[action.status])
+    return actionName(action) + ' · ' + (available(action) ? STATUS[action.status] : channelNote(action.reason) || STATUS[action.status])
   }
   const allowed = matches.filter(available).filter(action => action.id !== 'reconcile')
   const remote = allowed.filter(action => action.status !== 'local')
   if (canReadDrafts(row) && row.browserReadStatus === 'authentication' && !remote.some(action => action.id === 'draft')) {
     return '可核实原草稿 · 未开放存稿'
   }
-  if (remote.length === 1 && remote[0].id === 'identity') return '可核对身份 · 发布须另查条件'
-  if (remote.length) return remote.map(action => action.id === 'collect' ? '账号统计' : action.label).join('、')
-  if (allowed.length) return '本地可用 · ' + allowed.map(action => action.label).join('、')
-  return '待核对 · ' + matches.map(action => action.label).join('、')
+  if (remote.length === 1 && remote[0].id === 'identity') return '可核对身份，发布权限需另查'
+  if (remote.length) return remote.map(action => action.id === 'collect' ? '账号统计' : actionName(action)).join('、')
+  if (allowed.length) return '本地可用 · ' + allowed.map(action => actionName(action)).join('、')
+  return '待核对 · ' + matches.map(action => actionName(action)).join('、')
 }
 
 function Binding({ entry, filtered, onCalendar, onAccounts, onSelect, onAutomated, mode: publishMode, returning, resume }: {
@@ -204,15 +255,15 @@ function Binding({ entry, filtered, onCalendar, onAccounts, onSelect, onAutomate
   const status = [mode, GRANT[row.grantStatus]].filter(Boolean).join(' · ')
   const compact = binding && !filtered && !active && row.grantStatus === 'unbound'
   const grants = row.grantedActions.map(action =>
-    row.mode === 'authentication' && action === 'publish' ? '抖音具名提交'
-      : row.mode === 'simulation' && action === 'collect' ? '本地统计快照' : GRANTED_ACTION[action])
+    row.mode === 'authentication' && action === 'publish' ? '以此抖音账号提交'
+      : row.mode === 'simulation' && action === 'collect' ? '演练统计' : GRANTED_ACTION[action])
   return <details className="channel-binding channel-platform" data-platform={platform} data-channel-owner={scopeKey(row)} name="channel-account" open={Boolean(returning)}>
     <summary>
       <PlatformMark platform={platform} />
       <span className="channel-name"><strong>{label}</strong>
         {active && <span className="channel-active">当前经营账号</span>}
         {pending > 0 && <span className="channel-warning">{morePending && '至少 '}{pending} 笔待核查</span>}
-        {!pending && count > 0 && <span className="channel-brief">原操作 {count}</span>}
+        {!pending && count > 0 && <span className="channel-brief">发布记录 {count} 条</span>}
       </span>
       {!compact && <span className="channel-brief">{summary(entry)}</span>}
       {binding && <span className={row.grantStatus !== 'valid' ? 'channel-warning' : 'channel-state'}>{status}</span>}
@@ -221,17 +272,17 @@ function Binding({ entry, filtered, onCalendar, onAccounts, onSelect, onAutomate
     <div className="channel-capability-controls">
       {!binding ? <a className="sm-btn" href="#/accounts">到账号页添加账号</a>
         : !active ? <button className="sm-btn" type="button" onClick={() => onSelect(binding.accountId)}>切换为当前经营账号</button>
-        : <>
-          {row.grantStatus !== 'valid' && <a className="sm-btn" data-channel-jump="accounts" href="#/accounts">到账号页核对授权</a>}
-          <button type="button" data-channel-jump="calendar" className="sm-btn" onClick={() => onCalendar()}>
-            {history.originalOperations.length ? '到内容日历核查' : calendarDraft ? '到内容日历检查排期' : '打开内容日历'}
-          </button>
-          <button type="button" data-channel-jump="analytics" className="sm-btn" onClick={() => onAccounts({
-            accountId: binding.accountId, bindingGeneration: binding.bindingGeneration,
-          })}>到账号页核查读取条件</button>
-          {browserDraft && <a className="sm-btn" data-channel-jump="manuscripts" href="#/manuscripts">到稿件核对公众号草稿</a>}
-          {submit && !pending && onAutomated && <button type="button" className="sm-btn" onClick={onAutomated}>核对自动发布条件</button>}
-        </>}
+          : <>
+            {row.grantStatus !== 'valid' && <a className="sm-btn" data-channel-jump="accounts" href="#/accounts">到账号页核对授权</a>}
+            <button type="button" data-channel-jump="calendar" className="sm-btn" onClick={() => onCalendar()}>
+              {history.originalOperations.length ? '到内容日历核查' : calendarDraft ? '到内容日历检查排期' : '打开内容日历'}
+            </button>
+            <button type="button" data-channel-jump="analytics" className="sm-btn" onClick={() => onAccounts({
+              accountId: binding.accountId, bindingGeneration: binding.bindingGeneration,
+            })}>到账号页核查读取条件</button>
+            {browserDraft && <a className="sm-btn" data-channel-jump="manuscripts" href="#/manuscripts">到稿件核对公众号草稿</a>}
+            {submit && !pending && onAutomated && <button type="button" className="sm-btn" onClick={onAutomated}>核对自动发布条件</button>}
+          </>}
     </div>
     {workPaths && <section className="channel-paths" aria-label={label + '的工作条件'}>
       {paths.map(([key, name, link, href]) => {
@@ -240,9 +291,9 @@ function Binding({ entry, filtered, onCalendar, onAccounts, onSelect, onAutomate
         const account = key === 'publish' && !row.actions.some(action => action.id === 'manual_export' && available(action))
         return <div key={key} data-path={key}>
           <details>
-            <summary><strong>{name}</strong>{hold ? '先核查原操作' : path.status}</summary>
-            <p>{hold ? '本号有待核查记录，请先查看下方原操作，勿重复提交。' : path.next}</p>
-            {binding && <p>{key === 'research' ? '采集用途' : '经营账号'} · {binding.displayName} · 绑定代次 {binding.bindingGeneration}
+            <summary><strong>{name}</strong>{hold ? '先确认发布结果' : channelNote(path.status)}</summary>
+            <p>{hold ? '请先查看下方发布记录，确认平台是否已受理，勿重复提交。' : channelNote(path.next)}</p>
+            {binding && <p>{key === 'research' ? '采集用途' : '经营账号'} · {binding.displayName}
               {key === 'feedback' && ' · ' + GRANT[row.grantStatus]}</p>}
           </details>
           {active && !hold && <a data-channel-jump={'work-' + key} href={account ? '#/accounts' : href}>
@@ -251,26 +302,27 @@ function Binding({ entry, filtered, onCalendar, onAccounts, onSelect, onAutomate
         </div>
       })}
     </section>}
-    {binding && active && <ChannelOperations resume={resume} history={history} mode={publishMode} showRecords={entry.showRecords} platform={platform} binding={binding} onCalendar={onCalendar} />}
+    {binding && active && <ChannelOperations resume={resume} history={history} mode={publishMode} showRecords={entry.showRecords}
+      platform={platform} binding={binding} onCalendar={onCalendar} />}
     {binding && <details className="channel-access">
-      <summary>绑定代次 {binding.bindingGeneration} · 身份与授权范围</summary>
+      <summary>账号身份与授权范围</summary>
       <dl className="channel-binding-meta">
         <div><dt>绑定身份</dt><dd>{binding.subject ?? '未绑定'}</dd></div>
         <div><dt>授权范围</dt><dd>{grants.join('、') || '暂无有效授权'}</dd></div>
-        {row.browserReadReason && <div><dt>草稿去向</dt><dd>{row.browserReadReason}</dd></div>}
+        {row.browserReadReason && <div><dt>草稿去向</dt><dd>{channelNote(row.browserReadReason)}</dd></div>}
         <div><dt>授权到期</dt><dd>{row.grantExpiresAt ? time(row.grantExpiresAt) : '—'}</dd></div>
-        <div><dt>本机绑定身份核对</dt><dd>{row.identityCheckedAt ? time(row.identityCheckedAt) : '暂无记录'}</dd></div>
+        <div><dt>上次核对身份</dt><dd>{row.identityCheckedAt ? time(row.identityCheckedAt) : '暂无记录'}</dd></div>
       </dl>
     </details>}
     <div className="channel-actions" role="region" aria-label={label + '的渠道动作'}>
       {matches.map(action => <details key={action.id} data-action={action.id} open={filtered && matches.length === 1}>
-        <summary>{action.label}<span data-state={action.status}>{STATUS[action.status]}</span></summary>
+        <summary>{actionName(action)}<span data-state={action.status}>{STATUS[action.status]}</span></summary>
         {action.browserStatus && action.calendarStatus ? <>
-          <p>公众号网页 · {STATUS[action.browserStatus]}　{action.browserReason}</p>
-          <p>内容日历 · {STATUS[action.calendarStatus]}　{action.calendarReason}</p>
-        </> : <p>{action.reason}</p>}
+          <p>公众号网页 · {STATUS[action.browserStatus]}　{channelNote(action.browserReason)}</p>
+          <p>内容日历 · {STATUS[action.calendarStatus]}　{channelNote(action.calendarReason)}</p>
+        </> : <p>{channelNote(action.reason)}</p>}
         <dl>{[['前置授权与条件', action.requires], ['核查来源', action.evidence], ['适用窗口', action.window]].map(([name, value]) =>
-          <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+          <div key={name}><dt>{name}</dt><dd>{channelNote(value)}</dd></div>)}</dl>
       </details>)}
     </div>
   </details>
@@ -328,8 +380,8 @@ export default function ChannelCapabilities({ onManual, onRefresh, onCalendar, o
     const controller = new AbortController()
     pending.current = controller
     request<Matrix>('/api/channel-capabilities', { signal: controller.signal, cache: 'no-store' })
-      .then(value => { if (!controller.signal.aborted) setMatrix(value) })
-      .catch(() => { if (!controller.signal.aborted) setError('暂时无法读取渠道条件，请刷新绑定能力') })
+      .then((value) => { if (!controller.signal.aborted) setMatrix(value) })
+      .catch(() => { if (!controller.signal.aborted) setError('暂时无法读取渠道条件，请刷新授权状态') })
     return () => controller.abort()
   }, [shown, retry, selecting])
   useEffect(() => {
@@ -385,14 +437,14 @@ export default function ChannelCapabilities({ onManual, onRefresh, onCalendar, o
   }
   const entries = matrix ? directory(matrix, filter, returning) : []
   const actions = new Map(matrix?.platforms.flatMap(platform =>
-    platform.bindings.flatMap(row => row.actions.map(action => [action.id, action.label] as const))))
+    platform.bindings.flatMap(row => row.actions.map(action => [action.id, actionName(action)] as const))))
   const filtered = Boolean(returning) || Object.values(filter).some(Boolean)
   function clearReturn() {
     setReturning(undefined)
     const { channelOperation: _previous, ...rest } = window.history.state ?? {}
     window.history.replaceState(rest, '', window.location.hash.split('?')[0])
   }
-  return <details ref={panel} open={shown} name="publication-tools" className="channel-capabilities" onToggle={event => {
+  return <details ref={panel} open={shown} name="publication-tools" className="channel-capabilities" onToggle={(event) => {
     if (!event.currentTarget.open) {
       setHistoryScope(undefined)
       setFilter(keepFilters)
@@ -404,85 +456,86 @@ export default function ChannelCapabilities({ onManual, onRefresh, onCalendar, o
   }}>
     <summary aria-haspopup="dialog">渠道条件</summary>
     <dialog ref={dialog} className="channel-dialog" aria-labelledby="channel-title"
-      onKeyDown={event => {
+      onKeyDown={(event) => {
         if (event.key === 'Escape') event.stopPropagation()
       }}
-      onCancel={event => {
+      onCancel={(event) => {
         event.preventDefault()
         if (inHistory) back()
         else close()
       }}
-      onClick={event => {
+      onClick={(event) => {
         if (event.target !== event.currentTarget) return
         const bounds = event.currentTarget.getBoundingClientRect()
         if (event.clientX < bounds.left || event.clientX > bounds.right ||
             event.clientY < bounds.top || event.clientY > bounds.bottom) close()
       }}>
-    <div className="channel-heading">
-      <h3 id="channel-title">{inHistory ? '草稿去向' : '渠道动作与核查能力'}</h3>
-      {!inHistory && <button type="button" className="sm-btn sm-btn--ghost" disabled={selecting}
-        onClick={() => { clearMatrix(); onRefresh() }}>刷新绑定能力</button>}
-      <button type="button" className="sm-btn" onClick={close}>关闭</button>
-    </div>
-    <div ref={scroll} className="channel-capability-body pc-expand" onClickCapture={event => {
-      if (event.metaKey || event.ctrlKey || event.shiftKey || !(event.target instanceof Element)) return
-      const jump = event.target.closest<HTMLElement>('[data-channel-jump]')?.dataset.channelJump
-      const account = event.target.closest<HTMLElement>('.channel-binding')
-      const owner = account?.dataset.channelOwner
-      if (!jump || !owner || !account) return
-      const channelPosition: ChannelPosition = {
-        filter: keepFilters(filter), top: event.currentTarget.scrollTop, owner, jump,
-        history: Boolean(account.querySelector('.channel-originals[open]')),
-      }
-      window.history.replaceState({ ...window.history.state, channelPosition }, '')
-    }}>
-      {wechat && inHistory ? <WeChatDraftHistory key={currentScope}
-        accountId={wechat.accountId} displayName={wechat.displayName} bindingGeneration={wechat.bindingGeneration}
-        onBack={back}/> : <>
-      {mode !== 'manual' && <button type="button" className="sm-btn" disabled={selecting}
-        onClick={() => { close(); onManual() }}>打开人工审核发布</button>}
-      {wechat && <div className="channel-report">
-        <span>当前公众号 · {wechat.displayName} · 第 {wechat.bindingGeneration} 代<br />按原存稿回执核实本号及同主体旧代次</span>
-        {wechatRow?.browserReadStatus === 'unavailable' ? <>
-          <span className="channel-warning">草稿去向 · {wechatRow.browserReadReason}</span>
-          <a className="sm-btn" href="#/accounts">核对公众号登录</a>
-        </> : <button type="button" ref={historyButton} className="sm-btn" onClick={() => setHistoryScope(currentScope)}>草稿去向</button>}
-      </div>}
-      {error && <p role="alert">{error}</p>}
-      {!error && !matrix && <p role="status">{selecting ? '正在切换经营账号…' : '正在读取渠道能力…'}</p>}
-      {matrix && <>
-        {returning ? <div className="channel-report">
-          <span role="status">{entries.length ? '已定位原操作' : '当前账号与绑定下未找到这笔操作'}</span>
-          <button className="sm-btn sm-btn--ghost" type="button" onClick={clearReturn}>查看全部渠道</button>
-        </div> : <>
-        <div className="channel-filters">
-          <select className="sm-field" aria-label="核对平台" value={filter.platform} onChange={e => setFilter({ ...filter, platform: e.target.value })}>
-            <option value="">全部平台</option>
-            {matrix.platforms.map(row => <option key={row.platform} value={row.platform}>{row.name}</option>)}
-          </select>
-          <select className="sm-field" aria-label="筛选渠道动作" value={filter.action} onChange={e => setFilter({ ...filter, action: e.target.value })}>
-            <option value="">全部动作</option>
-            {Array.from(actions, ([key, label]) => <option key={key} value={key}>{label}</option>)}
-          </select>
-          <select className="sm-field" aria-label="筛选动作状态" value={filter.status} onChange={e => setFilter({ ...filter, status: e.target.value })}>
-            {Object.entries(filters).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-          </select>
-          <input className="sm-field" type="search" aria-label="查找平台账号" value={filter.lookup}
-            onChange={e => setFilter({ ...filter, lookup: e.target.value })} placeholder="账号、用途、格式或原操作"/>
-        </div>
-        <div className="channel-report">
-          <span role="status">{entries.length ? entries.length + ' 项 · 原操作仅显示当前号' : '没有匹配的账号'}</span>
-          {filtered && <button type="button" className="sm-btn sm-btn--ghost" onClick={() => setFilter(initial)}>清空筛选</button>}
-        </div>
+      <div className="channel-heading">
+        <h3 id="channel-title">{inHistory ? '草稿去向' : '平台与账号授权'}</h3>
+        {!inHistory && <button type="button" className="sm-btn sm-btn--ghost" disabled={selecting}
+          onClick={() => { clearMatrix(); onRefresh() }}>刷新授权状态</button>}
+        <button type="button" className="sm-btn" onClick={close}>关闭</button>
+      </div>
+      <div ref={scroll} className="channel-capability-body pc-expand" onClickCapture={(event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || !(event.target instanceof Element)) return
+        const jump = event.target.closest<HTMLElement>('[data-channel-jump]')?.dataset.channelJump
+        const account = event.target.closest<HTMLElement>('.channel-binding')
+        const owner = account?.dataset.channelOwner
+        if (!jump || !owner || !account) return
+        const channelPosition: ChannelPosition = {
+          filter: keepFilters(filter), top: event.currentTarget.scrollTop, owner, jump,
+          history: Boolean(account.querySelector('.channel-originals[open]')),
+        }
+        window.history.replaceState({ ...window.history.state, channelPosition }, '')
+      }}>
+        {wechat && inHistory ? <WeChatDraftHistory key={currentScope}
+          accountId={wechat.accountId} displayName={wechat.displayName} bindingGeneration={wechat.bindingGeneration}
+          onBack={back}/> : <>
+          {mode !== 'manual' && <button type="button" className="sm-btn" disabled={selecting}
+            onClick={() => { close(); onManual() }}>打开人工审核发布</button>}
+          {wechat && <div className="channel-report">
+            <span>当前公众号 · {wechat.displayName}<br />可核对本号重新绑定前后的草稿</span>
+            {wechatRow?.browserReadStatus === 'unavailable' ? <>
+              <span className="channel-warning">草稿去向 · {channelNote(wechatRow.browserReadReason)}</span>
+              <a className="sm-btn" href="#/accounts">核对公众号登录</a>
+            </> : <button type="button" ref={historyButton} className="sm-btn" onClick={() => setHistoryScope(currentScope)}>草稿去向</button>}
+          </div>}
+          {error && <p role="alert">{error}</p>}
+          {!error && !matrix && <p role="status">{selecting ? '正在切换经营账号…' : '正在核对平台授权…'}</p>}
+          {matrix && <>
+            {returning ? <div className="channel-report">
+              <span role="status">{entries.length ? '已找到这条发布记录' : '当前账号下找不到这条发布记录，请核对发布账号'}</span>
+              <button className="sm-btn sm-btn--ghost" type="button" onClick={clearReturn}>查看全部渠道</button>
+            </div> : <>
+              <div className="channel-filters">
+                <select className="sm-field" aria-label="核对平台" value={filter.platform} onChange={e => setFilter({ ...filter, platform: e.target.value })}>
+                  <option value="">全部平台</option>
+                  {matrix.platforms.map(row => <option key={row.platform} value={row.platform}>{row.name}</option>)}
+                </select>
+                <select className="sm-field" aria-label="筛选渠道动作" value={filter.action} onChange={e => setFilter({ ...filter, action: e.target.value })}>
+                  <option value="">全部动作</option>
+                  {Array.from(actions, ([key, label]) => <option key={key} value={key}>{label}</option>)}
+                </select>
+                <select className="sm-field" aria-label="筛选动作状态" value={filter.status} onChange={e => setFilter({ ...filter, status: e.target.value })}>
+                  {Object.entries(filters).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                </select>
+                <input className="sm-field" type="search" aria-label="查找平台账号" value={filter.lookup}
+                  onChange={e => setFilter({ ...filter, lookup: e.target.value })} placeholder="账号、用途、稿件或编号"/>
+              </div>
+              <div className="channel-report">
+                <span role="status">{entries.length ? entries.length + ' 项 · 发布记录仅限当前账号' : '没有匹配的账号'}</span>
+                {filtered && <button type="button" className="sm-btn sm-btn--ghost" onClick={() => setFilter(initial)}>清空筛选</button>}
+              </div>
+            </>}
+            {matrix.recoveryReadOnlyReason && <p className="channel-warning">已暂停平台提交，可查回发布记录</p>}
+            {entries.map(entry => <Binding key={entry.platform + ':' + entry.row.binding?.accountId + ':' + entry.row.binding?.bindingGeneration}
+              entry={entry} mode={mode}
+              resume={position?.owner === scopeKey(entry.row) ? position.jump : undefined} returning={returning} filtered={filtered}
+              onCalendar={onCalendar} onAccounts={onAccounts} onSelect={select}
+              onAutomated={onAutomated && !matrix.recoveryReadOnlyReason ? () => { close(); onAutomated() } : undefined} />)}
+          </>}
         </>}
-        {matrix.recoveryReadOnlyReason && <p className="channel-warning">本机外发受限，可核查原操作</p>}
-        {entries.map(entry => <Binding key={entry.platform + ':' + entry.row.binding?.accountId + ':' + entry.row.binding?.bindingGeneration}
-          entry={entry} mode={mode}
-          resume={position?.owner === scopeKey(entry.row) ? position.jump : undefined} returning={returning} filtered={filtered} onCalendar={onCalendar} onAccounts={onAccounts} onSelect={select}
-          onAutomated={onAutomated && !matrix.recoveryReadOnlyReason ? () => { close(); onAutomated() } : undefined} />)}
-      </>}
-      </>}
-    </div>
+      </div>
     </dialog>
   </details>
 }

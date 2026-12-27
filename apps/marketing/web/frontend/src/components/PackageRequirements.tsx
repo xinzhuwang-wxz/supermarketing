@@ -3,7 +3,8 @@ import { request } from '../lib/api'
 import { editorialProfile, type EditorialProfile, sameRelease, useEditorialDirectory, type EditorialListing } from '../lib/editorialProfile'
 import { PLATFORMS } from '../lib/publicationPlatforms'
 import {
-  ruleValue, packageAdditions, isBounded, evidenceLabels, metricUnits, requirementIssue, requirementNames, activationHint, type GenerationContract, type Requirement, type RequirementKind,
+  ruleValue, packageAdditions, isBounded, evidenceLabels, metricUnits, requirementIssue, requirementNames, activationHint,
+  type GenerationContract, type Requirement, type RequirementKind,
 } from '../lib/generationContract'
 import RequirementsCheck from './RequirementsCheck'
 
@@ -18,6 +19,10 @@ type Props = {
 const platformName = (platform: string) => PLATFORMS.find(p => p.key === platform)?.label ?? platform
 
 const examples: { title: string; rules: Requirement[] }[] = [
+  { title: '文字稿', rules: [
+    { kind: 'length', min: 100, max: 500 },
+    { kind: 'review', value: '由另一位编辑逐段核对事实与原始出处', rework: '更正与出处不符的表述并交回独立复核' },
+  ] },
   { title: '图文', rules: [
     { kind: 'images', min: 1, role: 'body' },
     { kind: 'placements', min: 1, evidence: ['source', 'caption', 'license'] },
@@ -111,6 +116,11 @@ function EditorialRequirements({ account, rules, skills, platform, onChange }: P
   </section>
 }
 
+function RuleEditor({ initial, children }: { initial: boolean; children: React.ReactNode }) {
+  const [expanded] = useState(initial)
+  return <details className="req-item" open={expanded}>{children}</details>
+}
+
 export default function PackageRequirements({ account, platform, rules, skills, onChange }: Props) {
   const [result, setResult] = useState<{ rules: Requirement[]; contract?: GenerationContract; error?: string }>()
   const [busy, setBusy] = useState(false)
@@ -124,7 +134,8 @@ export default function PackageRequirements({ account, platform, rules, skills, 
   }
   const current = result?.rules === rules ? result : undefined
   const issue = rules.some(rule => requirementIssue(rule))
-  const platforms = [...new Set([...PLATFORMS.map(item => item.key), platform, ...rules.map(rule => rule.platform)])].filter(Boolean) as string[]
+  const platforms = [...new Set([...PLATFORMS.map(item => item.key), platform,
+    ...rules.map(rule => rule.platform)])].filter(Boolean) as string[]
   async function preview() {
     setBusy(true)
     setResult(undefined)
@@ -140,7 +151,8 @@ export default function PackageRequirements({ account, platform, rules, skills, 
   }
   return <section className="package-requirements" aria-label="交稿要求">
     <h2 className="sm-section-title">交稿要求</h2>
-    {account && platform && <EditorialRequirements key={JSON.stringify([account, platform])} account={account} platform={platform} rules={rules} skills={skills} onChange={onChange} />}
+    {account && platform && <EditorialRequirements key={JSON.stringify([account, platform])} account={account} platform={platform}
+      rules={rules} skills={skills} onChange={onChange} />}
     <p>候选可分次补齐。启用需为本平台指定实际篇幅、媒体数量、图位或交付文件等硬指标，并写明独立审校标准和返工办法。参考目标偏离需逐项说明。</p>
     <details>
       <summary>按交付类型添加示例</summary>
@@ -162,9 +174,16 @@ export default function PackageRequirements({ account, platform, rules, skills, 
       const replace = (next: Requirement) => onChange(rules.map((entry, i) => i === index ? next : entry))
       const error = requirementIssue(rule)
       const hint = activationHint(rule, platform)
-      return <div className="req-item" key={index}>
+      const role = rule.role === 'body' ? '正文' : rule.role === 'cover' ? '封面' : rule.role
+      return <RuleEditor key={index} initial={!!error || rules.length < 2}>
+        <summary>
+          <span><strong>要求 {index + 1} · {requirementNames[rule.kind]}</strong>
+            <small>{rule.platform ? platformName(rule.platform) : '全部平台'} · {error || ruleValue({ ...rule, role })}</small>
+          </span>
+          <span className="req-mode" data-reference={rule.mode==='reference'}>{rule.mode==='reference'?'参考':'必须满足'}</span>
+        </summary>
         <div className="req-tools">
-          <strong>要求 {index + 1} · {requirementNames[rule.kind]}</strong>
+          <small>编辑本项</small>
           <button className="sm-btn sm-btn--ghost" type="button" aria-label={'移除要求 ' + (index + 1)}
             onClick={() => onChange(rules.filter((_, i) => i !== index))}>移除</button>
         </div>
@@ -181,14 +200,23 @@ export default function PackageRequirements({ account, platform, rules, skills, 
           <option value="">正文去空白</option><option value="visible">净正文（去除标记与非正文）</option>
         </select></label>}
         {['images', 'videos', 'audio', 'placements'].includes(rule.kind) && <label>限定用途（选填）
-          <input maxLength={80} placeholder="留空统计全部用途" value={rule.role ?? ''}
-            onChange={e => replace({ ...rule, role: e.target.value || undefined })} />
-          <small>body 只统计正文{rule.kind !== 'placements' && '，cover 只统计封面'}。</small>
+          <select value={rule.role ?? ''} onChange={e => replace({ ...rule, role: e.target.value || undefined })}>
+            <option value="">全部用途</option>
+            <option value="body">仅正文</option>
+            {(rule.kind !== 'placements' || rule.role === 'cover') && <option value="cover">仅封面</option>}
+            {rule.role && !['body','cover'].includes(rule.role) && <option value={rule.role}>{rule.role}</option>}
+          </select>
+          {rule.kind === 'images' && <small>选择「仅正文」时，封面不计入。</small>}
         </label>}
+        {['images', 'videos', 'audio', 'placements'].includes(rule.kind) && <details>
+          <summary>自定义素材用途</summary>
+          <label>用途名称<input maxLength={80} value={rule.role ?? ''} placeholder="留空统计全部用途"
+            onChange={e => replace({ ...rule, role: e.target.value || undefined })}/></label>
+        </details>}
         {rule.kind === 'placements' && <fieldset>
           <legend>每处图位需要的证据</legend>
           {(Object.keys(evidenceLabels) as (keyof typeof evidenceLabels)[]).map(key =>
-            <label key={key}><input type="checkbox" checked={!!rule.evidence?.includes(key)} onChange={e => {
+            <label key={key}><input type="checkbox" checked={!!rule.evidence?.includes(key)} onChange={(e) => {
               const evidence = e.target.checked ? [...(rule.evidence ?? []), key] : rule.evidence?.filter(item => item !== key)
               replace({ ...rule, evidence: evidence?.length ? evidence : undefined })
             }} />{evidenceLabels[key]}</label>)}
@@ -209,7 +237,7 @@ export default function PackageRequirements({ account, platform, rules, skills, 
           <option value="hard">必须满足</option><option value="reference">参考目标</option>
         </select></label>
         {error ? <p role="alert">{error}</p> : hint && <p className="req-hint">{hint}</p>}
-      </div>
+      </RuleEditor>
     })}
     <div className="req-tools">
       <button type="button" className="sm-btn" disabled={rules.length >= 64}

@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 
 
 class Reference(BaseModel):
+    followOriginal: bool = Field(default=False, strict=True)
     source: Literal["trend", "rss", "radar", "batch", "idea"]
     objectId: str = Field(min_length=1, max_length=512)
     producer: str = Field(default="", max_length=256)
@@ -25,7 +26,7 @@ def fingerprint(*parts):
     ).hexdigest()
 
 
-def routes(router, database, ideas, active, context, sources, trend_snapshot):
+def routes(router, database, ideas, active, context, sources, trend_snapshot, continue_batch):
     from .marketing_signals import (
         _campaign_scope,
         signal_owners,
@@ -194,9 +195,14 @@ def routes(router, database, ideas, active, context, sources, trend_snapshot):
             else "ref:" + fingerprint(body.source, producer, identity, context(viewer))
         )
         with database() as db:
-            return record(
+            receipt = record(
                 db, viewer, request, body.source, producer, identity, key, body.snapshot
             )
+            if body.followOriginal:
+                if body.source != "batch":
+                    raise HTTPException(422, "仅补件可沿原批次登记")
+                continue_batch(db,viewer,key,receipt["id"])
+            return receipt
 
     @router.get("/{sid}/source")
     def check(sid: UUID, request: Request):

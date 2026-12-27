@@ -41,6 +41,10 @@ export type Submit = (action: string, params: Fields) => Promise<void>
 export const ports: Record<string, string> = { true: '满足', false: '否则', body: '循环体', exit: '退出' }
 export const outlets = (kind: string) => kind === 'condition' ? ['true', 'false'] : kind === 'loop' ? ['body', 'exit'] : ['']
 export const labels: Record<string, string> = {
+  'rsi.propose':'提交改进候选', 'editorial.prepare':'准备采编材料', 'editorial.read':'读取采编资料',
+  'editorial.collect':'采集材料', 'editorial.pitch':'选题', 'editorial.write':'写稿', 'editorial.review':'独审',
+  'editorial.deliver':'送审', checked:'核对时间', stories:'事件', done:'完成', confirmed:'已确认', subject:'主体',
+  primarySkill:'主技能编号（可选，其他账号技能作参考）', instruction:'本次整稿要求（可选）',
   'asset.production':'读取制作素材', 'asset.derive':'保存派生图', skillId:'技能', assetId:'素材编号',
   enhancedAssetId:'增强图编号', assetDigest:'原件摘要', assetVersion:'素材版本', parentAssetId:'来源素材编号',
   memeAssetId:'配文图编号', top:'顶部配文', bottom:'底部配文', sensitiveContent:'含敏感内容',
@@ -83,7 +87,33 @@ export function skillIssue(node: Block, plugins: Plugins) {
   if (!skill) return '技能未安装，请恢复原技能或更换选择'
   return skill.available ? '' : skill.reason || '技能尚未完成配置'
 }
-export const titleOf = (node: Block, plugins: Plugins) => node.label || declaration(node,plugins)?.label || node.kind
+const stepNames:Record<string,string>={
+  'editorial.collect':'收集原文','editorial.pitch':'去重选题','editorial.write':'查证写稿',
+  'editorial.review':'独审返修','editorial.deliver':'送入稿库待审','manuscript.draft':'保存待审稿',
+  human:'人工确认',trigger:'开始',loop:'循环执行',merge:'合并分支',
+}
+export function operationName(kind:string,fallback:string) {
+  return Object.hasOwn(stepNames,kind)?stepNames[kind]:fallback
+}
+export function titleOf(node:Block,plugins:Plugins) {
+  const plugin=declaration(node,plugins)
+  return node.label || (plugin ? operationName(node.kind,plugin.label) : '未安装的节点')
+}
+
+// Display order is local to this graph. Connections and commands always use the original node ID.
+export function stepNumber(graph:Graph,id:string) {
+  const index=graph.nodes.findIndex(n=>n.id===id)
+  return index<0?'未找到的步骤':'步骤 '+(index+1)
+}
+
+export function connectionFeedback(graph:Graph,source:string,target:string,port='') {
+  const issue=connectionIssue(graph,source,target,port)
+  if(!issue)return ''
+  const row=graph.edges.find(e=>e.source===source && (e.port||'')===port)
+  if(row && issue.includes('已连接'))return stepNumber(graph,source)+' → '+stepNumber(graph,target)+' 已连接。'
+  if(row && issue.includes('出口已连到'))return ports[port]+'出口已连到'+stepNumber(graph,row.target)+'，请先断开或改选出口。'
+  return issue
+}
 export const emptyGraph = (): Graph => ({ nodes: [], edges: [] })
 
 export function append(graph: Graph, plugin: Plugin, source?: Block, config: Fields = {}): Graph {
@@ -173,7 +203,7 @@ export function impact(graph: Graph, plugins: Plugins, pins?: Snapshot['nodes'])
 
 export function writeLabels(effects: ReturnType<typeof impact>, plugins: Plugins) {
   return [...new Set(effects.filter(effect => effect.effect === 'write').map(effect => {
-    if (effect.kind !== 'skill') return plugins[effect.kind]?.label || effect.kind
+    if (effect.kind !== 'skill') return operationName(effect.kind,plugins[effect.kind]?.label || '未安装的步骤')
     if ('label' in effect && typeof effect.label === 'string') return effect.label
     const frozen = (effect as Pin).frozen
     const match = plugins.skill?.skills?.find(skill =>

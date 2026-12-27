@@ -1,4 +1,5 @@
 // Modified by SuperMarketing contributors. See NOTICE for changes and upstream terms.
+import { splitTask } from '../lib/skillMaterials'
 import mark from '../assets/mark.svg'
 import { cycleDialogFocus } from '../lib/navigationFocus'
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
@@ -90,6 +91,13 @@ export default function Sidebar({
     setCollapsed(value)
     try { localStorage.setItem(RAIL_KEY, value ? '1' : '0') } catch { /* This window only. */ }
   }
+  const menu = useRef<HTMLDivElement>(null)
+  function revealCurrentPage() {
+    menu.current?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' })
+  }
+  useLayoutEffect(() => {
+    if (!compact) revealCurrentPage()
+  }, [compact, iconOnly, currentPage, inStudio])
   const drawer = useRef<HTMLDialogElement>(null)
   const search = useRef<HTMLInputElement>(null)
   const [switching, setSwitching] = useState(false)
@@ -109,13 +117,15 @@ export default function Sidebar({
     return () => node.close()
   }, [searchExpanded])
   const closeSearch = () => {
+    // Let the native dialog restore its opener before React removes it.
+    command.current?.close()
     drawer.current?.close()
     setQuery('')
     setSearchExpanded(false)
   }
   useEffect(()=>{
     const offSelection=onAccountSelectionChange(()=>setQuery(''))
-    const offBinding=onAccountBindingChange(id=>{if(id===workspace.accountId)setQuery('')})
+    const offBinding=onAccountBindingChange((id)=>{if(id===workspace.accountId)setQuery('')})
     return ()=>{offSelection();offBinding()}
   },[workspace.accountId])
   const go = (page: Destination) => {
@@ -144,6 +154,12 @@ export default function Sidebar({
       }
       return
     }
+    if (!searchExpanded && (event.key === 'Home' || event.key === 'End')) {
+      const items = event.currentTarget.querySelectorAll<HTMLButtonElement>('.nav-item')
+      event.preventDefault()
+      items[event.key === 'Home' ? 0 : items.length - 1]?.focus()
+      return
+    }
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
     const links = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('.nav-item'))
     const index = links.findIndex(node => node === origin)
@@ -163,12 +179,30 @@ export default function Sidebar({
     window.addEventListener('keydown', find)
     return () => window.removeEventListener('keydown', find)
   }, [])
-  useEffect(() => {
+  const returnFocus = useRef<'workspace' | 'menu' | null>(null)
+  useLayoutEffect(() => {
     const media = window.matchMedia(COMPACT)
-    const resize = () => setCompact(media.matches)
+    const resize = () => {
+      const owner = document.activeElement
+      if (owner?.closest('.workspace-switch, .mobile-workspace, .account-switcher')) returnFocus.current = 'workspace'
+      else if (owner?.closest('.sidebar, .mobile-nav, #mobile-navigation, .sm-search')) returnFocus.current = 'menu'
+      setCompact(media.matches)
+    }
     media.addEventListener('change', resize)
+    // The viewport can cross the breakpoint between the initial render and this subscription.
+    setCompact(media.matches)
     return () => media.removeEventListener('change', resize)
   }, [])
+  useLayoutEffect(() => {
+    const target = returnFocus.current
+    if (!target || searchExpanded || switching) return
+    returnFocus.current = null
+    if (document.activeElement !== document.body || document.querySelector('dialog[open]')) return
+    const selector = target === 'workspace'
+      ? compact ? '.mobile-workspace' : '.workspace-switch'
+      : compact ? '.mobile-menu-btn' : '.sidebar-find'
+    document.querySelector<HTMLButtonElement>(selector)?.focus({ preventScroll:true })
+  }, [compact, searchExpanded, switching])
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [renameValue, setRenameValue] = useState('')
   const [showArchived, setShowArchived] = useState(false)
@@ -185,9 +219,15 @@ export default function Sidebar({
 
   const renderItem = (s: ChatSession, isArchived: boolean) => {
     const draft = !s.messages.length ? chatDraft(s.id) : null
-    const skill = draft?.input.match(/^请执行 \/([a-z0-9-]+)。/)?.[1]
+    const legacy = !draft?.taskSkill && draft?.count == null
+      ? draft?.input.match(/^请执行 \/([a-zA-Z0-9_-]+)。(?:\r?\n(?:\r?\n)?|$)/) : null
+    const skill = draft?.taskSkill || legacy?.[1]
+    const body = draft?.input.slice(legacy?.[0].length ?? 0) ?? ''
+    const task = splitTask(body, draft?.count ?? (skill ? Infinity : 0))
+    const preview = task.text.trim().slice(0, 24)
+    const fallback = skill ? displayName(skill) : task.records.length ? '任务材料' : '附件'
     const title = draft && s.title === 'New Chat'
-      ? '待发送 · ' + (skill ? displayName(skill) : draft.input.trim().slice(0, 24) || '附件')
+      ? '待发送 · ' + (preview || (fallback === skill ? '技能任务' : fallback))
       : s.title === 'New Chat' ? '新对话' : s.title
     if (renamingId === s.id) {
       return (
@@ -244,7 +284,7 @@ export default function Sidebar({
   useEffect(() => { drawer.current?.close() }, [routeKey])
 
   const status = gatewayStatus === 'connected' ? (apiDirect ? '对话服务已连接' : '服务已连接')
-    : gatewayStatus === 'disconnected' ? '正在复查连接' : '连接中…'
+    : gatewayStatus === 'disconnected' ? '对话未连接' : '正在连接…'
   const links = <SubNav current={inStudio ? studio.page : currentPage} onNavigate={go} query="" iconOnly={iconOnly}
     accountId={workspace.accountId} generation={workspace.generation} closeSearch={closeSearch} />
   const panel = (
@@ -257,6 +297,7 @@ export default function Sidebar({
           </>}
           {!compact && <button className="sidebar-toggle" type="button" aria-expanded={!iconOnly}
             aria-label={iconOnly ? '展开侧栏' : '收起侧栏'} title={iconOnly ? '展开侧栏' : '收起侧栏'} onClick={() => setRail(!iconOnly)}>
+            {iconOnly && <img className="sidebar-logo-icon" src={mark} alt="" />}
             <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
               <rect x="3" y="4" width="18" height="16" rx="3" /><path d="M9 4v16" />
             </svg>
@@ -276,7 +317,7 @@ export default function Sidebar({
         <span className="nav-label">搜索页面与任务</span>
         {!compact && !iconOnly && <kbd>{navigator.platform.startsWith('Mac') ? '⌘ K' : 'Ctrl K'}</kbd>}
       </button>
-      <div className="sidebar-scroll">
+      <div className="sidebar-scroll" ref={menu}>
         {!iconOnly && currentPage === 'chat' && (
           <div className="sidebar-section">
             <div className="sidebar-section-header">
@@ -326,17 +367,17 @@ export default function Sidebar({
     </div>
   )
 
-  const picker = switching && <WorkspaceSwitcher workspace={workspace} onClose={() => setSwitching(false)}
+  const picker = switching && <WorkspaceSwitcher key="workspace-picker" workspace={workspace} onClose={() => setSwitching(false)}
     onManage={() => { setSwitching(false); go('accounts') }} />
-  const palette = searchExpanded && <dialog className="sm-search" ref={command}
-    aria-label="搜索页面与任务" onCancel={event=>{event.preventDefault(); closeSearch()}}
-    onClick={event=>{if (event.currentTarget===event.target) closeSearch()}}
-    onKeyDown={event=>{cycleDialogFocus(event); handleKeys(event)}}>
+  const palette = searchExpanded && <dialog key="page-search" className="sm-search" ref={command}
+    aria-label="搜索页面与任务" onCancel={(event)=>{event.preventDefault(); closeSearch()}}
+    onClick={(event)=>{if (event.currentTarget===event.target) closeSearch()}}
+    onKeyDown={(event)=>{cycleDialogFocus(event); handleKeys(event)}}>
     <div>
       <div className="sm-search-bar">
         <IconSearch size={20}/>
         <input ref={search} type="search" aria-label="搜索页面" placeholder="搜索页面、任务或作品" maxLength={256}
-          value={query} onChange={event => { setQueryOwner(owner); setQuery(event.target.value) }}/>
+          value={query} onChange={(event) => { setQueryOwner(owner); setQuery(event.target.value) }}/>
         <button type="button" className="sm-btn sm-btn--ghost" onClick={closeSearch}>关闭</button>
       </div>
       <div className="sm-search-results">
@@ -361,7 +402,10 @@ export default function Sidebar({
   return <>
     <header className="mobile-nav">
       <button className="mobile-menu-btn" type="button" aria-haspopup="dialog" aria-controls="mobile-navigation"
-        aria-label="菜单" onClick={() => drawer.current?.showModal()}>
+        aria-label="菜单" onClick={() => {
+          drawer.current?.showModal()
+          if (menu.current && menu.current.scrollHeight > menu.current.clientHeight) revealCurrentPage()
+        }}>
         <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
           <path d="M4 6h16M4 12h16M4 18h16" />
         </svg>

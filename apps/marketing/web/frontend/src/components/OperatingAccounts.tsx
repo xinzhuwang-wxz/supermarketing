@@ -6,13 +6,14 @@ import {
 import AccountDirectory, { PlatformMark, VerificationTime } from './AccountDirectory'
 import { DirectoryPaging, directorySize } from './DirectoryPaging'
 import AccountMatrix from './AccountMatrix'
+import AccountActivity, { ActionChecks } from './AccountActivity'
 import { IconChevron, IconPlus, IconRefresh } from './icons'
 import { cycleDialogFocus } from '../lib/navigationFocus'
 import { localMoment } from '../lib/localMoment'
 import WeChatBinding from './WeChatBinding'
 import { accountLabel, accountPrefix, selectionOptions } from './workspaceNavigation'
 import { AccountFilters, AccountOverview } from './AccountOverview'
-import { emptyFacets, type Overview } from '../lib/accountOverview'
+import { accountError, emptyFacets, type Overview } from '../lib/accountOverview'
 import './OperatingAccounts.css'
 
 export type OperatingAccount = {
@@ -51,7 +52,7 @@ const bindingLabels: Record<BindingStatus['state'], string> = {
   expired: '绑定授权已过期。请本机管理员核对原身份并恢复只读访问，或选择有效授权重新绑定。',
   changed: '绑定或授权身份已变更，请刷新经营账号后核对绑定。',
   unavailable: '暂时无法确认绑定授权，请刷新经营账号重试。',
-  simulation: '有效模拟授权，仅供本地演练。',
+  simulation: '仅可在本地演练，无法对外发布。',
   authentication: '有效真实认证授权。',
 }
 
@@ -96,17 +97,17 @@ function AccessGuide({ account, binding }: { account: OperatingAccount; binding:
   </p>
   return <details className="ac-identifier">
     <summary>本机授权与续期</summary>
-    <p>交给本机管理员核对的经营账号信息</p>
-    <code>--platform {account.platform} --account {account.accountId} --generation {account.bindingGeneration}</code>
-    {binding.state === 'simulation' ? <p>本地演练仅使用隔离目录和模拟身份。统计需准备本代快照。</p> : <>
-      <p>本人依据为{hint}。请在本机核对，勿发送密码、验证码或登录文件。</p>
+    <p>请管理员核对以下账号信息与授权期限</p>
+    <dl><div><dt>账号编号</dt><dd>{account.accountId}</dd></div>
+      <div><dt>绑定版本</dt><dd>{account.bindingGeneration}</dd></div></dl>
+    {binding.state === 'simulation' ? <p>本地演练只使用模拟身份和本次绑定的样本数据。</p> : <>
+      <p>核对平台账号时请使用{hint}。请在本机核对，勿发送密码、验证码或登录文件。</p>
       {!account.bound && <p>管理员准备身份后，刷新经营账号，核对可选身份及允许操作，再点击「绑定身份」。</p>}
       <p>在「连接与授权」登录或校验账号。错号时先退出，再使用绑定的账号登录。缺少退出权限请联系管理员。</p>
       <p>读取统计需单独授权，生效后请刷新并到「统计与评论」核对结果。到期后可单独申请恢复读取。</p>
       {account.platform === 'wechat-oa' && <p>扫码绑定允许保存草稿。仅需读回已有草稿时，请管理员配置后台只读权限。</p>}
     </>}
-    <p>管理员在 apps/marketing 目录运行 <code>.venv/bin/python -m scripts.channel_access --help</code> 查看步骤。
-      先预览账号、代次和截止时间，再逐项确认。过期授权恢复为只读后须重新校验本人。</p>
+    <p>更换绑定后，请重新核对各项权限。过期授权恢复为只读后须重新校验本人。</p>
   </details>
 }
 
@@ -125,10 +126,10 @@ type DirectoryPage = {
   total: number
   options: Record<keyof typeof emptyFacets, string[]>
 }
-type AccountPosition = { offset: number; facets: typeof emptyFacets; query: string; filter: string; top: number }
+type AccountPosition = { offset: number; facets: typeof emptyFacets; query: string; filter: string; top: number; account?: string }
 type Area = 'accounts' | 'sessions' | 'sources'
 type Pane = 'connection' | 'profile' | 'analytics' | 'migration'
-const panes: [Pane, string][] = [['connection', '连接与授权'], ['profile', '账号资料'], ['analytics', '统计与评论'], ['migration', '迁移与写权']]
+const panes: [Pane, string][] = [['connection', '连接与授权'], ['profile', '账号资料'], ['analytics', '统计与评论'], ['migration', '迁移与权限']]
 
 type Props = {
   matrix?: boolean
@@ -188,7 +189,6 @@ export default function OperatingAccounts({ onSelection, sessions, connection, a
   const [message, setMessage] = useState('')
   const selectedId = selected?.accountId
   const query = accountSearch.trim()
-  const filtering = !!query || filter !== 'all' || Object.values(facets).some(Boolean)
   const params = new URLSearchParams({
     overview: 'true', limit: String(directorySize), offset: String(offset), query,
     binding: filter === 'all' ? '' : filter, ...facets,
@@ -229,12 +229,20 @@ export default function OperatingAccounts({ onSelection, sessions, connection, a
   useEffect(() => {
     if (!result) return
     const list = document.querySelector('.ac-center .ac-items')
-    if (list) list.scrollTop = returning.current?.top ?? 0
+    if (list) {
+      list.scrollTop = returning.current?.top ?? 0
+      const row = list.querySelector<HTMLElement>('.ac-row[aria-current=true]')
+      if (row && !returning.current && list.scrollHeight > list.clientHeight) {
+        const distance = row.getBoundingClientRect().bottom - list.getBoundingClientRect().bottom
+        if (distance > 0) list.scrollTop += distance + 8
+      }
+    }
     if (!returning.current) return
+    if (returning.current.account && returning.current.account === active) setDetailOpen(true)
     returning.current = undefined
     const { smAccountPosition: _position, ...state } = window.history.state ?? {}
     window.history.replaceState(state, '')
-  }, [result])
+  }, [result, active])
   const noteKey = selected && selected.accountId + ':' + selected.revision
   const noteReady = Boolean(noteKey && loadedNote?.key === noteKey)
   const storedNote = noteReady ? loadedNote?.value ?? '' : ''
@@ -245,7 +253,8 @@ export default function OperatingAccounts({ onSelection, sessions, connection, a
   const noteConflict = noteReady && currentDraft?.note && currentDraft.note.original !== storedNote
   const grants = binding?.grants ?? []
   const canVerify = (binding?.state === 'simulation' || binding?.state === 'authentication') && binding.actions.includes('identity')
-  const report = useCallback((e: unknown) => setMessage(e instanceof TypeError ? '账号服务暂时无法连接，请检查本机服务后刷新。' : e instanceof Error ? e.message : '账号操作失败'), [])
+  const report = useCallback((e: unknown) => setMessage(e instanceof TypeError
+    ? '账号服务暂时无法连接，请检查本机服务后刷新。' : e instanceof Error ? accountError(e.message) : '账号操作失败'), [])
 
   const initialMp = useRef(mpRequested)
   const destination = useRef({ analyticsTarget, onAnalyticsTargetHandled })
@@ -263,7 +272,7 @@ export default function OperatingAccounts({ onSelection, sessions, connection, a
         setDetailOpen(true)
       } else {
         setPane('connection')
-        setMessage('经营账号或绑定代次已变更，请核对当前账号的读取条件。')
+        setMessage('经营账号或授权已变更，请核对当前账号的读取条件。')
       }
       destination.current.onAnalyticsTargetHandled()
     } else if (initialMp.current) {
@@ -390,7 +399,7 @@ export default function OperatingAccounts({ onSelection, sessions, connection, a
     await request(id ? base + '/' + id + '/select' : base + '/clear-selection', selectionOptions(selected, target))
     await (selectionRefresh.current ?? refresh())
     if ((lastAccount.current?.accountId ?? '') !== id) throw Error('当前账号已变化，请核对后再操作')
-    setArea(id ? 'accounts' : 'sessions')
+    setArea(id || section === 'accounts' ? 'accounts' : 'sessions')
     setPane('connection')
     setDetailOpen(Boolean(id))
   }
@@ -417,7 +426,7 @@ export default function OperatingAccounts({ onSelection, sessions, connection, a
     const bindingChange = action === 'bind' || action === 'unbind'
     if (action !== 'create' && (!selected || selected.accountId !== data.accountId ||
         data.bindingGeneration !== selected.bindingGeneration + Number(bindingChange))) {
-      throw Error('回执与原账号或绑定代次不一致，请刷新后核对。')
+      throw Error('账号或绑定身份已变化，请刷新后核对本次结果。')
     }
     if (bindingChange && selected?.accountId === data.accountId &&
         data.bindingGeneration === selected.bindingGeneration + 1) {
@@ -426,10 +435,10 @@ export default function OperatingAccounts({ onSelection, sessions, connection, a
     if (action === 'edit' && data.accountId === selectedId) notifyAccountDirectoryChange(key)
     if (action === 'create' && (data.platform !== fields.platform || data.displayName !== fields.displayName ||
         !data.accountId || data.bindingGeneration !== 0 || data.bound)) {
-      throw Error('建档回执与提交资料不一致，请刷新账号列表核对。')
+      throw Error('新账号与提交的资料不一致，请刷新后核对账号列表。')
     }
     if (prior !== statusRequest.current) {
-      if (action === 'create') throw Error('账号上下文已变化，请再次提交相同资料核对原建档结果。')
+      if (action === 'create') throw Error('当前账号已变化，请用相同资料查回本次建档结果。')
       return
     }
     setPending(null)
@@ -463,10 +472,10 @@ export default function OperatingAccounts({ onSelection, sessions, connection, a
       await refresh(action === 'edit' ? binding : null)
     }
     if (lastAccount.current?.accountId !== data.accountId || lastAccount.current.bindingGeneration !== data.bindingGeneration) return
-    setMessage(action === 'identity' ? (data.verificationMode === 'simulation' ? '模拟身份已核验：' : '本地授权引用已核对：') + data.subject : '账号记录已保存')
+    setMessage(action === 'identity' ? (data.verificationMode === 'simulation' ? '模拟身份已核验：' : '本机授权已核对：') + data.subject : '账号记录已保存')
   }
 
-  const section = matrix ? 'matrix' : area ?? (!selected && (!count || mpRequested) ? 'sessions' : 'accounts')
+  const section = matrix ? 'matrix' : area ?? (!selected && mpRequested ? 'sessions' : 'accounts')
   const platformName = (id: string) => platforms.find(item => item.platform === id)?.name || id
   const locked = busy || !!(selected && !binding)
   function choose(id: string) {
@@ -487,6 +496,7 @@ export default function OperatingAccounts({ onSelection, sessions, connection, a
   }
   function changeArea(value: Area | 'matrix') {
     if (value === 'matrix') {
+      setMessage('')
       if (!matrix) window.location.assign('#/accounts/matrix')
       return
     }
@@ -516,9 +526,18 @@ export default function OperatingAccounts({ onSelection, sessions, connection, a
   }
   const areas: [Area | 'matrix', string][] = [['accounts', '经营账号'], ['matrix', '经营矩阵'], ['sessions', '平台会话'], ['sources', '采集来源']]
   const shortId = (id: string) => accounts.find(a => a.accountId === id)?.prefix ?? accountPrefix(accounts, id)
+  const descriptor = (a: OperatingAccount) => a.overview?.positioning || [a.overview?.brand, a.overview?.group].filter(Boolean).join(' · ')
+  function needsCode(a: OperatingAccount) {
+    return ambiguous(a) && (!descriptor(a) || accounts.some(other => other.accountId !== a.accountId &&
+      other.platform === a.platform && other.displayName === a.displayName && descriptor(other) === descriptor(a)))
+  }
   const caption = (a: OperatingAccount) => accountLabel(a.displayName, platformName(a.platform),
-    ambiguous(a) ? shortId(a.accountId) : '')
-  const first = shown[0]
+    ambiguous(a) ? needsCode(a) ? shortId(a.accountId) : descriptor(a) : '')
+  function remember() {
+    const top = document.querySelector('.ac-center .ac-items')?.scrollTop ?? 0
+    const saved = { offset, facets, query: accountSearch, filter, top, account: selectedId }
+    window.history.replaceState({ ...window.history.state, smAccountPosition: saved }, '')
+  }
   const connectionState = !binding ? '读取中' : binding.identityPending ? '待校验' : binding.state === 'authentication' ? '已授权'
     : binding.state === 'simulation' ? '本地演练' : binding.state === 'unbound' ? '待绑定' : '待核实'
   const verifiedTime = selected && verified[selected.accountId + ':' + selected.bindingGeneration]
@@ -536,9 +555,11 @@ export default function OperatingAccounts({ onSelection, sessions, connection, a
       {grants.filter(g => g.id === grant).map(g => <p key={g.id}>允许操作 · {actionSummary(g.actions)}</p>)}
       <button className="sm-btn sm-btn--primary" disabled={!grant} onClick={() => run(() => command('bind', { grantId: grant }))}>绑定身份</button>
     </div> : binding && <div>
-      <p>{binding.catalogueAvailable ? '该平台暂无可用身份授权。' : '本机授权目录暂不可用。'}
+      <p>{binding.catalogueAvailable ? '还没有可绑定的身份。' : '暂时无法读取授权，请刷新重试。'}
         {binding.excludedReasons?.length ? binding.excludedReasons.join('，') + '。' : ''}</p>
-      {selected?.platform !== 'toutiao' && selected?.platform !== 'douyin' && <p>{selected?.platform==='wechat-oa'?'可直接扫码绑定公众号，或请管理员配置登录与身份核验授权。':'请管理员按平台账号标识配置登录与身份核验授权，完成后刷新。'}</p>}
+      {selected?.platform !== 'toutiao' && selected?.platform !== 'douyin' && <p>{selected?.platform==='wechat-oa'
+        ? '可直接扫码绑定公众号，或请管理员配置登录与身份核验授权。'
+        : '如需登录，请管理员开通本人身份核验与登录权限，然后刷新。'}</p>}
     </div>}
   </>
   return <section className="ac-center" aria-label="账号中心">
@@ -589,8 +610,15 @@ export default function OperatingAccounts({ onSelection, sessions, connection, a
         <PlatformMark platform="wechat-oa" />查看本机公众号会话<IconChevron size={15} />
       </button>}
     {loaded && section === 'accounts' && (!count ? <div className="ac-blank">
-      <h2>创建第一个经营账号</h2><p>选择平台并填写名称，就能管理账号资料和作品。后续可以按需绑定平台身份。</p>
-      <button className="sm-btn sm-btn--primary" disabled={!platforms.length} onClick={create}>新建经营账号</button>
+      <h2>创建第一个经营账号</h2>
+      <p>选好平台和账号名称，就可以整理选题、写稿和设置交稿要求。登录和授权可稍后完成。</p>
+      <div className="ac-shortcuts" aria-label="选择建档平台">
+        {platforms.map(p => <button key={p.platform} className="ac-shortcut" disabled={busy}
+          aria-label={'新增' + p.name + '账号'} onClick={() => { setPlatform(p.platform); create() }}>
+          <PlatformMark platform={p.platform} />{p.name}<IconPlus size={15}/>
+        </button>)}
+      </div>
+      <button className="sm-btn sm-btn--ghost" onClick={() => changeArea('sessions')}>查看本机已有的平台会话</button>
     </div> : <AccountDirectory label="经营账号" searchLabel="搜索经营账号" placeholder="名称、平台或定位"
       total={count} matched={result?.total}
       pageStatus={!result && (failed === key
@@ -608,19 +636,18 @@ export default function OperatingAccounts({ onSelection, sessions, connection, a
       current={active} onChoose={choose} detailOpen={detailOpen} onBack={() => setDetailOpen(false)}
       rows={shown.map(a => ({
         id: a.accountId, title: a.displayName, platform: a.platform,
-        subtitle: (a.bound ? '已绑定' : '待绑定') + (ambiguous(a)?' · '+shortId(a.accountId):'') + (drafts[a.accountId] ? ' · 未保存' : ''),
-        preview: a.overview && [a.overview.positioning || a.overview.brand, a.overview.group].filter(Boolean).join(' · '),
-        status: a.accountId === selectedId ? <span className="ac-chip">当前</span> : <span className="ac-select">切换</span>,
+        subtitle: (a.bound ? '已绑定' : '待绑定') + (needsCode(a) ? ' · ' + shortId(a.accountId) : '') + (drafts[a.accountId] ? ' · 未保存' : ''),
+        preview: [a.overview?.positioning || a.overview?.brand, a.overview?.group].filter(Boolean).join(' · '),
+        status: a.accountId === selectedId ? <span className="ac-chip">当前</span> : <span className="ac-select">{selected ? '切换' : '选择'}</span>,
       }))}>
       {!selected ? <div className="ac-start">
-        <h2>选择经营账号</h2>
-        <p>选择后，工作台、创作和数据查询将使用该账号的资料和授权。</p>
-        {first && <div className="ac-title">
-          <PlatformMark platform={first.platform} />
-          <div><h3>{caption(first)}</h3><p>{first.bound ? '已绑定' : '待绑定'}</p></div>
-          <button className="sm-btn sm-btn--primary" disabled={locked} onClick={() => choose(first.accountId)}>设为当前账号</button>
-        </div>}
-        <h3>已有平台会话</h3>
+        <h2>尚未选择经营账号</h2>
+        <p>从左侧选择账号，查看最近工作、账号包和绑定权限。工作台、创作和数据查询会同步切换。</p>
+        <div className="ac-title">
+          <button className="sm-btn" onClick={() => changeArea('matrix')}>查看经营矩阵</button>
+          <button className="sm-btn" onClick={create} disabled={locked}><IconPlus size={14}/>新建账号</button>
+        </div>
+        <h3>平台登录</h3>
         <p>查看本机保存的登录状态。每个经营账号仍需单独授权。</p>
         <div className="ac-shortcuts">
           {platforms.map(p => <button key={p.platform} className="ac-shortcut" onClick={() => openSession(p.platform)}>
@@ -630,15 +657,16 @@ export default function OperatingAccounts({ onSelection, sessions, connection, a
       </div> : <>
         <div className="ac-title">
           <PlatformMark platform={selected.platform} />
-          <div><h2>{caption(selected)}</h2>
-            {selected.overview?.positioning && <p>{selected.overview.positioning}</p>}</div>
+          <div><h2>{selected.displayName}</h2>
+            <p>{platformName(selected.platform)}{needsCode(selected) && ' · 编号 ' + shortId(selected.accountId)}
+              {binding?.state === 'authentication' && selected.subject && ' · ' + selected.subject}</p>
+            {descriptor(selected) && <p>{descriptor(selected)}</p>}</div>
           <span className={'ac-chip ' + (binding?.state === 'authentication' && !binding.identityPending ? 'ac-ok' : 'ac-warn')}>{connectionState}</span>
         </div>
-        {result&&filtering&&!shown.some(a=>a.accountId===active)&&<p className="ac-outside">当前账号不在本页。选择列表中的账号后切换。</p>}
-        <AccountOverview key={selected.accountId} info={selected.overview} remember={() => {
-          const top = document.querySelector('.ac-center .ac-items')?.scrollTop ?? 0
-          window.history.replaceState({ ...window.history.state, smAccountPosition: { offset, facets, query: accountSearch, filter, top } }, '')
-        }} />
+        {result && !shown.some(a => a.accountId === active)&&<p className="ac-outside">当前账号不在本页。选择列表中的账号后切换。</p>}
+        <AccountOverview key={selected.accountId} info={selected.overview} remember={remember}/>
+        {pane === 'connection' && <AccountActivity key={selected.accountId + ':' + revision} account={selected.accountId}
+          generation={selected.bindingGeneration} platform={selected.platform} remember={remember}/> }
         <nav className="ac-tabs ac-panes" aria-label="账号操作">
           {panes.map(([id, title]) => <button key={id} aria-pressed={pane === id} onClick={() => { setPane(id); setMessage('') }}>
             {title}{id === 'profile' && currentDraft && <span aria-label="未保存">•</span>}
@@ -650,14 +678,14 @@ export default function OperatingAccounts({ onSelection, sessions, connection, a
           {connection}
           <fieldset className="ac-binding" disabled={locked} aria-label="绑定授权状态">
             <div className="ac-line"><h3>身份授权</h3>
-              {canVerify && <button className="sm-btn" onClick={() => run(() => command('identity'))}>核对本机授权</button>}
+              {canVerify && <button className="sm-btn" onClick={() => run(() => command('identity'))}>检查授权</button>}
             </div>
             {binding?.state === 'authentication' && <p>{binding.identityPending
               ? '平台操作已暂停。请登录绑定的账号或点击「校验账号」，核实本人后再继续。'
               : '本机授权只说明允许的操作。请登录或校验账号，核对当前平台本人身份。'}</p>}
             {selected.bound && <dl>
-              <div><dt>绑定身份</dt><dd>{selected.subject || '未记录'} · 第 {selected.bindingGeneration} 代</dd></div>
-              <div><dt>上次本地核对</dt><dd><VerificationTime ts={verifiedTime} /></dd></div>
+              <div><dt>绑定身份</dt><dd>{selected.subject || '未记录'}</dd></div>
+              <div><dt>最近检查</dt><dd><VerificationTime ts={verifiedTime} /></dd></div>
               <div><dt>授权范围</dt><dd>{actionSummary(binding?.actions ?? [])}</dd></div>
               {binding?.expires && <div><dt>授权截止</dt><dd>{localMoment(binding.expires * 1000)}</dd></div>}
               {binding && Object.entries(binding.actionExpires ?? {}).map(([action, until]) =>
@@ -665,21 +693,24 @@ export default function OperatingAccounts({ onSelection, sessions, connection, a
                   {!binding.actions.includes(action) && '（已失效）'}</dd></div>)}
             </dl>}
             {binding && binding.state !== 'authentication' && binding.state !== 'unbound' && <p>{bindingLabels[binding.state]}</p>}
-            {binding && !connection && binding.state === 'authentication' && <p>本代授权缺少核验身份权限，无法读取平台会话。</p>}
-            {binding && <AccessGuide key={selected.accountId} account={selected} binding={binding} />}
+            {binding && !connection && binding.state === 'authentication' && <p>当前授权缺少核验身份权限，无法读取平台会话。</p>}
+            {selected.bound && <ActionChecks key={selected.accountId + ':' + revision} account={selected.accountId}
+              generation={selected.bindingGeneration} platform={selected.platform}/>}
             {selected.bound ? <>
               {!!grants.length && <details key={'replace:' + selected.accountId}><summary>更换授权身份</summary>{bindingActions}</details>}
               <details className="ac-danger" key={'danger:' + selected.accountId}><summary>解除绑定</summary>
-                <p>解除后，本代授权将停止使用，账号资料仍保留。</p>
+                <p>解除后，当前授权将停止使用，账号资料仍保留。</p>
                 <button className="sm-btn" onClick={() => run(() => command('unbind'))}>确认解绑「{selected.displayName}」</button>
               </details>
             </> : bindingActions}
+            {binding && <AccessGuide key={selected.accountId} account={selected} binding={binding} />}
           </fieldset>
         </>}
         {pane === 'profile' && <fieldset className="ac-profile" disabled={locked}>
+          <p>分别保存显示名和私有资料。未保存的输入只在本页切换账号时保留。</p>
           <div className="account-edit">
             <label>显示名 <input className="sm-field" value={name} onChange={e => editDraft('name', e.target.value)} /></label>
-            <button className="sm-btn" disabled={!name.trim() || Boolean(nameConflict)}
+            <button className="sm-btn" disabled={!currentDraft?.name || !name.trim() || Boolean(nameConflict)}
               onClick={() => run(() => command('edit', { displayName: name }))}>保存显示名</button>
           </div>
           {nameConflict && <p role="status">其他窗口已将显示名更新为「{selected.displayName}」，未保存的编辑仍在。
@@ -687,13 +718,13 @@ export default function OperatingAccounts({ onSelection, sessions, connection, a
           <div className="account-edit">
             <label>账号私有资料 <textarea className="sm-field" disabled={!noteReady && !currentDraft?.note} value={note} maxLength={4000}
               onChange={e => editDraft('note', e.target.value)} /></label>
-            <button className="sm-btn" disabled={!noteReady || Boolean(noteConflict)}
+            <button className="sm-btn" disabled={!currentDraft?.note || !noteReady || Boolean(noteConflict)}
               onClick={() => run(() => command('save-note', { note }))}>保存私有资料</button>
           </div>
           {noteConflict && <p role="status">私有资料已在其他窗口更新，未保存的编辑仍在。<br />当前保存内容为「{storedNote}」。
             <button className="sm-btn" onClick={() => editDraft('note')}>读回当前私有资料</button></p>}
           <details key={selected.accountId} className="ac-identifier">
-            <summary>完整账号 ID</summary>
+            <summary>查看账号编号</summary>
             <code>{selected.accountId}</code>
           </details>
         </fieldset>}

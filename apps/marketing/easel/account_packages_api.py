@@ -30,6 +30,11 @@ class RequirementsPreview(BaseModel):
     requirements: list[dict] = Field(max_length=64)
 
 
+class PackageTrial(BaseModel):
+    version: int = Field(strict=True, ge=1, le=2**53 - 1)
+    sample: str = Field(min_length=1, max_length=20000, pattern=r"\S")
+
+
 class ReleaseCommand(BaseModel):
     commandId: UUID
     action: Literal["approve", "pause", "rollback"]
@@ -67,6 +72,17 @@ def routes(store: AccountPackages, active):
         if data["styleReferences"] is None:
             data.pop("styleReferences")  # Preserve replay signatures from before media references.
         return store.write(account, str(body.commandId), data)
+
+    @router.post("/{account_id}/package/trial")
+    def trial(account_id: UUID, body: PackageTrial, request: Request):
+        from .generation_contract import contract_summary, evaluate_contract, freeze_contract
+
+        account = scope(account_id, request)
+        context = store.generation_context(account, body.version)
+        contract = freeze_contract(**context)
+        report = evaluate_contract(contract, body=body.sample)
+        scope(account_id, request)
+        return {"generationContract": contract_summary(contract), "generationReport": report}
 
     @router.post("/{account_id}/package/requirements-preview")
     def requirements_preview(account_id: UUID, body: RequirementsPreview, request: Request):

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
-import { renderMarkdown } from '../lib/sanitize'
 import { mediaUrl } from '../lib/api'
 import { captionsFor, lacksCover } from '../lib/articleLayout'
+import { renderArticleText } from './articleReading'
 import ArticleCanvas, { type ArticleEdit } from './ArticleCanvas'
 import { channels, formats, channelHint, publicationCopy, sourceChannel, isVideo, missingSourceCover, textWithTags,
   type Draft, type Manuscript } from '../lib/manuscripts'
@@ -18,6 +18,8 @@ type Props = {
   stateLabel: string
   onBack: () => void
   returnLabel?: string
+  readingInfo?: string
+  readback?: boolean
   uploadError?: string
   clean?: boolean
   source: Manuscript
@@ -82,7 +84,8 @@ function Gallery({ media, setCover, inspect, missing }: {
   </div>
 }
 
-function Reading({ draft, edit, clean, source, placements, sourcePlacements, author, setCover, compare, inspect, statistics }: Props & {
+function Reading({ draft, edit, clean, source, placements, sourcePlacements, author, setCover,
+  compare, inspect, statistics, readingInfo }: Props & {
   statistics?: string
   compare: boolean
   inspect: Inspect
@@ -98,7 +101,7 @@ function Reading({ draft, edit, clean, source, placements, sourcePlacements, aut
     path,
     after: after[path] ?? 0,
   })) : []
-  const heading = compare ? source.source : author || channels[draft.platform].label
+  const heading = compare ? (source.source === 'manual' ? '手动录入' : source.source) : author || channels[draft.platform].label
   function jump(i: number) {
     const view = viewport.current
     const target = view?.querySelector<HTMLElement>('[data-inline="' + i + '"]')
@@ -111,26 +114,27 @@ function Reading({ draft, edit, clean, source, placements, sourcePlacements, aut
   const captions = captionsFor(source,articleDraft,after)
   const tags = compare ? '' : textWithTags(draft).slice(draft.body.length).trim()
   return <>
-    {!clean && inline.length > 0 && <nav className="mlp-jumps" aria-label="正文配图位置">
+    {!readingInfo && !clean && inline.length > 0 && <nav className="mlp-jumps" aria-label="正文配图位置">
       {inline.map((image, index) => <button type="button" key={image.path} onClick={() => jump(index)}
         title={captions[image.path] || '定位正文图 ' + (index + 1)}>
         <img src={mediaUrl(image.path)} alt="" />图 {index + 1} · {image.after ? '第 ' + image.after + ' 段后' : '正文前'}
       </button>)}
     </nav>}
-    <article ref={viewport} tabIndex={0} aria-label={compare ? '原稿对照' : channels[draft.platform].label + '完整预览'}
+    <article ref={viewport} data-original={compare} tabIndex={0}
+      aria-label={compare ? '原稿对照' : channels[draft.platform].label + '完整预览'}
       className={'ms-device mlp-device mlp-' + (article ? 'article' : draft.platform)}>
       {compare && source.media.filter(isVideo).map(path =>
         <video key={path} controls preload="metadata" style={{ maxWidth: '100%' }} src={mediaUrl(path)} />)}
       {longForm ? <>
         <header><h3>{item.title}</h3><span className="mlp-author">{heading}</span></header>
-        <div className="mlp-paragraph" dangerouslySetInnerHTML={{ __html: renderMarkdown(item.body, true) }} />
+        <div className="mlp-paragraph" dangerouslySetInnerHTML={{ __html: renderArticleText(item.body) }} />
         {tags && <p className="mlp-tags">{tags}</p>}
         {item.media.length > 0 && <>
           <p>随稿素材 · 请在平台编辑器中核对图位</p>
           <Gallery key={JSON.stringify(item.media)} media={item.media} inspect={inspect} missing={true} />
         </>}
       </> : article ? <ArticleCanvas draft={articleDraft} cover={cover} layout={after} captions={captions} author={heading} tags={tags}
-        edit={compare || clean ? undefined : edit} clean={clean}
+        edit={compare || clean ? undefined : edit} clean={clean} documentMode={!!readingInfo}
         picture={(path,label,caption)=><Picture key={path} image={{ path,label,caption }} inspect={inspect}/>}
         download={(path,label)=><Download image={{ path,label,caption:'' }} text={'下载'+label}/>}/>
         : <>
@@ -156,7 +160,9 @@ type PreviewMode = 'proof' | 'layout' | 'source'
 
 export function ManuscriptLivePreview(props: Props) {
   const { draft, source } = props
-  const [mode, setMode] = useState<PreviewMode>('proof')
+  const direct = !props.readback && !!props.readingInfo && draft.platform === 'wechat-oa' && draft.format === 'article'
+  const [mode, setMode] = useState<PreviewMode>(direct ? 'layout' : 'proof')
+  const lastMode = useRef<PreviewMode>(mode)
   const [readerMode, setReaderMode] = useState<PreviewMode>()
   const openReader = useRef<HTMLButtonElement>(null)
   const positions = useRef({ inline: { source: 0, draft: 0 }, reader: { source: 0, draft: 0 } })
@@ -181,6 +187,7 @@ export function ManuscriptLivePreview(props: Props) {
       const scroll = positions.current[full ? 'reader' : 'inline']
       const view = host?.querySelector<HTMLElement>(':scope > article')
       if (view) scroll[active === 'source' ? 'source' : 'draft'] = view.scrollTop
+      if (!full && next === 'source') lastMode.current = active
       setActive(next)
       requestAnimationFrame(() => {
         const article = host?.querySelector<HTMLElement>(':scope > article')
@@ -191,9 +198,9 @@ export function ManuscriptLivePreview(props: Props) {
       {draft.format === 'article' && <button type="button" className="sm-btn sm-btn--ghost"
         aria-pressed={active === 'proof'} onClick={() => select('proof')}>发布预览</button>}
       {canArrange && <button type="button" className="sm-btn sm-btn--ghost"
-        aria-pressed={active === 'layout'} onClick={() => select('layout')}>编辑排版</button>}
+        aria-pressed={active === 'layout'} onClick={() => select('layout')}>{direct ? '编辑文档' : '编辑排版'}</button>}
       <button type="button" className="sm-btn sm-btn--ghost" aria-pressed={active === 'source'}
-        onClick={() => select(active === 'source' ? 'proof' : 'source')}>
+        onClick={() => select(active === 'source' ? (full ? 'proof' : lastMode.current) : 'source')}>
         {active === 'source' ? '看目标版本' : '对照原稿'}
       </button>
     </>
@@ -220,9 +227,10 @@ export function ManuscriptLivePreview(props: Props) {
     </div>
   }
 
-  return <aside className="ms-preview mlp">
+  return <aside className="ms-preview mlp" data-document={direct && mode === 'layout'}>
     <div className="mlp-tools mlp-nav" role="group" aria-label="预览方式">
-      <button type="button" className="sm-btn sm-btn--ghost mlp-return" onClick={props.onBack}>{props.returnLabel ?? '返回编辑'}</button>
+      {!props.readingInfo && <button type="button" className="sm-btn sm-btn--ghost mlp-return"
+        onClick={props.onBack}>{props.returnLabel ?? '返回编辑'}</button>}
       {controls(mode, setMode)}
       <button type="button" className="sm-btn sm-btn--ghost" ref={openReader} onClick={() => {
         const pane = openReader.current?.closest('.ms-preview')?.querySelector<HTMLElement>(':scope > article')
@@ -238,11 +246,12 @@ export function ManuscriptLivePreview(props: Props) {
         })
       }}>全屏阅读</button>
     </div>
-    {!comparing && draft.format === 'article' && draft.platform === 'wechat-oa' && <small className="mlp-summary">
+    {props.readingInfo && <small className="mlp-context">{channels[draft.platform].label} · {props.readingInfo}</small>}
+    {!props.readingInfo && !comparing && draft.format === 'article' && draft.platform === 'wechat-oa' && <small className="mlp-summary">
       {channels[draft.platform].label} · {props.stateLabel} · {hasCover ? '封面 1 张' : '待补封面'} · 正文图 {draft.media.filter((path, i) => (i > 0 || !hasCover) && !isVideo(path)).length} 张
     </small>}
     {content(mode)}
-    {editTools(mode)}
+    {!direct && editTools(mode)}
     {props.uploadError && <small role="alert">{props.uploadError}</small>}
     {!comparing && hint && <small>{hint}</small>}
     {!comparing && tooLong && <p className="ms-warning">超出平台参考字数，请核对并按需精简。原文未截断。</p>}

@@ -1,0 +1,20 @@
+.wr-cost-detail {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+.wr-cost-detail article { padding-top: 14px; border-top: 1px solid var(--border); }
+.wr-cost-detail article header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
+.wr-cost-detail strong { color: var(--text); font-weight: 500; }
+.wr-cost-detail p { margin: 5px 0; }
+.wr-cost-detail .sm-actions { margin-top: 12px; }
+.wr-cost-detail summary { font-size: 13px; padding-block: 6px; cursor: pointer; }
+.wr-cost-detail summary:hover { color: var(--accent-end); }
+@media (max-width: 640px) {
+  .wr-cost-detail :is(.sm-btn,summary) { min-height: 44px; }
+  .wr-cost-detail summary { padding-block: 11px; }
+}

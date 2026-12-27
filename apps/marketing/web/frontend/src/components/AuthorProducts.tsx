@@ -106,13 +106,13 @@ function Picker({ accountId, platform, product, media, mediaTags, onChange }: Pr
     })
   }
   return <fieldset disabled={busy}>
-    <p>选择当前变体的事实和最多三张图片。仅展示工作区共享且获准用于制作的商品图。</p>
+    <p>选择商品规格和最多三张图片。仅展示工作区共享且获准用于制作的商品图。</p>
     <div className="ap-actions">
       {switchNeeded ? <button type="button" className={btn} onClick={selectAccount}>切换到本账号并读取</button> :
         <button type="button" className={btn} onClick={load}>{busy ? '正在处理…' : items ? '刷新商品库' : '读取商品库'}</button>}
       {items && <small>{selection.length} / {items.length} 件已选 · {photos.length} / 3 张图片</small>}
     </div>
-    {items && !items.length && <p>商品库为空。请在「内容库」的 SKU 资料中登记商品和变体。</p>}
+    {items && !items.length && <p>商品库为空。请在「内容库」登记商品编码和规格。</p>}
     {!!items?.length && <>
       <input type="search" className="field" aria-label="搜索商品或变体" placeholder="搜索商品、变体或卖点" value={query} onChange={e=>setQuery(e.target.value)} />
       <div className="ap-rows">
@@ -120,7 +120,7 @@ function Picker({ accountId, platform, product, media, mediaTags, onChange }: Pr
         {relevant.map(row=><div key={JSON.stringify([row.sku,row.variant])} className="ap-row">
           <label><input type="checkbox" checked={selection.includes(row)} onChange={()=>toggle(row)} />
             <strong>{row.sku} · {row.variant}</strong><small>版本 {row.version}</small></label>
-          <p>{row.fact}</p><small>来源　{row.source}</small>
+          <p>{row.fact}</p><small>来源 · {row.source} · 可选图片 {row.images.length} 张</small>
           {selection.includes(row) && (!row.images.length ? <p>可只用商品资料创作，当前没有可用的商品图。</p> :
             <div className="ap-photos">{row.images.map((photo)=>{
               const index=photos.indexOf(photo.id)

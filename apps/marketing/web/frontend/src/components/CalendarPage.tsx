@@ -7,7 +7,7 @@ import CalendarFeedback, { type FeedbackEntry } from './CalendarFeedback'
 import CreativeCalendar, { type CreativeEntry } from './CreativeCalendar'
 import type { CalendarManuscriptTarget, CalendarTarget } from '../lib/calendarNavigation'
 import PlanningLinkFields from './PlanningLinkFields'
-import { accountCaption, planPlatform, type PlanningAccount } from './planningAccount'
+import { planPlatform, type PlanningAccount } from './planningAccount'
 import ScheduleIdeaSource from './ScheduleIdeaSource'
 import { Fragment, type DragEvent, useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { fetchSchedule, createSchedule, updateSchedule, deleteSchedule, fetchScheduleContext, fetchScheduleHandoff, onAccountBindingChange, onAccountSelectionChange, request } from '../lib/api'
@@ -21,6 +21,11 @@ const STATUS_META: Record<string, { label: string; color: string }> = {
   draft: { label: '草稿', color: 'var(--layer-plan)' },
   scheduled: { label: '待发', color: 'var(--layer-attribute)' },
   published: { label: '已发', color: 'var(--layer-publish)' },
+}
+function entryStatus(item: ScheduleItem) {
+  if (item.kind === 'event') return '平台活动'
+  if (item.status === 'published' && item.source === 'manual-receipt') return '人工登记 · 平台未核验'
+  return STATUS_META[item.status]?.label
 }
 const REVIEW_COLORS = { pending: 'var(--cal-review-pending)', approved: 'var(--cal-review-approved)' }
 const EVENT_COLOR = 'var(--layer-discover)'
@@ -204,7 +209,7 @@ export default function CalendarPage({ target, onTargetHandled, onResumeDraft, i
           setEditing(before)
           setForm(saved.form)
           setPendingCheck(saved.check)
-          setFormError(saved.check ? '上次写入结果待查回' : '已恢复本账号未保存的内容，请核对后保存')
+          setFormError(saved.check ? '请先确认上次排期是否已保存' : '已恢复本账号未保存的内容，请核对后保存')
           setOpenedManuscript(true)
         } else {
           // Keep the typed text available under its original owner without rebasing it.
@@ -250,27 +255,27 @@ export default function CalendarPage({ target, onTargetHandled, onResumeDraft, i
       scopeMatches(item.accountId, accountFilter)),
     [items, filter, accountFilter])
   const ownerLabel = (id?: string) => id
-    ? id === account?.accountId ? accountCaption(account) : '原账号 · ' + id.slice(0, 8)
+    ? id === account?.accountId ? account.displayName : '原经营账号'
     : '公共工作区'
   const manuscriptTerm = manuscriptQuery.trim().toLowerCase()
   const manuscriptResults = useMemo(() => {
     if (!manuscriptTerm) return []
     const results = new Map<string, ScheduleItem>()
     for (const item of items) {
-      if (!item.manuscriptId) continue
+      if (filter !== 'all' && kindOf(item) !== filter) continue
       const rows = [item, ...(item.manuscriptVersions || []).flatMap((version) => {
         const row = manuscriptVersion(item, version.id)
         return row ? [row] : []
       })]
       for (const row of rows) {
         if (!scopeMatches(row.accountId, accountFilter)) continue
-        const searchable = row.title + ' ' + row.platform
-        const key = row.manuscriptId + '/' + (row.manuscriptVariantId || '')
+        const searchable = [row.title, row.platform, planPlatform(row.platform)].join(' ')
+        const key = row.manuscriptId ? row.manuscriptId + '/' + (row.manuscriptVariantId || '') : row.id
         if (!results.has(key) && searchable.toLowerCase().includes(manuscriptTerm)) results.set(key, row)
       }
     }
     return [...results.values()].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12)
-  }, [items, manuscriptTerm, accountFilter])
+  }, [items, manuscriptTerm, accountFilter, filter])
 
   // 构造当月网格（周一开头）
   const cells = useMemo(() => {
@@ -420,12 +425,12 @@ export default function CalendarPage({ target, onTargetHandled, onResumeDraft, i
     }
     return (
       <button type="button" key={it.id} {...dragProps(it)} className="cal-event"
-        title={[it.title, ownerLabel(it.accountId), it.manuscriptReviewPassed === undefined ? '' : reviewLabel(it), it.sourceBlock].filter(Boolean).join(' · ')}
+        title={[it.title, ownerLabel(it.accountId), entryStatus(it), it.manuscriptReviewPassed === undefined ? '' : reviewLabel(it), it.sourceBlock].filter(Boolean).join(' · ')}
         style={{ ['--ev' as string]: calendarColor(it) }}
         onClick={(e) => { e.stopPropagation(); openEdit(it) }}>
         <span className="cal-event-dot" />
         <span className="cal-event-title">{it.time && <time>{it.time} {it.timeZone || ''} </time>}{it.platform ? `[${it.platform}] ` : ''}{it.title}</span>
-        <span className="cal-src">{ownerLabel(it.accountId)} · {STATUS_META[it.status]?.label}</span>
+        <span className="cal-src">{ownerLabel(it.accountId)} · {entryStatus(it)}</span>
         {it.manuscriptReviewPassed !== undefined && <span className="cal-src cal-review">{reviewLabel(it)}</span>}
         {it.sourceBlock && <span className="cal-src">待复核</span>}
         {it.status === 'published' && it.source && SOURCE_LABEL[it.source]
@@ -467,7 +472,7 @@ export default function CalendarPage({ target, onTargetHandled, onResumeDraft, i
       }
       load()
     } catch {
-      if (visit === epoch.current) setFormError('暂时查不到操作结果，请在连接恢复后再次查回')
+      if (visit === epoch.current) setFormError('暂时无法确认排期是否已保存，请在连接恢复后再查')
     } finally { if (visit === epoch.current) setSaving(false) }
   }
 
@@ -613,6 +618,14 @@ export default function CalendarPage({ target, onTargetHandled, onResumeDraft, i
   }
   const displayedDay = cells.some(date => ymd(date) === selectedDay && (week || date.getMonth() === cursor.getMonth()))
     ? selectedDay : ymd(cursor)
+  const timetable = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const grid = timetable.current
+    const selected = grid?.querySelector<HTMLButtonElement>('.cal-week-day[aria-pressed=true]')
+    if (!grid || !selected || grid.clientWidth >= grid.scrollWidth) return
+    const center = selected.getBoundingClientRect().left - grid.getBoundingClientRect().left + selected.offsetWidth / 2
+    grid.scrollLeft += center - (grid.clientWidth + 58) / 2
+  }, [displayedDay, week, pane, showPlanner])
   const agenda = byDate[displayedDay]
   const agendaCreative = creativeOn(displayedDay)
   const agendaEntries = [...(agenda?.events || []), ...(agenda?.content || [])]
@@ -642,9 +655,9 @@ export default function CalendarPage({ target, onTargetHandled, onResumeDraft, i
           <button className="sm-btn" aria-pressed={!showPlanner&&pane==='feedback'}
             onClick={()=>changePane('feedback')}>发表后观察</button>
         </nav>
-        <div className="sm-actions">
+        {pane==='dates'&&!showPlanner&&<div className="sm-actions">
           <button className="sm-btn sm-btn--primary" disabled={!scheduleLoaded || !!loadError} onClick={() => openNew(displayedDay)}>新增排期</button>
-        </div>
+        </div>}
       </header>
       {loadError && <div className="notice-error" role="alert">
         {loadError} <button className="sm-btn" onClick={load}>重试读取</button>
@@ -668,7 +681,7 @@ export default function CalendarPage({ target, onTargetHandled, onResumeDraft, i
                 setDayView(null)
               }}>
                 <option value="">{account ? '本账号与公共日程' : '公共日程'}</option>
-                {account && <option value={account.accountId}>仅 {accountCaption(account)}</option>}
+                {account && <option value={account.accountId}>仅 {account.displayName}</option>}
                 {account && <option value={SHARED}>仅公共日程</option>}
               </select>
             </label>
@@ -685,18 +698,32 @@ export default function CalendarPage({ target, onTargetHandled, onResumeDraft, i
           )}
 
 
-          <section className="cal-manuscript-search" aria-label="跨日期查找稿件">
-            <label className="field-label">按标题找稿件
+          <section className="cal-manuscript-search" aria-label="跨日期查找稿件"
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setManuscriptQuery('')
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && manuscriptTerm) {
+                event.stopPropagation()
+                setManuscriptQuery('')
+                event.currentTarget.querySelector('input')?.focus()
+              }
+            }}>
+            <label className="field-label">查找日程与稿件
               <input className="field sm-field" type="search" value={manuscriptQuery}
                 placeholder="搜索标题或平台"
                 onChange={event => setManuscriptQuery(event.target.value)} />
             </label>
             {manuscriptTerm && <div className="cal-manuscript-results">
-              {!manuscriptResults.length && <p role="status">没有找到相关稿件</p>}
-              {manuscriptResults.map(row => <button key={row.manuscriptId + '/' + (row.manuscriptVariantId || '')}
-                className="cal-event" type="button" onClick={() => openEdit(row)}>
+              {!manuscriptResults.length && <p role="status">当前范围内没有匹配结果</p>}
+              {manuscriptResults.map(row => <button key={row.id + '/' + (row.manuscriptVariantId || '')}
+                className="cal-event" type="button" onMouseDown={event => event.preventDefault()} onClick={(event) => {
+                  event.currentTarget.closest('section')?.querySelector('input')?.focus()
+                  setManuscriptQuery('')
+                  openEdit(row)
+                }}>
                 <span className="cal-event-title">{row.title}</span>
-                <span className="cal-src">{[row.platform, row.date, STATUS_META[row.status]?.label].filter(Boolean).join(' · ')}</span>
+                <span className="cal-src">{[planPlatform(row.platform), row.date, entryStatus(row)].filter(Boolean).join(' · ')}</span>
               </button>)}
             </div>}
             {manuscriptTarget && scheduleLoaded && !openedManuscript &&
@@ -749,7 +776,7 @@ export default function CalendarPage({ target, onTargetHandled, onResumeDraft, i
             </span>
           </div>
 
-          {week ? <div className="cal-week" tabIndex={0} aria-label="每周时间表">
+          {week ? <div className="cal-week" ref={timetable} tabIndex={0} aria-label="每周时间表">
             <div className="cal-week-grid">
               <div className="cal-hour" />
               {weekDays.map(({ day, entries, creative }, index) =>
@@ -1025,7 +1052,7 @@ export default function CalendarPage({ target, onTargetHandled, onResumeDraft, i
                   ))}
                 </div>
                 <label className="field-label">关联平台（可选）</label>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
+                <div className="cal-platforms">
                   {(form.accountId && account ? [form.platform || planPlatform(account.platform)] : PLATFORMS).map(p => (
                     <button key={p} aria-pressed={form.platform === p || !!form.accountId} className={`chip ${form.platform === p || form.accountId ? 'active' : ''}`} disabled={!!form.accountId || !!manualDraft}
                       onClick={() => setForm({ ...form, platform: form.platform === p ? '' : p })}>{p}</button>
@@ -1035,7 +1062,7 @@ export default function CalendarPage({ target, onTargetHandled, onResumeDraft, i
             ) : (
               <>
                 <label className="field-label">平台</label>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
+                <div className="cal-platforms">
                   {(form.accountId && account ? [form.platform || planPlatform(account.platform)] : PLATFORMS).map(p => (
                     <button key={p} disabled={!!form.accountId} aria-pressed={form.platform === p || !!form.accountId} className={`chip ${form.platform === p || form.accountId ? 'active' : ''}`}
                       onClick={() => setForm({ ...form, platform: form.platform === p ? '' : p })}>{p}</button>
@@ -1051,6 +1078,9 @@ export default function CalendarPage({ target, onTargetHandled, onResumeDraft, i
                 </div>
               </>
             )}
+            {!isEvent && form.status === 'published' && !editing?.operation_id &&
+              <p className="cal-help">此处仅登记发布情况，平台公开状态需另行核实。</p>}
+            {!isEvent && form.status === 'scheduled' && <p className="cal-help">此处只安排日程，到时请手动发布。</p>}
             {!isEvent && form.status === 'published' && !isManualReceipt && !editing?.operation_id && <label className="field-label">
               已发布作品链接（选填）
               <input className="field sm-field" type="url" placeholder="https://" value={form.url || ''}

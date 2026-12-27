@@ -1,0 +1,19 @@
+.ms-feedback {
+  display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; min-width: 0;
+  overflow-wrap: anywhere; scroll-margin-block: 16px;
+}
+.cal-dialog-body .ms-feedback { border-top: 1px solid var(--border); margin-top: 18px; padding-top: 14px; }
+.ms-feedback > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ms-feedback > header h3 { margin: 0; font-weight: 500; }
+.ms-feedback :is(label,form) { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; min-width: 0; margin: 0; }
+.ms-feedback label { color: var(--text-secondary); gap: 6px; font-size: 13px; }
+.ms-feedback p { font-size: 13px; line-height: 1.6; margin: 0; color: var(--text-secondary); }
+.ms-feedback a { color: var(--accent-end); }
+.ms-feedback [role=alert] { color: var(--red); }
+.ms-feedback .sm-btn { justify-self: start; }
+.ms-feedback .sm-field { width: 100%; min-width: 0; }
+@media(max-width: 640px) {
+  .ms-feedback :is(.sm-btn,.sm-field) { min-height: 44px; }
+  .ms-feedback form > .sm-btn { width: 100%; }
+  .ms-feedback .sm-field { font-size: 16px; }
+}

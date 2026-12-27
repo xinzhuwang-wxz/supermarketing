@@ -1,4 +1,5 @@
 // Modified by SuperMarketing contributors. See NOTICE for changes and upstream terms.
+import { readableTask } from './lib/skillMaterials'
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from 'react'
 import { onDiscussTask, onRevisitDiscussion } from './lib/chatObject'
 import Sidebar from './components/Sidebar'
@@ -25,7 +26,7 @@ import { questionStatus } from './lib/api'
 import { deleteSession as deleteRemoteSession } from './lib/api'
 import {
   loadSessions,
-  loadPublishDraft,
+  loadPublishDraft, PUBLISH_KEY,
   saveSessions,
   chatDraft,
   saveChatDraft,
@@ -68,7 +69,7 @@ const CONTINUATION_QUEUE_PREFIX = 'easel_continuation_turns:'
 
 function stoppedTurnNotice(confirmed: boolean, turnEnded = false): string {
   if (confirmed) return '\n\n_（已停止。若本轮已生成文件，可在内容库查看。）_'
-  return turnEnded ? '\n\n_（本轮已结束，所属进程终止待核查。请查看活动记录。）_'
+  return turnEnded ? '\n\n_（本轮已结束，后台操作是否停止仍待核查。请查看处理记录。）_'
     : '\n\n_（尚未确认本轮已停止，请核对任务状态后再继续。）_'
 }
 
@@ -149,6 +150,22 @@ export default function App() {
   const [requestedSession, setActiveSessionId] = useState<string | null>(null)
   const activeSession = sessions.find(s => s.id === requestedSession) || null
   const activeSessionId = activeSession?.id ?? null
+  const discussionLocations = useMemo(() => {
+    const ref = activeSession?.object?.ref
+    if (ref?.kind !== 'manuscript' || !confirmedScope) return []
+    const locations = new Set<string>()
+    for (const row of sessions) {
+      const other = row.object?.ref
+      if (row.archived || !other?.location || !row.messages.length) continue
+      if (other.kind === ref.kind && other.reference === ref.reference && other.id === ref.id &&
+          other.accountId === ref.accountId && other.bindingGeneration === ref.bindingGeneration &&
+          other.revision === ref.revision && other.operationId === ref.operationId &&
+          other.requestId === ref.requestId && other.status === ref.status && other.at === ref.at) {
+        locations.add(other.location)
+      }
+    }
+    return Array.from(locations)
+  }, [activeSession?.object, confirmedScope, sessions])
   const selectedPersona = availablePersona(activeSession ? requestedPersona : '', personasLoaded ? personas : null)
   const activeIdRef = useRef(activeSessionId)
   useLayoutEffect(() => { activeIdRef.current = activeSessionId }, [activeSessionId])
@@ -207,7 +224,9 @@ export default function App() {
     }
     const saved = item.manualDraft
     if (!saved) return
-    const current = loadPublishDraft()
+    const editorScope = currentScope.current
+    if (!editorScope) return
+    const current = loadPublishDraft(editorScope==='local'?undefined:PUBLISH_KEY+':workspace:'+editorScope)
     const hasWork = current.title.trim() || current.body.trim() || current.manualMedia?.length
       || current.tags.trim() || Object.values(current.overrides).some(text => text.trim())
     const same = current.title === item.title && current.body === item.note && current.tags === saved.tags
@@ -286,7 +305,7 @@ export default function App() {
     const openNew = (sess: ChatSession[]) => {
       const ns = createSession()
       if (currentScope.current !== scope) return
-      setSessions(prev => { const next = [ns, ...prev]; saveSessions(next); return next })
+      setSessions((prev) => { const next = [ns, ...prev]; saveSessions(next); return next })
       settle(ns.id, [ns, ...sess])
     }
 
@@ -381,10 +400,7 @@ export default function App() {
         const unconfigured = !!boot && boot.modelConfigured === false
           && !(boot.runtime === 'dsh' && boot.gatewayUp === false)
         const browsingSkills = window.location.hash === '#/skills'
-        if (unconfigured) {
-          setNeedModelSetup(true)
-          return
-        }
+        if (unconfigured) setNeedModelSetup(true)
         // 首次使用：没有任何个性化画像 且 未看过引导 → 推荐配置
         if (!browsingSkills && current && (list ?? data.personas ?? []).length === 0 && !onboardingSeen()) {
           setShowRecommend(true)
@@ -532,8 +548,10 @@ export default function App() {
     setSessions((prev) => {
       const next = prev.map(s =>
         s.id === sessionId
-          ? { ...s, messages: [...s.messages, msg], retryBackup: undefined, sessionKey: sessionKey || s.sessionKey,
-            pendingTurnId: continuationTurns.current[sessionId]?.[0] }
+          ? { ...s, messages: msg.stopReviewPending && s.retryBackup
+            ? [...s.messages.slice(0, s.retryBackup.index), ...s.retryBackup.messages, ...s.messages.slice(s.retryBackup.index), msg]
+            : [...s.messages, msg], retryBackup: undefined, sessionKey: sessionKey || s.sessionKey,
+          pendingTurnId: continuationTurns.current[sessionId]?.[0] }
           : s)
       saveSessions(next)
       return next
@@ -565,7 +583,7 @@ export default function App() {
         finalizers.current.delete(sessionId)
         if (pending.timer) clearTimeout(pending.timer)
         flushTyping(sessionId)
-        const emptyRecovery = '本轮未收到可续接的回复。请先查回原请求，核实结果和费用后再决定是否新建任务。'
+        const emptyRecovery = '本轮未收到完整回复。请先查看本轮记录，核实结果和费用后再决定是否新建任务。'
         const retryFailure = error || (owner.retry && !owner.content && !owner.questions.length ? new Error(emptyRecovery) : undefined)
         if (retryFailure && owner.retry) {
           setSessions((previous) => {
@@ -578,10 +596,12 @@ export default function App() {
             saveSessions(next)
             return next
           })
-          setRetryError({ sessionId, message: retryFailure.message })
+          setRetryError({ sessionId, message: retryFailure instanceof TypeError || !/[一-龥]/.test(retryFailure.message)
+            ? '请检查连接，先查回本次重试的结果。' : retryFailure.message })
         } else appendAssistant(sessionId, {
           role: 'assistant',
-          content: error ? (owner.content ? `${owner.content}\n\n❌ ${error.message}` : `Error: ${error.message}`)
+          content: error ? [owner.content, error instanceof TypeError || !/[一-龥]/.test(error.message)
+            ? '本轮未能完成，请检查连接并查看本轮记录。' : error.message].filter(Boolean).join('\n\n')
             : owner.content || emptyRecovery,
           ...(owner.turnId ? { turnId: owner.turnId, ...((error || owner.uncertain || !owner.content) ? { uncertain: true } : {}) } : {}),
           ...(owner.generationTurnId ? { generationTurnId: owner.generationTurnId } : {}),
@@ -686,11 +706,21 @@ export default function App() {
         return
       }
       if (turn.status !== 'done' || turn.turn_id !== owner.turnId || typeof turn.text !== 'string') {
-        notice('尚未查到本轮结果，已保留原请求。请稍后再查。')
+        notice('尚未查到本轮结果，请稍后再查。')
+        return
+      }
+      if (turn.stop_reason === 'stop_unconfirmed' && turn.turnEnded === true && turn.processRangeConfirmed === false) {
+        typingBuf.current[sessionId] = ''
+        appendAssistant(sessionId, {
+          role: 'assistant', turnId: owner.turnId, uncertain: true, stopReviewPending: true,
+          content: recoveredTurnText(turn), activity: owner.steps.join('\n') || undefined,
+        })
+        clearStream(sessionId)
+        try { sessionStorage.removeItem('easel_pending_turn:' + sessionId) } catch { /* persisted session */ }
         return
       }
       if (turn.stop_reason === 'stop_unconfirmed' || turn.processRangeConfirmed === false || turn.turnEnded === false) {
-        notice('停止结果待核查，已保留原请求。请核对活动记录。')
+        notice('停止结果待核查。请先查看处理记录。')
         return
       }
       typingBuf.current[sessionId] = ''
@@ -699,11 +729,11 @@ export default function App() {
       owner.generationTurnId = turn.generationTurnId
       finalizeStream(sessionId, owner)
     } catch {
-      if (current()) notice('暂时无法查到本轮状态，已保留原请求。请检查连接后再查。')
+      if (current()) notice('暂时查不到本轮状态。请检查连接后再查。')
     } finally {
       if (current()) owner.lookup = undefined
     }
-  }, [finalizeStream])
+  }, [finalizeStream, appendAssistant, clearStream])
 
   const startStream = useCallback((
     sessionId: string,
@@ -949,6 +979,7 @@ export default function App() {
     const agentMessage = (legacyAgentText || displayText).trim()
     if ((!agentMessage && attachments.length === 0) || streamCtl.current[sessionId] || streamAcc.current[sessionId]) return
     const cur = sessionsRef.current.find(s => s.id === sessionId)
+    if (cur?.messages.some(message => message.stopReviewPending)) return
     const persona = availablePersona(cur?.persona || selectedPersona, personasLoaded ? personas : null) || undefined
     setSessions((prev) => {
       const next = prev.map((s) => {
@@ -961,7 +992,10 @@ export default function App() {
             role: 'user',
             content: visible,
             ...(attachments.length ? { attachments } : {}),
-            ...(legacyAgentText && legacyAgentText !== visible ? { agentContent: legacyAgentText } : {}),
+            ...(legacyAgentText && legacyAgentText !== visible ? {
+              agentContent: legacyAgentText,
+              taskPresented: truncateAt == null || s.messages[truncateAt]?.taskPresented,
+            } : {}),
             ...(ideaId ? { ideaId } : {}),
             ...(ideaSnapshot ? { ideaSnapshot } : {}),
             ...(generation ? { generation } : {}),
@@ -977,8 +1011,9 @@ export default function App() {
     startStream(sessionId, agentMessage, persona, attachments, ideaId, ideaSnapshot, truncateAt != null, generation)
   }, [selectedPersona, startStream, personas, personasLoaded])
 
-  const handleSendMessage = useCallback((sessionId: string, displayText: string, attachments?: UploadedFile[], generation?: GenerationSelection) => {
-    sendUserAndStream(sessionId, displayText, attachments, undefined, undefined, undefined, undefined, generation)
+  const handleSendMessage = useCallback((sessionId: string, displayText: string, attachments?: UploadedFile[],
+    generation?: GenerationSelection, agentText?: string) => {
+    sendUserAndStream(sessionId, displayText, attachments, agentText, undefined, undefined, undefined, generation)
   }, [sendUserAndStream])
 
   // 重试/编辑重发：从该用户消息处截断（丢弃它及其之后），用 text 重新发起。
@@ -1010,17 +1045,18 @@ export default function App() {
     sendUserAndStream(ns.id, `围绕这个选题给我一些创作建议：${title.trim()}${savedNote ? `\n备注：${savedNote}` : ''}`, [], ideaId ? undefined : prompt, undefined, ideaId, ideaId ? { title, note: savedNote } : undefined)
   }, [selectedPersona, sendUserAndStream, setCurrentPage, createSession])
 
-  const handleRunSkill = useCallback((skillName: string, input: string, generation?: GenerationSelection) => {
+  const handleRunSkill = useCallback((skillName: string, input: string, generation?: GenerationSelection, count = 0) => {
     const ns = createSession(selectedPersona || undefined)
     setSessions((prev) => { const next = [ns, ...prev]; saveSessions(next); return next })
     setActiveSessionId(ns.id)
     setCurrentPage('chat')
-    sendUserAndStream(ns.id, input, [], `请执行 /${skillName}，内容如下：\n\n${input}`, undefined, undefined, undefined, generation)
+    sendUserAndStream(ns.id, count ? readableTask(input, count) : input, [], `请执行 /${skillName}，内容如下：\n\n${input}`,
+      undefined, undefined, undefined, generation)
   }, [selectedPersona, sendUserAndStream, setCurrentPage, createSession])
 
-  const prepareSkill = useCallback((skillName: string, input: string, generation?: GenerationSelection) => {
+  const prepareSkill = useCallback((skillName: string, input: string, generation?: GenerationSelection, count = 0) => {
     const session = createSession(selectedPersona || undefined)
-    saveChatDraft(session.id, `请执行 /${skillName}。\n\n${input.trim()}`, [], generation)
+    saveChatDraft(session.id, input.trim(), [], generation, skillName, count)
     setSessions((previous) => { const next = [session, ...previous]; saveSessions(next); return next })
     setActiveSessionId(session.id)
     navigate('chat')
@@ -1056,8 +1092,12 @@ export default function App() {
     }
     if (streamAcc.current[sessionId] !== owner) return false
     if (receipt?.stopped !== true || receipt.processRangeConfirmed === false || receipt.turnEnded === false) {
-      const recoveryNotice = receipt?.turnEnded ? '本轮已结束，所属进程终止待核查。请查看活动记录。'
-        : '尚未确认停止，已保留原请求。可查回本轮结果或再次停止。'
+      if (receipt?.turnEnded === true && receipt.processRangeConfirmed === false) {
+        await recoverChatTurn(sessionId, owner)
+        return false
+      }
+      const recoveryNotice = receipt?.turnEnded ? '本轮已结束，后台操作是否停止仍待核查。请查看处理记录。'
+        : '尚未确认停止。可查回本轮结果或再次停止。'
       setStreams(prev => prev[sessionId] ? { ...prev, [sessionId]: {
         ...prev[sessionId], activity: '', stillWorking: undefined, recoveryNotice,
       } } : prev)
@@ -1073,7 +1113,7 @@ export default function App() {
     clearStream(sessionId)
     try { sessionStorage.removeItem(`easel_pending_turn:${sessionId}`) } catch { /* use session record */ }
     return true
-  }, [appendAssistant, clearStream])
+  }, [appendAssistant, clearStream, recoverChatTurn])
 
   const handleSessionRename = useCallback((id: string, title: string) => {
     const t = title.trim()
@@ -1118,7 +1158,7 @@ export default function App() {
     return true
   }), [confirmedScope, setCurrentPage])
 
-  useEffect(() => onDiscussTask(object => {
+  useEffect(() => onDiscussTask(({ question, ...object }) => {
     const { accountId, bindingGeneration } = object.ref
     if (!confirmedScope || confirmedScope !== chatScope(accountId, bindingGeneration ?? undefined)) {
       setChatRecoveryNotice({ error: true, message: '账号或绑定已变化，请刷新后重新打开原任务。' })
@@ -1128,9 +1168,16 @@ export default function App() {
     const prior = sessionsRef.current.find(row => !row.archived && row.object &&
       JSON.stringify(row.object.ref) === JSON.stringify(object.ref))
     setSelectedPersona('')
+    const session = prior ?? { ...createSession(), object, title: object.title }
+    if (question) {
+      const draft = chatDraft(session.id)
+      if (!draft) saveChatDraft(session.id, question, [])
+      else if (draft.input !== question) {
+        setChatRecoveryNotice({ error: true, message: '原讨论已有草稿，请先处理。问题仍保存在发起对话。' })
+      }
+    }
     if (prior) { setActiveSessionId(prior.id); return }
-    const session = { ...createSession(), object, title: object.title }
-    setSessions(prev => { const next = [session, ...prev]; saveSessions(next); return next })
+    setSessions((prev) => { const next = [session, ...prev]; saveSessions(next); return next })
     setActiveSessionId(session.id)
   }), [confirmedScope, createSession, setChatRecoveryNotice, setCurrentPage])
 
@@ -1173,7 +1220,7 @@ export default function App() {
       link.download = `supermarketing-chat-${session.id}.json`
       link.click()
       window.setTimeout(() => URL.revokeObjectURL(url), 0)
-      setChatRecoveryNotice({ message: '已下载对话备份。请与同一份服务端归档一并保管。', error: false })
+      setChatRecoveryNotice({ message: '已下载对话备份。请和对应的对话服务备份一起保管。', error: false })
     } catch (error) {
       setChatRecoveryNotice({ message: error instanceof Error ? error.message : '未能备份对话。', error: true })
     } finally {
@@ -1212,7 +1259,9 @@ export default function App() {
     let pending = target.pendingTurnId
     try { pending ||= sessionStorage.getItem(`easel_pending_turn:${id}`) || undefined } catch { /* use session record */ }
     const running = !!(owner || pending || streamCtl.current[id])
-    if (!window.confirm(running ? '确定停止当前任务并删除这条对话？' : '确定删除这条对话？')) return
+    const action = running ? '停止当前任务并删除这条对话' : '删除这条对话'
+    const scopeNotice = '将删除本浏览器中的对话和草稿，清除本机任务回放。对话服务中的历史记录会解除关联，原记录和已下载的备份仍会保留。'
+    if (!window.confirm(`确定${action}？\n${scopeNotice}`)) return
     deletingChatRef.current = id
     setDeletingChat(id)
     try {
@@ -1242,7 +1291,7 @@ export default function App() {
       } catch { /* ignore */ }
       const fallback = createSession()
       const nextId = sessionsRef.current.find(s => s.id !== id)?.id || fallback.id
-      setSessions(prev => {
+      setSessions((prev) => {
         const updated = prev.filter(s => s.id !== id)
         if (!updated.some(s => s.id === nextId)) updated.push(fallback)
         saveSessions(updated)
@@ -1302,6 +1351,16 @@ export default function App() {
   }, [refreshPersonas])
 
   // 流式生命周期在 App，页面切换随意——ChatPage 可自由卸载/重挂，回来从 props 读流式态即可。
+  const profilePrompt = showRecommend && !needModelSetup && !personas.length && personasLoaded ? (
+    <div className={mode === 'overview' ? 'shell-notice' : 'dash-setup'} style={{ flexWrap: 'wrap' }}>
+      <span>设置创作画像，让文案贴合你的受众和风格</span>
+      <div className="sm-actions">
+        <button className="sm-btn sm-btn--ghost" onClick={dismissRecommend}>先用通用模式</button>
+        <button className="sm-btn" onClick={openWizard}>开始配置</button>
+      </div>
+    </div>
+  ) : null
+
   const activeView = (
     <RegisteredPage page={currentPage} adapters={{
       dashboard: () => {
@@ -1311,13 +1370,7 @@ export default function App() {
             setup={needModelSetup ? <div className="dash-setup" role="status">
               <span>连接模型后可使用对话创作</span>
               <button className="sm-btn sm-btn--ghost" onClick={() => setSettingsOpen(true)}>配置对话服务</button>
-            </div> : showRecommend ? <div className="dash-setup">
-              <span>设置创作画像，让文案贴合你的受众和风格</span>
-              <div className="sm-actions">
-                <button className="sm-btn sm-btn--ghost" onClick={dismissRecommend}>先用通用模式</button>
-                <button className="sm-btn" onClick={openWizard}>开始配置</button>
-              </div>
-            </div> : null}
+            </div> : profilePrompt}
             persona={selectedPersona}
             gatewayStatus={gatewayStatus}
             apiDirect={apiDirect}
@@ -1338,17 +1391,18 @@ export default function App() {
           apiDirect={apiDirect}
           key={activeSession.id}
           session={activeSession}
+          discussionLocations={discussionLocations}
           accountName={workspace.name}
-          onDetach={input => {
+          onDetach={(input) => {
             const session = createSession()
             saveChatDraft(session.id, input, [])
-            setSessions(prev => { const next = [session, ...prev]; saveSessions(next); return next })
+            setSessions((prev) => { const next = [session, ...prev]; saveSessions(next); return next })
             setActiveSessionId(session.id)
           }}
           scope={scope} persona={selectedPersona}
           stream={streams[activeSession.id]}
-          onSend={(displayText, attachments, generation) => {
-            handleSendMessage(activeSession.id, displayText, attachments, generation)
+          onSend={(displayText, attachments, generation, agentText) => {
+            handleSendMessage(activeSession.id, displayText, attachments, generation, agentText)
           }}
           deleting={deletingChat === activeSession.id}
           onRecover={() => { void recoverChatTurn(activeSession.id) }}
@@ -1361,7 +1415,7 @@ export default function App() {
         />
       ) : <p className="shell-notice" role="status">{workspace.name} · 等待核对会话归属</p>,
       leadRadar: () => <LeadRadar onSettings={() => { setSettingsTarget('radar'); setSettingsOpen(true) }} />,
-      trends: () => <TrendsPage onUseTopic={handleUseTopic} onOpenEnvironment={trigger => {
+      trends: () => <TrendsPage onUseTopic={handleUseTopic} onOpenEnvironment={(trigger) => {
         returnToTrigger.current = trigger
         setSettingsTarget('env')
         setSettingsOpen(true)
@@ -1370,11 +1424,11 @@ export default function App() {
       calendar: () => <CalendarPage initialDay={calendarDay} target={calendarTarget}
         manuscriptTarget={calendarManuscript} onTargetHandled={clearCalendarTarget}
         onResumeDraft={openManualDraft} />,
-      publish: () => <PublishPage manuscriptLink={manuscriptLink} persona={selectedPersona} manualDraft={manualDraftTarget}
-        initialMode={publishMode} onModeChange={mode => {
+      publish: () => <PublishPage draftScope={confirmedScope ?? ''} manuscriptLink={manuscriptLink} persona={selectedPersona} manualDraft={manualDraftTarget}
+        initialMode={publishMode} onModeChange={(mode) => {
           const hash = mode === 'studio' ? '#/manuscripts' : '#/publish/' + mode
           if (window.location.hash !== hash && pushPage('publish', hash)) visit(hash)
-        }} onCalendar={target => {
+        }} onCalendar={(target) => {
           const hash = target ? calendarScheduleHref(target) : '#/calendar'
           if (pushPage('calendar', hash)) visit(hash)
         }}
@@ -1391,7 +1445,8 @@ export default function App() {
           }} />
       },
       outputs: () => <OutputsPage jumpPath={outputsJump} onJumpHandled={clearOutputsJump} />,
-      accounts: () => <AccountsPage matrix={accountMatrix} analyticsTarget={analyticsTarget} onAnalyticsTargetHandled={clearAnalyticsTarget} />,
+      accounts: () => <AccountsPage matrix={accountMatrix} analyticsTarget={analyticsTarget}
+        onAnalyticsTargetHandled={clearAnalyticsTarget} />,
       profile: () => <ProfilePage persona={selectedPersona} catalogRevision={profileCatalogRevision} onUsePersona={handlePersonaChange} onNewProfile={() => setProfileWizard('manage')} onDeleted={handleProfileDeleted} loadPersonas={refreshPersonas} />,
     }} />
   )
@@ -1429,7 +1484,7 @@ export default function App() {
         sessions={confirmedScope ? sessions : []}
         activeSessionId={confirmedScope ? activeSessionId : null}
         onSessionSelect={handleSessionSelect}
-        onSessionDelete={id => { void handleSessionDelete(id) }}
+        onSessionDelete={(id) => { void handleSessionDelete(id) }}
         onSessionRename={handleSessionRename}
         onSessionArchive={handleSessionArchive}
         onNewChat={handleNewChat}
@@ -1440,7 +1495,7 @@ export default function App() {
         apiDirect={apiDirect}
         inStudio={currentPage === 'publish' && !!manuscriptLink}
         detailLabel={currentPage === 'calendar' && calendarDay ? '日历 · ' + calendarDay
-            : currentPage === 'chat' && confirmedScope && activeSession?.title && activeSession.title !== 'New Chat' ? activeSession.title : undefined}
+          : currentPage === 'chat' && confirmedScope && activeSession?.title && activeSession.title !== 'New Chat' ? activeSession.title : undefined}
         onOpenSettings={() => { setSettingsTarget('menu'); setSettingsOpen(true) }}
       />
       <main className="main-content">
@@ -1452,6 +1507,7 @@ export default function App() {
         {mode && <WorkspaceBar mode={mode} context={confirmedScope && activeSession?.title && activeSession.title !== 'New Chat' ? activeSession.title : '新对话'}
           focused={focused} onFocusChange={setFocusChat}
           onConfigure={mode === 'overview' && needModelSetup ? () => setSettingsOpen(true) : undefined} />}
+        {mode === 'overview' && profilePrompt}
         {workspace.accountId !== undefined && <ManuscriptReminders
           key={JSON.stringify([workspace.accountId, workspace.generation])} accountId={workspace.accountId} open={openManualDraft} />}
         {deletingChat && <div className="shell-notice" role="status">正在核对任务状态并删除对话…</div>}
@@ -1507,7 +1563,7 @@ export default function App() {
             if (trigger) requestAnimationFrame(() => { if (trigger.isConnected) trigger.focus() })
             setSettingsTarget('chat')
             void fetch('./api/settings/bootstrap').then(r => r.ok ? r.json() : null)
-              .then(boot => {
+              .then((boot) => {
                 if (boot) setNeedModelSetup(boot.modelConfigured === false && !(boot.runtime === 'dsh' && boot.gatewayUp === false))
               }).catch(() => { /* Keep the last known configuration status. */ })
             void fetchStatus().then((data) => {

@@ -41,7 +41,8 @@ export function FigureEditor({ page, history, busy }: { page: Receipt; history: 
           setBox(row.explanation.box)
         }
       }}>
-      {history.map(row => <option key={row.id} value={row.id}>{row.explanation?.figure} · {row.explanation?.version} · {row.id.slice(0,8)}</option>)}
+      {history.map((row, i) => <option key={row.id}
+        value={row.id}>{row.explanation?.figure} · {row.explanation?.version} · 记录 {i + 1}</option>)}
     </select></label>}
     <small>在原页拖动框选，或调整四边距原点的百分比。保留图例、坐标和注释。</small>
     <div className="figure-region" onPointerDown={(event) => {
@@ -59,7 +60,7 @@ export function FigureEditor({ page, history, busy }: { page: Receipt; history: 
     </div>
     <div className="figure-edges">{edges.map((edge,i) => <label key={edge}>{edge} %
       <input className="sm-field" required name="box" type="number" min={0} max={100} value={box[i]}
-        onChange={(event) => setBox(box.with(i, Number(event.target.value)))} />
+        onChange={event => setBox(box.with(i, Number(event.target.value)))} />
     </label>)}</div>
     {box[2]-box[0] < 3 || box[3]-box[1] < 3 ? <p role="alert">选区宽高需达到原页的 3%。</p> : null}
     <small>图文、普通话旁白和字幕共用以下讲解。请核对原文，推断另填。</small>
@@ -100,7 +101,7 @@ export function FigureResult({ item, changed }: { item: Receipt; changed: boolea
     finally { setBusy(false) }
   }
   return <div>
-    <p>{ref} · {item.id.slice(0,8)}</p>
+    <p>{ref}</p>
     <details><summary>核对原图与讲解</summary>
       <p>{String(item.parameters.原件)} · SHA-256 {item.parameters.原件摘要}</p>
       <p>左上至右下（%） · {draft.box.join(' / ')}</p>

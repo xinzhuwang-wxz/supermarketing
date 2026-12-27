@@ -260,11 +260,11 @@ def exercise(page, url, x):
         old = fixture.read_text()
         fixture.write_text(json.dumps({**json.loads(old), "subject": "offline-B"}))
         with page.expect_response("**/commands") as rejected:
-            button(page, "核对本机授权").click()
+            button(page, "检查授权").click()
         assert rejected.value.status == 409
         fixture.write_text(old)
         x["wrongSubject"] = rejected.value.json()
-    x["identity"] = submit(page, button(page, "核对本机授权"), "/commands")
+    x["identity"] = submit(page, button(page, "检查授权"), "/commands")
     assert (
         x["identity"]["subject"] == x["subject"]
         and x["identity"]["verificationMode"] == "simulation"
@@ -334,9 +334,9 @@ def exercise(page, url, x):
         pending = submit(page, button(article, "检查到期"), "/trigger")
         assert pending["state"] == "unknown" and pending["writeBarrier"]
         x[action + "Pending"] = pending
-        x[action + "Lookup"] = submit(page, button(article, "核查原操作"), "/reconcile")
+        x[action + "Lookup"] = submit(page, button(article, "重新核实状态"), "/reconcile")
         with page.expect_response("**/rehearsal") as result:
-            button(article, "查回模拟回执和作品").click()
+            button(article, "查看演练结果与作品").click()
         assert result.value.ok, result.value.text()
         data = result.value.json()
         assert data["submissions"] == 1 and data["metrics"] == x["metrics"]

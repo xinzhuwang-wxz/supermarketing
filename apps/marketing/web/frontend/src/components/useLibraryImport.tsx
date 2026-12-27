@@ -31,7 +31,11 @@ export default function useLibraryImport(onImported: (folder: string) => void) {
     const paper = files.length === 1 && files[0].name.toLowerCase().endsWith('.pdf')
     const invalid = files.find(file => !file.size || file.size > 50 * 1024 * 1024 ||
       /^[._]/.test(file.name) || !paper && !extensions.split(',').some(ext => file.name.toLowerCase().endsWith(ext)))
-    if (invalid) return setError(paper ? '请选择 50 MB 内的非空 PDF，文件名开头不能为点或下划线。' : invalid.name + ' 无法导入。请选择非空、单件不超过 50 MB 的图片、视频或录音，文件名不能以点或下划线开头。支持 ' + extensions)
+    if(invalid){
+      const issue=!invalid.size?'文件为空，请换一个文件。':invalid.size>50*1024*1024?'超过 50 MB，请压缩后重试。':
+        /^[._]/.test(invalid.name)?'请移除文件名开头的点或下划线。':'暂不支持该格式，请选择图片、视频、录音或单个 PDF。'
+      return setError(invalid.name+' · '+issue)
+    }
     const body = new FormData()
     if (paper) {
       body.append('file', files[0])
@@ -63,7 +67,7 @@ export default function useLibraryImport(onImported: (folder: string) => void) {
 
   return <div className="library-import">
     <input hidden ref={picker} type="file" multiple accept={extensions} aria-label="选择图片、视频或录音"
-      disabled={!ready || busy} onChange={event => {
+      disabled={!ready || busy} onChange={(event) => {
         const files = Array.from(event.currentTarget.files ?? [])
         event.currentTarget.value = ''
         void upload(files)

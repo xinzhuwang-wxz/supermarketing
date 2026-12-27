@@ -4,7 +4,7 @@ import { accountLabel, accountPrefix } from './workspaceNavigation'
 
 type Account = { accountId: string; displayName: string; platform: string }
 
-const platformNames = new Map(PLATFORMS.map(({key,label}) => [key,label]))
+const platformNames = new Map(PLATFORMS.map(({ key,label }) => [key,label]))
 
 export function accountChoices<T extends Account>(accounts: readonly T[]) {
   const labels = accounts.map(row => accountLabel(row.displayName, platformNames.get(row.platform) ?? row.platform))

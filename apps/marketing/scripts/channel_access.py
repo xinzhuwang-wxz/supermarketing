@@ -76,7 +76,7 @@ def arguments(argv):
     return args
 
 
-def check_scope(directory, args):
+def check_scope(directory, args, *, catalogue_name=CATALOGUE, lock_name=LOCK):
     root = directory.root
     require(root.is_absolute() and root.resolve(strict=True) == root == args.operations,
             "经营目录不一致。请沿用服务的环境设置并核对实际绝对路径。")
@@ -86,8 +86,8 @@ def check_scope(directory, args):
     if rehearsal:
         require(os.environ.get("SUPERMARKETING_OPERATIONS_DIR") and
                 root != APP.parents[1] / ".supermarketing" / "operations", "演练须明确指定隔离经营目录。")
-    for path in (root, root / "accounts.sqlite3", root / CATALOGUE, root / LOCK):
-        if path.name in (CATALOGUE, LOCK) and not os.path.lexists(path):
+    for path in (root, root / "accounts.sqlite3", root / catalogue_name, root / lock_name):
+        if path.name in (catalogue_name, lock_name) and not os.path.lexists(path):
             continue
         info = path.lstat()
         require((stat.S_ISDIR(info.st_mode) if path == root else stat.S_ISREG(info.st_mode) and info.st_nlink == 1)

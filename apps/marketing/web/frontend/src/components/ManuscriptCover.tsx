@@ -17,7 +17,7 @@ const isCard = (path: string) => /^carousel-[a-f0-9]{32}\/card-\d+\.jpg$/.test(p
 const post = <T,>(url: string, data: object, signal?: AbortSignal) => request<T>('/api/manuscripts/' + url, {
   method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(data), signal,
 })
-const btn = 'btn btn-sm'
+const btn = 'sm-btn'
 
 function Pair({ src, wide }: { src: string; wide: boolean }) {
   return <span className={wide ? 'mc-pair mc-wide' : 'mc-pair'}>
@@ -122,10 +122,11 @@ export default function ManuscriptCover({ draft }: { draft: ManuscriptTools }) {
     })
   }
   function submitArtwork(lookup: boolean, retryId?: string) {
-    void run(lookup ? '正在查回出图结果…' : '正在绘制概念插图…', async signal => {
+    void run(lookup ? '正在查回出图结果…' : '正在绘制概念插图…', async (signal) => {
       try {
         const fields = { title, body, visual, coverTitle: wide ? '' : headline, accent: wide ? '' : accent }
-        const { result: art, revision, lookupOnly, matches } = await artwork(ticketKey, scope, lookup ? undefined : fields, signal, retryId, fields)
+        const { result: art, revision, lookupOnly, matches } = await artwork(ticketKey, scope, lookup ? undefined : fields, signal,
+          retryId, fields)
         if (signal.aborted) return
         if (revision !== scope.revision || !matches) {
           setOldResult(art.media[0])
@@ -133,7 +134,7 @@ export default function ManuscriptCover({ draft }: { draft: ManuscriptTools }) {
           return
         }
         setResult({ key: stamp, art, only: true })
-        setNotice((lookupOnly ? '已查回原请求。' : '') + 'Seedream 生成的示意图，未保存为封面。请核对画面再采用。')
+        setNotice((lookupOnly ? '已找回上次生成的插图。' : '') + 'Seedream 生成的示意图，未保存为封面。请核对画面再采用。')
       } finally {
         if (!signal.aborted) setPending(artPending(ticketKey, scope))
       }
@@ -152,32 +153,34 @@ export default function ManuscriptCover({ draft }: { draft: ManuscriptTools }) {
     {open && <div className="mc-work">
       {wide && !draft.missingCover && media[0] && <CoverCrops key={media[0]} path={media[0]} label="当前封面" />}
       {square && <a download href={mediaUrl(square)}>下载原制卡方图</a>}
-      <strong>原创封面</strong>
-      <small>可直接描述画面，或先向写作模型征集角度。也可复制要求交给 ImageGen，再导入成品。</small>
-      <label>构图要求（可选）<textarea className="field" rows={3} maxLength={1000}
-        value={visual} disabled={!!busy} placeholder="描述主体、场景、色调或需要留白的位置"
-        onChange={event => setVisual(event.target.value)} /></label>
-      <div className="ms-row">
-        {pending ? <>
-          <span role="status" style={{ overflowWrap: 'anywhere' }}>出图待查 · {pending.operationId}</span>
-          <button className={btn} disabled={!!busy} onClick={() => submitArtwork(true)}>查回出图结果</button>
-          {pending.retry && <button className={btn} disabled={!!busy || !body.trim()}
-            onClick={() => submitArtwork(false, pending.operationId)}>按原编号重试出图</button>}
-        </> : <button className={btn+' btn-primary'} disabled={!!busy || !body.trim()}
-          onClick={() => submitArtwork(false)}>Seedream 制作封面</button>}
-        {oldResult && <a href={mediaUrl(oldResult)} download>下载旧版插图</a>}
-        <button className={btn} disabled={!!busy} onClick={copyBrief}>复制 ImageGen 要求</button>
-        <button className={btn} disabled={!!busy || !body.trim()} onClick={() => run('正在构思…',async (signal) => {
-          const data = await post<{ ideas:Idea[] }>('cover-ideas',{ ...scope,title,body },signal)
-          setSuggestions({ key:sourceKey, ideas:data.ideas })
-        })}>用写作模型提议 3 个角度</button>
-        <small>出图会发送文稿线索和构图要求{accountId && '，含账号包的受众、图文规则、偏好和禁用语'}，可能计费。不会上传图片</small>
-      </div>
-      {brief && <textarea className="field" aria-label="ImageGen 创作要求" readOnly value={brief} onFocus={e=>e.target.select()}/>}
-      {ideas.length > 0 && <div className="mc-ideas">{ideas.map(idea =>
-        <button key={idea.coverStyle} disabled={!!busy} onClick={() => choose(idea)}>
-          <strong>{idea.coverTitle}</strong><small>{idea.visual}</small>
-        </button>)}</div>}
+      <details className="mc-create" open={!!pending || !!ideas.length || !!brief}>
+        <summary>构思与生成插图</summary>
+        <small>可直接描述画面，或先向写作模型征集角度。也可复制要求交给 ImageGen，再导入成品。</small>
+        <label>构图要求（可选）<textarea className="field" rows={3} maxLength={1000}
+          value={visual} disabled={!!busy} placeholder="描述主体、场景、色调或需要留白的位置"
+          onChange={event => setVisual(event.target.value)} /></label>
+        <div className="ms-row">
+          {pending ? <>
+            <span role="status">上次出图结果待核对</span>
+            <button className={btn} disabled={!!busy} onClick={() => submitArtwork(true)}>查回出图结果</button>
+            {pending.retry && <button className={btn} disabled={!!busy || !body.trim()}
+              onClick={() => submitArtwork(false, pending.operationId)}>重试本次出图</button>}
+          </> : <button className={btn+' sm-btn--primary'} disabled={!!busy || !body.trim()}
+            onClick={() => submitArtwork(false)}>Seedream 制作封面</button>}
+          {oldResult && <a href={mediaUrl(oldResult)} download>下载旧版插图</a>}
+          <button className={btn} disabled={!!busy} onClick={copyBrief}>复制 ImageGen 要求</button>
+          <button className={btn} disabled={!!busy || !body.trim()} onClick={() => run('正在构思…',async (signal) => {
+            const data = await post<{ ideas:Idea[] }>('cover-ideas',{ ...scope,title,body },signal)
+            setSuggestions({ key:sourceKey, ideas:data.ideas })
+          })}>用写作模型提议 3 个角度</button>
+          <small>出图会发送文稿线索和构图要求{accountId && '，含账号包的受众、图文规则、偏好和禁用语'}，可能计费。不会上传图片</small>
+        </div>
+        {brief && <textarea className="field" aria-label="ImageGen 创作要求" readOnly value={brief} onFocus={e=>e.target.select()}/>}
+        {ideas.length > 0 && <div className="mc-ideas">{ideas.map(idea =>
+          <button key={idea.coverStyle} disabled={!!busy} onClick={() => choose(idea)}>
+            <strong>{idea.coverTitle}</strong><small>{idea.visual}</small>
+          </button>)}</div>}
+      </details>
       <fieldset disabled={!!busy}>
         <label>封面短句<textarea className="field" rows={2} maxLength={42} value={headline}
           placeholder={title || '可手动换行'} onChange={e=>setHeadline(e.target.value)} /></label>
@@ -194,7 +197,7 @@ export default function ManuscriptCover({ draft }: { draft: ManuscriptTools }) {
         </div>
         <div className="mc-sources">
           <button aria-pressed={!selected} onClick={()=>setHero('')}>纯字</button>
-          {pool.map((url,i)=><button key={url} aria-pressed={url===selected} onClick={()=>setHero(url)} title={url.split('/').pop()}>
+          {pool.map((url,i)=><button key={url} aria-pressed={url===selected} onClick={()=>setHero(url)} title={'主图 '+(i+1)}>
             <img src={mediaUrl(url)} alt={'主图 '+(i+1)} loading="lazy"/></button>)}
         </div>
         {wide && selected && (draft.missingCover || selected !== media[0]) &&
@@ -211,7 +214,7 @@ export default function ManuscriptCover({ draft }: { draft: ManuscriptTools }) {
           <button key={k} aria-pressed={currentStyle===k} onClick={()=>setStyle(k)}>
             <Pair src={thumbs[k]!} wide={wide}/>{labels[k]}</button>)}</div>}
         <div className="ms-row">
-          <button className={btn+' btn-primary'} disabled={!plain && !!invalid} onClick={()=>make(true)}>只做封面</button>
+          <button className={btn+' sm-btn--primary'} disabled={!plain && !!invalid} onClick={()=>make(true)}>只做封面</button>
           {!wide && <button className={btn}
             disabled={(!plain && !!invalid) || !body.trim() || body.length>1200}
             onClick={()=>make(false)}>排整组图文</button>}
@@ -226,7 +229,7 @@ export default function ManuscriptCover({ draft }: { draft: ManuscriptTools }) {
         {result.art.media.length>1 && <div className="ms-card-strip">{result.art.media.slice(1).map((p,i)=>
           <a href={mediaUrl(p)} key={p} download><img src={mediaUrl(p)} alt={'内页 '+(i+1)}/></a>)}</div>}
         <div className="ms-row">
-          <button className={btn+' btn-primary'} disabled={!!busy} onClick={()=>{
+          <button className={btn+' sm-btn--primary'} disabled={!!busy} onClick={()=>{
             apply({ media:result.only ? [...result.art.media,...media.slice(draft.missingCover ? 0 : 1)] : result.art.media })
             setResult(undefined); setNotice('已放入编辑区，请保存平台稿并重新审核。')
           }}>{result.only ? (draft.missingCover ? '补上封面，保留正文图' : '替换首图，保留内页') : '采用整组图文'}</button>

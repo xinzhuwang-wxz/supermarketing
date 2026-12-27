@@ -11,7 +11,7 @@ import SearchToolSettings from './SearchToolSettings'
 import SettingsSelect, { OptionsDropdown } from './SettingsSelect'
 import type { JobView } from './EnvBoard'
 import {
-  fetchEnvTools,
+  fetchEnvTools, serviceMessage,
   fetchModelChannels, runChannelSelftest, saveModelConfig,
   fetchLocalAgents, enableLocalAgent, fetchAvailableModels,
   fetchProxySettings, saveProxySettings, checkLoopbackProxy, restartGateway, fetchDshToolBudget,
@@ -144,13 +144,13 @@ export default function SettingsPanel({ onClose, banner = '', installWarnings, i
   const refreshEnv = useCallback((force = false) => {
     const id = ++environmentRequest.current
     return fetchWithRetry(() => fetchEnvTools(force))
-      .then(d => {
+      .then((d) => {
         if (id !== environmentRequest.current) return
         setEnvError('')
         setTools(d.tools || [])
         setPython(d.python || '')
       })
-      .catch(e => {
+      .catch((e) => {
         if (id === environmentRequest.current) setEnvError(e instanceof Error ? `环境体检失败：${e.message}` : '环境体检失败')
       })
       .finally(() => { if (id === environmentRequest.current) setEnvLoading(false) })
@@ -229,8 +229,8 @@ export default function SettingsPanel({ onClose, banner = '', installWarnings, i
     try {
       const result = await restartGateway()
       if (!mounted.current) return
-      if (!result.ok) { setRestartMsg(result.note || '重启请求未被接受'); setRestartBusy(false); return }
-      setRestartMsg(result.note || '已请求重启，等待服务恢复…')
+      if (!result.ok) { setRestartMsg(serviceMessage(result.note, '重启请求未被接受')); setRestartBusy(false); return }
+      setRestartMsg('已请求重启，等待服务恢复…')
       const deadline = Date.now() + 90_000
       let probing = false
       const timer = window.setInterval(async () => {
@@ -238,7 +238,7 @@ export default function SettingsPanel({ onClose, banner = '', installWarnings, i
           window.clearInterval(timer)
           restartPoll.current = undefined
           setRestartBusy(false)
-          setRestartMsg('服务未在 90 秒内恢复，请查看 gateway logs 或稍后刷新。')
+          setRestartMsg('服务尚未恢复，请稍后刷新。若仍无法连接，请联系管理员。')
           return
         }
         if (probing) return
@@ -414,10 +414,10 @@ export default function SettingsPanel({ onClose, banner = '', installWarnings, i
       const base = PLACEHOLDERS.has(r.baseUrl) ? '' : r.baseUrl
       const d = await fetchAvailableModels(base || '', r.keyNew || '', proto, r.slot || '', r.name || '', channel)
       const fetchedAt = Date.now()
-      setModelLists(m => {
+      setModelLists((m) => {
         const current = Object.keys(m).find(id => m[id].request === request)
         return current ? { ...m, [current]: { endpoint, request, loading: false, models: d.models,
-          err: d.models.length ? '' : '该端点没有返回模型', fetchedAt } } : m
+          err: d.models.length ? '' : '服务商未返回可选模型', fetchedAt } } : m
       })
       if (endpoint && d.models.length && pendingCatalogRequests.current.get(endpoint) === request) {
         setModelCache((c) => {
@@ -427,7 +427,7 @@ export default function SettingsPanel({ onClose, banner = '', installWarnings, i
         })
       }
     } catch (e) {
-      setModelLists(m => {
+      setModelLists((m) => {
         const current = Object.keys(m).find(id => m[id].request === request)
         return current ? { ...m, [current]: { ...m[current], loading: false, err: e instanceof Error ? e.message : '拉取失败' } } : m
       })
@@ -487,11 +487,12 @@ export default function SettingsPanel({ onClose, banner = '', installWarnings, i
       if (!r.results.length) setSelftestNote(channel === 'chat' && harness === 'dsh'
         ? '没有可检查的 API 服务商配置' : '没有可测试的已配置服务')
       else setSelftestNote(failed.length
-        ? `测试失败 · ${failed.length}/${r.results.length} 个连接未通过。${failed[0].detail || '请检查地址与密钥'}`
+        ? `测试失败 · ${failed.length}/${r.results.length} 个连接未通过。${serviceMessage(failed[0].detail, '请检查服务地址、模型和访问密钥')}`
         : `${hhmm(r.testedAt)} 测试通过 · ${r.results.length} 个连接`)
       void refreshEnv()
     } catch (e) {
-      setSelftestNote(e instanceof Error ? `自测失败：${e.message}` : '自测失败')
+      setSelftestNote(e instanceof Error && !e.message.includes('尚未确认')
+        ? `连接测试失败，${e.message}` : '未收到测试结果，请检查服务地址和连接后再试')
     } finally {
       setTesting(false)
     }
@@ -602,7 +603,8 @@ export default function SettingsPanel({ onClose, banner = '', installWarnings, i
       if (chan === 'chat' && harness === 'dsh') setLocalAgentsCheck(check => check + 1)
       void refreshEnv()
     } catch (e) {
-      setSavedNote(e instanceof Error ? `保存失败：${e.message}` : '保存失败')
+      setSavedNote(e instanceof Error && e.message.includes('尚未确认') ? e.message
+        : e instanceof Error ? `保存失败：${e.message}` : '保存失败')
     } finally {
       setSaving(false)
     }
@@ -661,14 +663,14 @@ export default function SettingsPanel({ onClose, banner = '', installWarnings, i
             : tools.length ? '缺本地转写组件和模型'
               : '等待检测'
   const localRow: ModelRow = {
-    order: 2, name: 'local-whisper', sub: '本机兜底 · 免 key', type: 'local',
+    order: 2, name: '本机转写', sub: '无需密钥', type: 'local',
     model: 'faster-whisper', baseUrl: '本机', keyMasked: '—', role: '备',
     result: localStatus,
   }
 
   const resultText = (row: ModelRow): { text: string; cls: string } => {
     const st = selftest?.channel === chan && !dirty && row.baseUrl && row.baseUrl !== '—' ? selftest.byBase[row.baseUrl] : undefined
-    if (st) return st.ok ? { text: `✓ ${st.ms}ms`, cls: 'good' } : { text: `✗ ${(st.detail || '失败').slice(0, 42)}`, cls: 'bad' }
+    if (st) return st.ok ? { text: `✓ ${st.ms}ms`, cls: 'good' } : { text: '连接失败', cls: 'bad' }
     if (row.localKeyless) return { text: '本机免密', cls: 'good' }
     if (row.result.includes('已就绪') || row.result.includes('已配置')) return { text: row.result, cls: 'good' }
     if (row.result.includes('缺') || row.result.includes('未装')) return { text: row.result, cls: 'warn-text' }
@@ -682,7 +684,7 @@ export default function SettingsPanel({ onClose, banner = '', installWarnings, i
     // anthropic 也要能改 Base URL：官方直连之外，中转站/自建网关/兼容代理都靠它
     // （后端 _SLOT_ENV_KEYS 已含 anthropic，改地址必须重填 Key 那道闸同样生效）。
     anthropic: { model: true, base: true },
-    siliconflow: { model: false, base: true },
+    siliconflow: { model: true, base: true },
     custom: { model: true, base: true },
   }
 
@@ -785,6 +787,7 @@ export default function SettingsPanel({ onClose, banner = '', installWarnings, i
         const models = modelList?.models.length ? modelList.models : cachedListFor(r, board)?.models || []
         const editable = SLOT_EDIT[r.slot || ''] || (ops?.media && r.slot
           ? { model: r.modelEditable !== false, base: r.baseEditable !== false } : undefined)
+        const direct = r.slot === 'direct-api'
         const custom = r.slot === 'custom'
         const local = selectedHarness === 'dsh' && custom && r.name === 'ollama' &&
           (r.protocol || 'openai') === 'openai' && r.baseUrl.trim().replace(/\/+$/, '') === OLLAMA_ADDRESS
@@ -795,8 +798,8 @@ export default function SettingsPanel({ onClose, banner = '', installWarnings, i
           setSelftestNote('')
           ops?.onRow?.(i, patch)
         }
-        const name = r.name || '新服务商'
-        const expanded = (custom && r.result === '待保存') || i === (primary < 0 ? firstEditable : primary)
+        const name = direct ? '对话服务' : r.name || '新服务商'
+        const expanded = direct || (custom && r.result === '待保存') || (!ready && i === (primary < 0 ? firstEditable : primary))
         const term = filterModel === rowKey ? r.model.trim().toLocaleLowerCase() : ''
         const choices = [...new Set(models)].filter(model=>model.toLocaleLowerCase().includes(term))
         const showMenu = !!openDd[rowKey] && models.length > 0
@@ -811,10 +814,10 @@ export default function SettingsPanel({ onClose, banner = '', installWarnings, i
             <IconChevron size={16} />
             <span className="connection-name">
               <strong>{name}</strong>
-              {r.role === '主' && ops?.onPrimary && <span className="connection-primary">主通道</span>}
+              {!direct && r.role === '主' && ops?.onPrimary && <span className="connection-primary">主通道</span>}
               {r.model && !PLACEHOLDERS.has(r.model) && <span className="connection-model">{r.model}</span>}
             </span>
-            <span className={`connection-result ${status.cls}`}>{status.text.replace('缺 key', '缺少密钥')}</span>
+            <span className={`connection-result ${status.cls}`}>{direct && status.text === '缺配置' ? '待填写' : status.text.replace('缺 key', '缺少密钥')}</span>
           </summary>
           <div className="connection-body">
             {custom ? <div className="connection-pair">
@@ -828,53 +831,54 @@ export default function SettingsPanel({ onClose, banner = '', installWarnings, i
                   options={[{ value: 'openai', label: 'Chat Completions' },
                     ...(selectedHarness === 'dsh' ? [{ value: 'responses', label: 'OpenAI Responses' }] : []),
                     { value: 'anthropic', label: 'Anthropic Messages' }]}
-                  onChange={protocol => {
+                  onChange={(protocol) => {
                     update({ protocol })
                     setModelLists(({ [rowKey]: _old, ...rest }) => rest)
                     setOpenDd({})
                   }} />
               </div>
-            </div> : !ops?.media && <p className="connection-hint">{[r.sub, r.type].filter(Boolean).join(' · ')}</p>}
+            </div> : direct ? <p className="connection-hint">填写服务商提供的模型名和服务地址。保存后，测试连接可检查模型目录是否可用。</p>
+              : !ops?.media && <p className="connection-hint">{[r.sub, r.type].filter(Boolean).join(' · ')}</p>}
             {editable?.model ? <div className="connection-field">
-              <label htmlFor={`model-${rowKey}`}>模型{r.modelOptional === false && '（必填）'}</label>
+              <label htmlFor={`model-${rowKey}`}>模型{(direct || r.modelOptional === false) && '（必填）'}</label>
               <span className="connection-fetch">
                 <input className="sm-field" id={`model-${rowKey}`} value={PLACEHOLDERS.has(r.model) ? '' : r.model}
                   autoCapitalize="none" spellCheck={false}
-                  placeholder={custom || r.modelOptional === false ? '模型名' : '使用默认模型'}
-                  onChange={e => {
-                    update({model:e.target.value})
+                  placeholder={direct || custom || r.modelOptional === false ? '模型名' : '使用默认模型'}
+                  onChange={(e) => {
+                    update({ model:e.target.value })
                     setFilterModel(rowKey)
                     if (models.length) showModels(e.currentTarget)
                   }}
                   role="combobox" aria-autocomplete="list" aria-expanded={showMenu}
                   aria-controls={showMenu ? `models-${rowKey}` : undefined}
-                  onClick={e => { if (models.length) {setFilterModel('');showModels(e.currentTarget)} }}
-                  onKeyDown={e => {
+                  onClick={(e) => { if (models.length) {setFilterModel('');showModels(e.currentTarget)} }}
+                  onKeyDown={(e) => {
                     if (e.nativeEvent.isComposing || e.key !== 'ArrowDown' || !models.length) return
                     e.preventDefault()
                     showModels(e.currentTarget, true)
                   }} />
                 <button className="sm-btn" type="button" disabled={modelList?.loading}
-                  onClick={e => { setFilterModel(''); showModels(e.currentTarget); void pullModels(rowKey, r, board) }}>
+                  onClick={(e) => { setFilterModel(''); showModels(e.currentTarget); void pullModels(rowKey, r, board) }}>
                   {modelList?.loading ? '拉取中…' : models.length ? '重新拉取' : '拉取模型'}
                 </button>
                 {showMenu && <OptionsDropdown id={`models-${rowKey}`} anchor={openDd[rowKey]}
                   items={choices.map(value => ({ value, label: value }))} current={r.model}
                   focusOptions={focusModel===rowKey} emptyHint="列表中无匹配项，可继续手填模型名"
-                  onPick={model => { update({ model }); setOpenDd({}); openDd[rowKey]?.querySelector('input')?.focus() }}
+                  onPick={(model) => { update({ model }); setOpenDd({}); openDd[rowKey]?.querySelector('input')?.focus() }}
                   onClose={() => setOpenDd({})} />}
               </span>
               {!!models.length&&<span className="connection-hint">已读取 {models.length} 个模型 · 输入筛选，按 ↓ 选择，或直接填写型号</span>}
               {modelList?.err && <span className="connection-error" role="alert">{modelList.err}</span>}
             </div> : r.model && !PLACEHOLDERS.has(r.model) && <p className="connection-readonly"><span>模型</span>{r.model}</p>}
-            {editable?.base ? <label>服务地址{r.baseOptional === false && '（必填）'}
+            {editable?.base ? <label>服务地址{(direct || r.baseOptional === false) && '（必填）'}
               <input className="sm-field" aria-label="服务地址" value={PLACEHOLDERS.has(r.baseUrl) ? '' : r.baseUrl}
                 inputMode="url" autoCapitalize="none" spellCheck={false}
-                placeholder={custom || r.baseOptional === false ? 'https://…' : '使用默认地址'}
+                placeholder={direct || custom || r.baseOptional === false ? 'https://…' : '使用默认地址'}
                 onChange={e => update({ baseUrl: e.target.value })} />
             </label> : r.baseUrl && !PLACEHOLDERS.has(r.baseUrl) && <p className="connection-readonly"><span>服务地址</span>{r.baseUrl}</p>}
             {editable ? <>
-              <label>访问密钥
+              <label>访问密钥{direct && '（服务商免密时可留空）'}
                 <input type="password" className="sm-field" aria-label="访问密钥" autoComplete="new-password"
                   value={r.keyNew || ''} placeholder={r.keyMasked || (local ? '本机免密' : '访问密钥')}
                   onChange={e => update({ keyNew: e.target.value })} />
@@ -887,9 +891,9 @@ export default function SettingsPanel({ onClose, banner = '', installWarnings, i
                   onChange={e => update({ keyNew2: e.target.value })} />
               </label>}
             </> : r.keyMasked && r.keyMasked !== '—' && <p className="connection-readonly"><span>访问密钥</span>{r.keyMasked}</p>}
-            {custom && <div className="connection-options">
+            {custom && <details className="settings-advanced"><summary>模型能力与格式</summary><div className="connection-options">
               <label><input type="checkbox" checked={r.thinking === true}
-                onChange={e => update({ thinking: e.target.checked })} />该模型会思考</label>
+                onChange={e => update({ thinking: e.target.checked })} />支持深度思考</label>
               {selectedHarness === 'dsh' && chan === 'chat' && (
                 <label title="图片将由所选对话服务处理，请先确认模型支持图片输入">
                   <input type="checkbox" checked={r.imageInput === true}
@@ -906,8 +910,8 @@ export default function SettingsPanel({ onClose, banner = '', installWarnings, i
                     }))]}
                   onChange={thinkingFormat => update({ thinkingFormat })} />
               </div>}
-            </div>}
-            {r.slot && ops?.onPrimary && <div className="connection-role">
+            </div></details>}
+            {!direct && r.slot && ops?.onPrimary && <div className="connection-role">
               <label><input type="radio" name={`primary-${board}`} checked={r.role === '主'}
                 onChange={() => ops.onPrimary?.(i)} />{r.role === '主' ? '主通道' : '设为主通道'}</label>
               {custom && ops.onRemove && <button className="sm-btn sm-btn--ghost" type="button"
@@ -919,8 +923,15 @@ export default function SettingsPanel({ onClose, banner = '', installWarnings, i
     </div>
   }
 
-  const localPrimary = harness === 'dsh' && selectedHarness === 'dsh'
-    && !localAgentsErr && localAgents.some(agent => agent.selected)
+  const inspectLocal = harness === 'dsh' && selectedHarness === 'dsh'
+  const selectedCli = inspectLocal ? localAgents.find(agent => agent.selected) : undefined
+  const localPrimary = !!selectedCli
+  const cliStatus = inspectLocal && localAgentsLoading ? '检查本机工具…'
+    : inspectLocal && localAgentsErr ? '本机工具待核实'
+      : selectedCli?.startupStatus === 'unavailable' ? '本机工具不可用'
+        : selectedCli?.startupStatus === 'reapply' ? '本机工具需重新应用' : ''
+  const cliBadge = localAgentsLoading ? '检查中' : localAgentsErr ? '待核实'
+    : selectedCli?.startupStatus === 'unavailable' ? '不可用' : '需重设'
   const chatStatus = chatRows.some(row => row.localKeyless || row.result === '已配置')
     ? '已配置' : chatRows.some(row => row.result === '待保存') ? '待保存' : '未配置'
   const chatOk = chatStatus === '已配置'
@@ -932,31 +943,36 @@ export default function SettingsPanel({ onClose, banner = '', installWarnings, i
     chat:'模型 API 密钥 服务商 Ollama OpenAI Responses Anthropic 写作 CLI',
     transcribe:'识别 字幕 whisper', speech:'语音 合成 音色', image:'图片 图像 封面',
     search:'搜索 网络 资料', radar:'线索 客户', runtime:'DSH Claude Code Codex Agent 执行器',
-    health:'任务 账单 费用 并发', budget:'调用 额度', env:'工具 依赖 安装 FFmpeg Python',
-    more:'代理 连接 检测 测试 网关 重启',
+    health:'备份 恢复 对账 任务 账单 费用 并发', budget:'调用 额度', env:'工具 依赖 安装 FFmpeg Python',
+    more:'代理 连接 检测 测试 网关 重启 doctor ping',
     about:'版本 上游 许可 授权 源码 开源 DSH Easel MIT Apache 2.0 Apache-2.0 第三方 署名',
   }
   const terms = directorySearch.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean)
   const results = GROUPS.map(group=>({
     ...group,
-    pages:group.pages.filter(item=>{
+    pages:group.pages.filter((item)=>{
       if(item.id==='budget'&&harness!=='dsh')return false
       const haystack = [group.title,item.label,item.id,keywords[item.id],dirtyPages.has(item.id)?'未保存':''].join(' ').toLocaleLowerCase()
       return terms.every(term=>haystack.includes(term))
-    })
+    }),
   })).filter(group=>group.pages.length)
+  const toolName = (id: string) => tools.find(tool => tool.id === id)?.name ?? '所选工具'
   const heading = GROUPS.map(group => group.pages.find(item => item.id === page)).find(Boolean)?.label
-  const ready = chan === 'chat' ? chatOk || localPrimary : chan === 'transcribe' ? transOk || localReady : mediaOk(chan)
-  const status = chan === 'chat' ? localPrimary ? '本机 CLI 主模型' : chatStatus
+  const ready = chan === 'chat' ? (!cliStatus && (chatOk || localPrimary)) : chan === 'transcribe' ? transOk || localReady : mediaOk(chan)
+  const status = chan === 'chat' ? cliStatus || (localPrimary ? '本机主模型' : chatStatus)
     : chan === 'transcribe' ? transOk ? '在线服务已配置' : localStatus
       : mediaStatus(chan, '已配置')
+  const directChat = chan === 'chat' && selectedHarness === 'api'
+  const missingFields = directChat && chatRows.some(row => !row.model.trim() || !row.baseUrl.trim())
+  const failedChat = directChat && !dirty && selftest?.channel === 'chat' &&
+    Object.values(selftest.byBase).some(result => !result.ok)
   const activeSaveNote = savedChannel === chan ? savedNote : ''
   const activeTestNote = selftest?.channel === chan && !dirty ? selftestNote : ''
   const canSave = !!rowsByChannel[chan]?.some(r => r.slot) || (chan === 'chat' && dirty && harness === 'dsh')
   const actionNote = activeSaveNote || activeTestNote
   const hasSelftest = chan === 'chat' || chan === 'transcribe'
   const showChatCheck = chan === 'chat' && harness === 'dsh' && !preview
-  const showServiceActions = canSave || !!actionNote || showChatCheck
+  const showServiceActions = hasSelftest && canSave || !!actionNote || showChatCheck || dirty
   const add = (local: boolean) => {
     setSavedNote('')
     addProvider(local)
@@ -972,8 +988,8 @@ export default function SettingsPanel({ onClose, banner = '', installWarnings, i
   return (
     <dialog className="settings-overlay settings-dialog" ref={modal} aria-label="设置"
       onKeyDown={cycleDialogFocus}
-      onCancel={event => { event.preventDefault(); close() }}
-      onClick={event => { if (event.target === event.currentTarget) close() }}>
+      onCancel={(event) => { event.preventDefault(); close() }}
+      onClick={(event) => { if (event.target === event.currentTarget) close() }}>
       <div className={`settings-layout ${directory ? 'show-directory' : 'show-detail'}`}>
         <button className="settings-close sm-btn sm-btn--ghost" type="button" disabled={busy}
           onClick={close} title="关闭设置（Esc）" aria-description="关闭设置" aria-keyshortcuts="Escape">✕</button>
@@ -982,7 +998,7 @@ export default function SettingsPanel({ onClose, banner = '', installWarnings, i
           <label className="settings-find">
             <IconSearch size={16}/>
             <input type="search" className="sm-field" aria-label="搜索设置" placeholder="搜索设置" value={directorySearch}
-              onChange={e=>setDirectorySearch(e.target.value)} onKeyDown={e=>{
+              onChange={e=>setDirectorySearch(e.target.value)} onKeyDown={(e)=>{
                 if(e.nativeEvent.isComposing)return
                 if(e.key==='Escape'&&directorySearch){e.preventDefault();e.stopPropagation();setDirectorySearch('')}
                 if(e.key==='Enter'&&results.length===1&&results[0].pages.length===1){e.preventDefault();navigate(results[0].pages[0].id)}
@@ -998,12 +1014,16 @@ export default function SettingsPanel({ onClose, banner = '', installWarnings, i
                 const detail = dirtyPages.has(id) ? '未保存'
                   : id === 'env' ? total ? `${okCount}/${total}` : warnings.length ? '有提示' : ''
                     : id === 'chat' && !modelLoading && !modelErr && supportsProviders
-                      ? localPrimary ? '本机 CLI' : chatStatus : ''
+                      ? cliStatus || (localPrimary ? '本机工具' : chatStatus) : ''
+                const cliDetail = id === 'chat' && !!cliStatus && detail === cliStatus
                 return <button key={id} type="button" data-page={id} aria-label={label}
+                  aria-description={cliDetail ? cliStatus : undefined}
                   aria-current={id === page ? 'page' : undefined} onClick={() => navigate(id)}>
                   <Icon size={17} />
                   <span>{label}</span>
-                  {detail && <small>{detail}</small>}
+                  {detail && <small title={cliDetail ? cliStatus : undefined}>
+                    {cliDetail ? cliBadge : detail}
+                  </small>}
                   <IconChevron className="settings-next" size={16} />
                 </button>
               })}
@@ -1029,7 +1049,9 @@ export default function SettingsPanel({ onClose, banner = '', installWarnings, i
             <div hidden={sec !== 'runtime'}>
               <HarnessSettings onChange={setHarness} onSelect={setSelectedHarness} onDirty={setRuntimeDirty}
                 onBusy={setRuntimeBusy} onError={setRuntimeError}
-                blockSwitch={testing || checkingChat || !!dirtyChannels.length || budgetDirty || !!Object.keys(laModels).length || saving || budgetBusy || !!enabling} />
+
+                blockSwitch={testing || checkingChat || !!dirtyChannels.length || budgetDirty || !!Object.keys(laModels).length ||
+                  saving || budgetBusy || !!enabling} />
             </div>
             {visited.has('budget') && harness === 'dsh' && <div hidden={sec !== 'budget'}>
               <DshToolBudgetSettings onDirty={setBudgetDirty} onBusy={setBudgetBusy}
@@ -1043,23 +1065,26 @@ export default function SettingsPanel({ onClose, banner = '', installWarnings, i
                 <button className="sm-btn" type="button" onClick={() => navigate('runtime')}>查看运行环境</button>
               </div> : modelLoading ? <div role="status" className="settings-loading"><span className="spin" /> 正在读取配置…</div>
                 : modelErr ? <div role="alert" className="settings-message">
-                  {modelErr}
-                  <button className="sm-btn" type="button" onClick={() => setModelReload(n => n + 1)}>重新读取</button>
+                  <strong>暂时无法读取服务配置</strong>
+                  <p>{modelErr.includes('DSH') ? '请检查本机服务是否已启动，然后重新读取。' : modelErr}</p>
+                  <div className="sm-actions">
+                    <button className="sm-btn" type="button" onClick={() => setModelReload(n => n + 1)}>重新读取</button>
+                    <button type="button" className="sm-btn sm-btn--ghost" onClick={() => navigate('more')}>检查服务连接</button>
+                  </div>
                 </div> : chan === 'chat' && !supportsProviders ? <div className="settings-message">
-                  当前对话使用 {selectedHarness}，由运行环境管理模型与登录。
+                  当前对话的模型和登录由运行环境管理。
                   <button className="sm-btn" type="button" onClick={() => navigate('runtime')}>配置运行环境</button>
                 </div> : <>
                   <div className="connection-overview">
-                    {showChatCheck && chatRevision && <span>配置版本 {chatRevision.slice(0, 12)}</span>}
-                    <span className={`connection-status ${ready && !dirty ? 'ready' : ''}`}>{dirty ? '待保存' : status}</span>
-                    {chan === 'chat' && <span>{selectedHarness === 'dsh' ? 'DSH' : selectedHarness === 'api' ? '仅聊天' : 'OpenClaw'}</span>}
-                    {chan === 'transcribe' && <span>优先使用自带字幕，其次使用在线服务，再使用本地转写</span>}
+                    <span className={`connection-status ${ready && !dirty && !failedChat ? 'ready' : ''}`}>{dirty ? '待保存' : failedChat ? '请检查连接' : status}</span>
+                    {chan === 'chat' && selectedHarness !== 'api' && <span>{selectedCli?.label || chatRows.find(row => row.role === '主')?.name}</span>}
+                    {chan === 'transcribe' && <span>优先使用自带字幕，其次使用在线服务，再使用本地转写。连接测试只查模型目录，转写效果请用短录音核对。</span>}
                     {chan === 'chat' && <button type="button" className="sm-btn sm-btn--ghost" onClick={() => navigate('runtime')}>
                       运行环境<IconChevron size={14} /></button>}
                   </div>
                   {preview && <p className="settings-message">正在预览 {selectedHarness}，请先在运行环境中保存切换。</p>}
                   {showChatCheck && chatComparison && <section className="settings-message" aria-label="已保存的对话配置">
-                    <strong>已保存配置 {chatComparison.revision.slice(0, 12)} · 主模型 {chatComparison.primary || '未指定'}</strong>
+                    <strong>已保存的主模型 {chatComparison.primary || '未指定'}</strong>
                     {chatComparison.rows.map(row => <div key={row.name} style={{ overflowWrap: 'anywhere' }}>
                       {row.name} · {row.model} · {row.protocol} · {row.baseUrl} · {row.result} · {row.keyMasked || '未存密钥'}
                     </div>)}
@@ -1073,16 +1098,17 @@ export default function SettingsPanel({ onClose, banner = '', installWarnings, i
                     className="connection-fields">
                     {chan === 'chat' && <>
                       {!chatRows.length && selectedHarness !== 'api' && <div className="connection-empty">
-                        <h3>{localPrimary ? '添加 API 服务商' : '连接对话服务'}</h3>
+                        <h3>{localPrimary ? '添加在线服务商' : '连接对话服务'}</h3>
                         <p>{!localPrimary && banner ? banner : '添加服务商后，填写模型和服务地址。选择主通道后保存。'}</p>
                       </div>}
                       {renderBoard(chatRows, { onRow: (i, p) => updateRow(setChatRows, i, p), onPrimary: setPrimaryRow, onRemove: removeRow }, 'chat')}
                       {selectedHarness !== 'api' && <div className="connection-add">
-                        <button type="button" className="sm-btn" onClick={() => add(false)}><IconPlus size={16} />添加服务商</button>
+                        <button type="button" className={chatRows.length ? 'sm-btn' : 'sm-btn sm-btn--primary'}
+                          onClick={() => add(false)}><IconPlus size={16} />添加服务商</button>
                         {selectedHarness === 'dsh' && !chatRows.some(r => r.name === 'ollama') &&
                           <button type="button" className="sm-btn sm-btn--ghost" onClick={() => add(true)}>添加本机 Ollama</button>}
                       </div>}
-                      {selectedHarness === 'api' && <p className="foot-note">仅聊天支持对话、画像和文本附件。操作本机文件、浏览器或执行技能需切换运行环境。</p>}
+                      {selectedHarness === 'api' && <p className="foot-note">仅聊天模式支持文字问答和文本附件，不能代你操作文件、浏览器或发布内容。</p>}
                       {chatRows.length > 0 && !chatRows.some(r => r.role === '主') && selectedHarness !== 'api' &&
                         <p className="foot-note">选择「设为主通道」后保存，才能在对话中使用该服务商。</p>}
                     </>}
@@ -1109,65 +1135,65 @@ export default function SettingsPanel({ onClose, banner = '', installWarnings, i
                     </>}
                   </fieldset>
                   {chan === 'chat' && harness === selectedHarness && (harness === 'openclaw' || harness === 'dsh') && (() => {
-                      const dsh = harness === 'dsh'
-                      const shown = localAgents.filter(a => a.installed || (dsh && (a.configured || a.selected)))
-                      return (
-                        <details className="connection-local" open={localPrimary}>
-                          <summary><IconChevron size={16} />{dsh ? '本机 CLI' : '本机已安装的工具'}<span>{shown.length} 项</span></summary>
-                          <div className="la-head">
-                            本机工具状态
-                            <button type="button" className="btn btn-sm" disabled={localAgentsLoading || busy || testing}
-                              onClick={() => setLocalAgentsCheck(check => check + 1)}>重新检查</button>
-                          </div>
-                          {dsh && <div className="foot-note">本机启动检查只验证 CLI 启动和参数。登录与模型请求需另行验证。</div>}
-                          {localAgentsLoading && <div className="foot-note" role="status">正在检查本机 CLI…</div>}
-                          {localAgentsErr && <div className="foot-note" role="alert">本机 CLI 检查失败。{dsh ? '请确认 DSH 正常运行后重新检查。' : '请重新检查本机工具。'}</div>}
-                          {!localAgentsLoading && !localAgentsErr && !shown.length &&
-                            <div className="foot-note">未找到本机 CLI。可安装 Claude Code 或 Gemini CLI，或配置 API 服务商。</div>}
-                          {!localAgentsErr && shown.map((a) => {
-                            const savedModel = a.selectedModel || (dsh && a.configured ? a.models?.[0]?.id ?? '' : '')
-                            const model = laModels[a.id] ?? savedModel
-                            return (
-                              <div className="la-row" key={a.id}>
-                                <span className="la-name">{a.label}<small>{a.path || a.command}</small></span>
-                                <span className={`la-state ${a.configured ? 'ok' : a.supported ? 'todo' : 'na'}`}>
-                                  {a.selected ? '当前主模型' : a.configured ? '已接入' : a.supported ? '可接入' : '暂不支持'}
-                                </span>
-                                <span className="la-act">
-                                  {dsh && !a.supported && savedModel && <small>{savedModel}</small>}
-                                  {a.supported && dsh && (
-                                    <input className="la-model" disabled={busy} aria-label={`${a.label}模型`}
-                                      placeholder="CLI 原生默认模型" value={model}
-                                      onChange={event => setLaModels(m => ({ ...m, [a.id]: event.target.value }))} />
-                                  )}
-                                  {a.supported && !dsh && ((a.models?.length ?? 0) > 0 || !!savedModel) && (
-                                    <SettingsSelect className="la-model" disabled={busy} label={`${a.label}模型`} value={model}
-                                      options={[{ value: '', label: '默认模型' },
-                                        ...(savedModel && !a.models?.some(item => item.id === savedModel)
-                                          ? [{ value: savedModel, label: savedModel }] : []),
-                                        ...(a.models ?? []).map(m => ({ value: m.id, label: m.name }))]}
-                                      onChange={value => setLaModels(m => ({ ...m, [a.id]: value }))} />
-                                  )}
-                                  {a.supported && (
-                                    <button className="btn btn-sm" disabled={localAgentsLoading || busy || testing}
-                                      title={dsh ? '使用本机 CLI 登录态设置 DSH 主模型' : '使用本机 CLI 登录态设置 OpenClaw 主模型'}
-                                      onClick={() => void doEnableAgent(a.id, model)}
-                                    >{enabling === a.id ? '接入中…' : a.configured ? '应用模型' : '一键接入'}</button>
-                                  )}
-                                </span>
-                                <span className="la-hint">
-                                  {dsh && !localAgentsLoading && a.startupStatus === 'ready' && '本机启动检查通过。'}
-                                  {dsh && !localAgentsLoading && a.startupStatus === 'reapply' &&
+                    const dsh = harness === 'dsh'
+                    const shown = localAgents.filter(a => a.installed || (dsh && (a.configured || a.selected)))
+                    return (
+                      <details className="connection-local" open={localPrimary}>
+                        <summary><IconChevron size={16} />本机对话工具<span>{shown.length} 项</span></summary>
+                        <div className="la-head">
+                          本机工具状态
+                          <button type="button" className="btn btn-sm" disabled={localAgentsLoading || busy || testing}
+                            onClick={() => setLocalAgentsCheck(check => check + 1)}>重新检查</button>
+                        </div>
+                        {dsh && <div className="foot-note">接入前请先在本机工具登录。接入后发送一条消息，确认模型能正常回复。</div>}
+                        {localAgentsLoading && <div className="foot-note" role="status">正在检查本机工具…</div>}
+                        {localAgentsErr && <div className="foot-note" role="alert">本机工具检查失败。{dsh ? '请在网络与网关中检查本机服务。' : '请重新检查本机工具。'}</div>}
+                        {!localAgentsLoading && !localAgentsErr && !shown.length &&
+                            <div className="foot-note">未找到可用的本机工具。可接入 Claude Code 或 Gemini CLI，也可以添加在线服务商。</div>}
+                        {!localAgentsErr && shown.map((a) => {
+                          const savedModel = a.selectedModel || (dsh && a.configured ? a.models?.[0]?.id ?? '' : '')
+                          const model = laModels[a.id] ?? savedModel
+                          return (
+                            <div className="la-row" key={a.id}>
+                              <span className="la-name">{a.label}</span>
+                              <span className={`la-state ${a.configured ? 'ok' : a.supported ? 'todo' : 'na'}`}>
+                                {a.selected ? '当前主模型' : a.configured ? '已接入' : a.supported ? '可接入' : '暂不支持'}
+                              </span>
+                              <span className="la-act">
+                                {dsh && !a.supported && savedModel && <small>{savedModel}</small>}
+                                {a.supported && dsh && (
+                                  <input className="la-model" disabled={busy} aria-label={`${a.label}模型`}
+                                    placeholder="使用工具默认模型" value={model}
+                                    onChange={event => setLaModels(m => ({ ...m, [a.id]: event.target.value }))} />
+                                )}
+                                {a.supported && !dsh && ((a.models?.length ?? 0) > 0 || !!savedModel) && (
+                                  <SettingsSelect className="la-model" disabled={busy} label={`${a.label}模型`} value={model}
+                                    options={[{ value: '', label: '默认模型' },
+                                      ...(savedModel && !a.models?.some(item => item.id === savedModel)
+                                        ? [{ value: savedModel, label: savedModel }] : []),
+                                      ...(a.models ?? []).map(m => ({ value: m.id, label: m.name }))]}
+                                    onChange={value => setLaModels(m => ({ ...m, [a.id]: value }))} />
+                                )}
+                                {a.supported && (
+                                  <button className="btn btn-sm" disabled={localAgentsLoading || busy || testing}
+                                    title={dsh ? '将本机工具设为对话主模型' : '将本机工具设为 OpenClaw 主模型'}
+                                    onClick={() => void doEnableAgent(a.id, model)}
+                                  >{enabling === a.id ? '接入中…' : a.configured ? '应用模型' : '一键接入'}</button>
+                                )}
+                              </span>
+                              <span className="la-hint">
+                                {dsh && !localAgentsLoading && a.startupStatus === 'ready' && '本机启动检查通过。'}
+                                {dsh && !localAgentsLoading && a.startupStatus === 'reapply' &&
                                     '需要重新应用。当前安装与已保存的启动配置不一致，请应用模型后重新检查。'}
-                                  {dsh && !localAgentsLoading && a.startupStatus === 'unavailable' && '本机启动不可用。'}
-                                  {' '}{a.loginHint}
-                                </span>
-                              </div>
-                            )
-                          })}
-                          {localAgentNote && <div className="foot-note" role="status">{localAgentNote}</div>}
-                        </details>
-                      )
+                                {dsh && !localAgentsLoading && a.startupStatus === 'unavailable' && '本机启动不可用。'}
+                                {' '}{serviceMessage(a.loginHint, '')}
+                              </span>
+                            </div>
+                          )
+                        })}
+                        {localAgentNote && <div className="foot-note" role="status">{localAgentNote}</div>}
+                      </details>
+                    )
                   })()}
                 </>}
             </section>}
@@ -1181,9 +1207,9 @@ export default function SettingsPanel({ onClose, banner = '', installWarnings, i
                     <ul style={{ margin: 0, paddingInlineStart: 20 }}>
                       {warnings.map(({ label, detail, fix }, index) => (
                         <li key={`${index}:${label}`}>
-                          <span>{label}</span>
-                          {detail && <p>{detail}</p>}
-                          {fix && <p>处理建议：{fix}</p>}
+                          <span>{serviceMessage(label, '有工具尚未就绪')}</span>
+                          {detail && <p>{serviceMessage(detail, '请在下方重新检测安装状态')}</p>}
+                          {fix && <p>{serviceMessage(fix, '')}</p>}
                         </li>
                       ))}
                     </ul>
@@ -1191,13 +1217,13 @@ export default function SettingsPanel({ onClose, banner = '', installWarnings, i
                 )}
                 {installError && <p role="alert">{installError}</p>}
                 {paused && <aside className="panel" role="status" style={{ overflowWrap: 'anywhere' }}>
-                  <p>{paused.id} 的安装结果待核实，余下 {paused.remaining.length} 项已暂停。</p>
-                  <p>原任务 {paused.jobId}</p>
+                  <p>{toolName(paused.id)} 的安装结果待核实，余下 {paused.remaining.length} 项已暂停。</p>
+                  <details><summary>查看安装编号</summary>{paused.jobId}</details>
                   <button type="button" className="sm-btn" disabled={busyInstalling}
                     onClick={() => void runInstall([], paused)}>{busyInstalling ? '正在查回…' : '查回原安装任务'}</button>
                 </aside>}
                 {!paused && remaining.length > 0 && <aside className="panel" role="status">
-                  <p>已查回原安装任务，余下工具为 {remaining.join('、')}。</p>
+                  <p>已查回原安装任务，余下工具为 {remaining.map(toolName).join('、')}。</p>
                   <button type="button" className="sm-btn" disabled={busyInstalling || envLoading}
                     onClick={() => void runInstall(remaining.filter(id => tools.some(t =>
                       t.id === id && t.state !== 'ok' && t.state !== 'no_dir')))}>继续安装未就绪的工具</button>
@@ -1221,13 +1247,13 @@ export default function SettingsPanel({ onClose, banner = '', installWarnings, i
                 <div className="panel-top">
                   <span className={`pill ${proxyCfg?.proxy ? 'ok' : 'off'}`}><span className="dot" />
                     {proxyLoading ? '正在读取代理配置' : proxyCfg?.proxy ? '代理已配置' : proxyCfg ? '代理未配置' : '代理配置待读取'}</span>
-                  <span className="desc">用于 X 等外网访问；各入口保留已有代理与直连配置，微信固定出口独立生效</span>
+                  <span className="desc">用于访问外部服务，微信和已单独设置的服务仍使用各自的连接方式。</span>
                   <span className="spacer" />
                 </div>
                 <div className="board">
                   <div style={{ padding: 14 }}>
                     <label htmlFor="settings-proxy" className="field-label">
-                      网络代理（EASEL_PROXY）
+                      网络代理地址
                     </label>
                     <input
                       id="settings-proxy" className="sm-field"
@@ -1239,7 +1265,7 @@ export default function SettingsPanel({ onClose, banner = '', installWarnings, i
                     />
                     {proxyCfg?.source === 'env' && (
                       <div className="foot-note" style={{ marginTop: 8 }}>
-                        启动环境已固定 EASEL_PROXY 环境变量，此处只读；要修改请调整启动环境后重启。
+                        此地址由管理员设置，请联系管理员修改后重启。
                       </div>
                     )}
                     {proxyErr && <div className="env-error" style={{ marginTop: 8 }}>{proxyErr}</div>}
@@ -1277,30 +1303,31 @@ export default function SettingsPanel({ onClose, banner = '', installWarnings, i
                       ) : '当前没有可检查的本机代理地址。'}
                     </div>}
                     <div className="foot-note" style={{ marginTop: 10 }}>
-                      检查当前生效设置的本机 TCP 端口。模型与平台连通性须用各自入口核查。
+                      此处只检查本机代理。请分别测试模型连接和平台登录。
                     </div>
                     <div className="foot-note" style={{ marginTop: 10 }}>
-                      保存后立即生效（登录/发布等子进程每次启动都重新读取），无需重启服务。
+                      保存后，对新启动的登录和发布任务生效。
                       当前生效：{proxyCfg ? proxyCfg.proxy || '（未配置，回退系统代理）' : '（待确认）'}
                     </div>
                   </div>
                   {supportsProviders && !preview && <div className="settings-network-test">
                     <h3>服务连接检查</h3>
-                    <p className="foot-note">测试已保存的对话与转写服务。检查会请求相应服务商的接口。</p>
+                    <p className="foot-note">测试会向已保存的对话和转写服务商发送请求，可能产生费用。</p>
+                    {!!modelErr && <p role="alert">暂时无法读取服务配置。请先检查本机服务，再返回对话与写作重新读取。</p>}
                     <button type="button" className="sm-btn" onClick={() => void doSelftest('all')}
                       disabled={busy || testing || modelLoading || !!modelErr || !!dirtyChannels.length}>
-                      {testing && selftest?.channel === 'all' ? '测试中…' : '测试全部连接'}
+                      {testing && selftest?.channel === 'all' ? '测试中…' : '测试对话与转写连接'}
                     </button>
                     {dirtyChannels.length > 0 && <p className="foot-note">请先保存或放弃服务连接的修改</p>}
                     {selftest?.channel === 'all' && selftestNote && <p role="status">{selftestNote}</p>}
                   </div>}
                   <div style={{ padding: 14, borderTop: '1px solid var(--border)' }}>
-                    <h3>重启本机服务</h3>
+                    <h3>本机服务</h3>
                     <div className="foot-note" style={{ marginBottom: 10 }}>
-                      模型配置保存后未生效或网关异常时使用；重启通常需要数秒，页面恢复后会自动刷新。
+                      配置未生效或连接异常时可以重启。请先保存修改，服务恢复后页面会自动刷新。
                     </div>
                     <button className="btn btn-sm" disabled={restartBusy} onClick={() => void restartService()}>
-                      {restartBusy ? '重启中…' : '重启网关'}
+                      {restartBusy ? '重启中…' : '重启本机服务'}
                     </button>
                     {restartMsg && <div className="foot-note" style={{ marginTop: 8 }}>{restartMsg}</div>}
                   </div>
@@ -1310,9 +1337,9 @@ export default function SettingsPanel({ onClose, banner = '', installWarnings, i
           </div>
           {sec === 'model' && !modelErr && !runtimeError && !modelLoading && !preview && (chan !== 'chat' || supportsProviders) && showServiceActions &&
             <footer className="settings-save">
-              {actionNote && <p role={actionNote.includes('失败') ? 'alert' : 'status'}>{actionNote}</p>}
+              {actionNote && <p role={/失败|未收到|尚未确认/.test(actionNote) ? 'alert' : 'status'}>{actionNote}</p>}
               <div className="settings-save-actions">
-                {showChatCheck && <button type="button" className="sm-btn" disabled={busy || testing}
+                {showChatCheck && <button type="button" className="sm-btn sm-btn--ghost" disabled={busy || testing}
                   onClick={() => void checkChat()}>{checkingChat ? '读取中…' : '查回最新配置'}</button>}
                 {dirty && <button type="button" className="sm-btn sm-btn--ghost" disabled={busy}
                   onClick={() => {
@@ -1327,15 +1354,19 @@ export default function SettingsPanel({ onClose, banner = '', installWarnings, i
                     setModelLists({})
                     setOpenDd({})
                   }}>放弃修改</button>}
-                {hasSelftest && <button className="sm-btn" type="button" onClick={() => void doSelftest(chan)}
-                  disabled={busy || testing || dirty || !canSave}
+                {hasSelftest && canSave && <button className={dirty ? 'sm-btn' : 'sm-btn sm-btn--primary'}
+                  type="button" onClick={() => void doSelftest(chan)}
+                  disabled={busy || testing || dirty || !canSave || missingFields}
                   title={dirty ? '请先保存当前修改' : '对已保存的服务发起连接测试'}>
-                  {testing && selftest?.channel === chan ? '测试中…' : chan === 'chat' && localPrimary ? '测试 API 服务商' : '测试连接'}
+                  {testing && selftest?.channel === chan ? '测试中…' : chan === 'chat' && localPrimary ? '测试在线服务' : '测试连接'}
                 </button>}
-                <button className="sm-btn sm-btn--primary" type="button" onClick={() => void saveCurrent()}
-                  disabled={busy || testing || !canSave || (showChatCheck && (!chatRevision || (!!chatComparison && chatComparison.revision !== chatRevision)))}>
+                {dirty && <button className="sm-btn sm-btn--primary"
+                  type="button" onClick={() => void saveCurrent()}
+
+                  disabled={busy || testing || !canSave || missingFields || (showChatCheck && (!chatRevision || (!!chatComparison &&
+                    chatComparison.revision !== chatRevision)))}>
                   {saving && savedChannel === chan ? '保存中…' : '保存配置'}
-                </button>
+                </button>}
               </div>
             </footer>}
         </section>

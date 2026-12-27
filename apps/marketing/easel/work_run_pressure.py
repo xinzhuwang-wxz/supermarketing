@@ -14,7 +14,7 @@ def pressure(rows):
     """Annotate validated, priority-ordered rows. Queue ages are open waits, not latency."""
     buckets = defaultdict(list)
     for index, row in enumerate(rows):
-        row["human"] = row["status"] == "handoff" or row.get("human", False)
+        row["human"] = row["status"] in {"handoff", "needs_image"} or row.get("human", False)
         row["actionRequired"] = (row["status"] not in {"running", "queued", "claimed", "dispatching"}
                                  or row["kind"] == "work" and row["status"] == "queued")
         row["bucket"] = f'{row["mode"]}:{row["kind"]}:{resource(row)}'

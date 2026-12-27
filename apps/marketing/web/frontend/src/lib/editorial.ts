@@ -116,6 +116,16 @@ export async function createFromIdea(id: string, ideaRevision: number, destinati
   }
 }
 
+// Cross-tab invalidation carries no grant, draft text or preview.
+const revocationPrefix = 'sm_editorial_revoked:'
+export function onEditorialRevocation(listener: (variant: string) => void) {
+  const receive = (event: StorageEvent) => {
+    if (event.key?.startsWith(revocationPrefix) && event.newValue) listener(event.key.slice(revocationPrefix.length))
+  }
+  window.addEventListener('storage', receive)
+  return () => window.removeEventListener('storage', receive)
+}
+
 /** Endpoints for one platform version. Agent authority is managed separately from text edits. */
 export const editorial = {
   receipts: () => request<Receipt[]>('/api/ideas/manuscripts'),
@@ -125,7 +135,15 @@ export const editorial = {
     const path = edits(source, variant)
     if (command.action !== 'grant') return request<EditResult>(path, write(command))
     const { enabled, requestId, baseRevision } = command
-    return request<{ grantId: string }>(path + '/grant', write({ enabled, requestId, baseRevision }, 'PUT'))
+    return request<{ grantId: string }>(path + '/grant', write({ enabled, requestId, baseRevision }, 'PUT')).then(result => {
+      if (!enabled && !result.grantId) {
+        try {
+          localStorage.setItem(revocationPrefix + variant, requestId)
+          localStorage.removeItem(revocationPrefix + variant)
+        } catch { /* The server still checks the active grant on every operation. */ }
+      }
+      return result
+    })
   },
 }
 

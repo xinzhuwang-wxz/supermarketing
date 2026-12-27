@@ -1,8 +1,13 @@
-export type Delivery={work:string;status:string;reason:string;currentState?:string;woken?:boolean}
+export type Delivery={ work:string;status:string;reason:string;currentState?:string;woken?:boolean }
 export type Handoff={
-  semanticPass:boolean;usable:boolean;handoffPending?:boolean;simulation?:boolean;reason?:string;deliveries:Delivery[]
+  semanticPass:boolean
+  usable:boolean
+  handoffPending?:boolean
+  simulation?:boolean
+  reason?:string
+  deliveries:Delivery[]
 }
-export type Trace={shot:{shotId:string;action:string;campaignId:string};receipts:Handoff[]}
+export type Trace={ shot:{ shotId:string;action:string;campaignId:string };receipts:Handoff[] }
 
 export function handoffState(receipt:Handoff,work?:string) {
   const delivery=receipt.deliveries.find(d=>d.work===work)

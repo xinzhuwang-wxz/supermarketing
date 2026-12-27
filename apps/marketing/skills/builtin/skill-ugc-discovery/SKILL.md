@@ -15,3 +15,9 @@ layer: discover
 ## 复核
 
 核对去重样本、用途和授权范围。移除身份信息与超范围引用，保留待确认项。仅处理获准使用的材料，报告用匿名标识。外部检索、账号访问、外发和付费需另获授权。
+
+## 在本地核对样本
+
+用 `python skills/builtin/skill-ugc-discovery/scripts/local_review.py input.json` 输出内审文本。simulation 标明是否为虚构演练。samples 用匿名编号关联已脱敏原句，proposals 按相同编号填写 idea、evidenceNeeded、evidenceCheck。references 可填写匿名 label、不含参数的公开 HTTPS 页面 url 及所见画面 observation。
+
+确有许可时才按编号在 permissions 中填写原句 quote、原链接 url、subject（原句或素材）、范围 scope、核对依据 evidence 及 confirmed。只适用于已核对的用途。移除联系方式和私信内容。

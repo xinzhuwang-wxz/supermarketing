@@ -30,8 +30,8 @@ export default function ViewNotice({ title, failed, retry, close }: NoticeProps)
   </>
 
   return close ? <dialog className="view-notice" ref={dialog} aria-label={title}
-    onKeyDown={cycleDialogFocus} onCancel={event => { event.preventDefault(); close() }}
-    onClick={event => {
+    onKeyDown={cycleDialogFocus} onCancel={(event) => { event.preventDefault(); close() }}
+    onClick={(event) => {
       if (event.target !== event.currentTarget) return
       const box = event.currentTarget.getBoundingClientRect()
       if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) close()

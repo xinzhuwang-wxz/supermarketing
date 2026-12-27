@@ -9,12 +9,12 @@ import { IconRefresh, IconBookmark, IconCheck, IconChat } from './icons'
 import TrendSourcesDialog from './TrendSourcesDialog'
 import ContentPanel from './ContentPanel'
 import { useWorkspaceScope } from '../lib/workspaceScope'
-import { discoveryFilter, openSavedIdea } from './discovery'
+import { discoveryFilter, openSavedIdea, trendHeat, trendNote } from './discovery'
 import './Discovery.css'
 import './TrendsPage.css'
 
 interface TrendsPageProps {
-  onUseTopic: (title: string) => void   // 一键做成内容 → 跳 chat
+  onUseTopic: (title: string, note?: string) => void   // 一键做成内容 → 跳 chat
   onOpenEnvironment: (trigger: HTMLButtonElement) => void
 }
 
@@ -55,12 +55,39 @@ function RetryTrend({ retryAt, labels, loading, retry }: {
   </button>
 }
 
+function trendTime(stamp: string) {
+  const value = new Date(stamp)
+  if (!Number.isFinite(value.getTime())) return '时间待核对'
+  return value.toLocaleString('zh-CN', {
+    year: value.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined,
+    month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
+  })
+}
+
+function readableIssue(message: string | undefined, fallback: string) {
+  return message && /[一-龥]/.test(message) && !/Traceback|Error:|\.py:|\n\s*at /.test(message) ? message : fallback
+}
+
+const collectionHints: Record<string, string> = {
+  invalid_response: '无法识别返回的榜单，请核对来源设置。',
+  process_failed: '采集未完成，请检查来源设置和本机环境。',
+  start_failed: '无法启动采集，请检查本机环境。',
+  http_failed: '无法读取该来源，请核对地址、访问权限和网络。',
+  resource_limit: '本次采集超过可用资源，请减少同时更新的来源后重试。',
+  missing_environment: '缺少来源配置，请联系工作区管理员。',
+  douyin_cli_auth: '登录已过期，请重新授权后刷新。',
+  douyin_cli_config: '请先配置抖音采集工具。',
+  douyin_cli_missing: '无法启动抖音采集工具，请检查本机安装。',
+  douyin_cli_failed: '无法读取抖音榜单，请检查连接和账号权限。',
+}
+
 function collectionIssues(groups: TrendGroup[], sources: TrendSource[]) {
   const issues = new Map<string, { code: string; message: string; affected: TrendGroup[]; retryAt: number }>()
   for (const group of groups) {
     if (group.ok && !group.error) continue
     const code = group.error?.code ?? 'collector_failed'
-    const message = group.error?.message || '采集未完成，请检查数据源配置。'
+    const message = (Object.hasOwn(collectionHints, code) && collectionHints[code]) ||
+      readableIssue(group.error?.message, '来源暂不可用，请检查来源设置后重试。')
     const issue = issues.get(code) ?? { code, message, affected: [], retryAt: 0 }
     issue.affected.push(group)
     const refresh = sources.find(source => source.id === group.platform)?.refresh_seconds ?? 30
@@ -98,18 +125,19 @@ function TrendsPanel({ onUseTopic, onOpenEnvironment, scope = 'local' }: TrendsP
   const discoveryId = useRef(0)
   const initialized = useRef(false)
 
-  const run = async (group: TrendGroup, item: TrendItem) => {
+  const run = async (group: TrendGroup, item: TrendItem, index: number) => {
     const key = group.platform + ':' + item.id
     if (saving.current.has(key) || saved.has(key)) return
     saving.current.add(key)
     const update = (patch: typeof actions[string]) => setActions(prev => ({ ...prev, [key]: { ...prev[key], ...patch } }))
     update({ pending: true, error: '' })
     try {
-      const idea = await createIdea({ ...owner, title: item.title, source: group.label, status: 'pending' })
+      const idea = await createIdea({ ...owner, title: item.title, source: group.label,
+        note: trendNote(group, item, index, !!error), status: 'pending' })
       setSaved(prev => new Set(prev).add(key))
       update({ idea: idea.id })
     } catch (e) {
-      update({ error: e instanceof Error ? e.message : '未能确认结果，请在选题库核对' })
+      update({ error: readableIssue(e instanceof Error ? e.message : '', '未能确认结果，请先在选题库核对。') })
     } finally {
       update({ pending: false })
       saving.current.delete(key)
@@ -142,7 +170,7 @@ function TrendsPanel({ onUseTopic, onOpenEnvironment, scope = 'local' }: TrendsP
           setError('当前没有查看热点的权限。请在运行服务的电脑上核对访问权限，再刷新。')
           return
         }
-        setError(e instanceof Error ? e.message : '热点拉取失败，请稍后重试。')
+        setError(readableIssue(e instanceof Error ? e.message : '', '未能更新热点，请检查连接后刷新。'))
       })
       .finally(() => { if (requestId.current === id) setLoading(false) })
   }, [])
@@ -179,7 +207,7 @@ function TrendsPanel({ onUseTopic, onOpenEnvironment, scope = 'local' }: TrendsP
         setWarnings([])
         setError(e instanceof ApiError && [401, 403].includes(e.status)
           ? '当前没有查看数据源的权限。请在运行服务的电脑上核对访问权限，再刷新。'
-          : e instanceof Error ? e.message : '无法加载热点数据源。')
+          : readableIssue(e instanceof Error ? e.message : '', '无法加载热点来源，请检查连接后刷新。'))
       }
     })
   }, [])
@@ -213,14 +241,22 @@ function TrendsPanel({ onUseTopic, onOpenEnvironment, scope = 'local' }: TrendsP
     setError('')
   }
 
+  function sourceName(id: string, label: string) {
+    const siblings = sources.filter(row => row.label === label)
+    const index = siblings.findIndex(row => row.id === id)
+    return siblings.length > 1 && index >= 0 ? label + ' · 来源 ' + (index + 1) : label
+  }
+
   const matches = discoveryFilter(query)
   const issues = collectionIssues(groups, sources)
   const available = groups.filter(g => g.ok)
   const filtered = available.map(group => ({ ...group, rows: group.items.map((item, index) => ({ item, index }))
-    .filter(({ item }) => (!savedOnly||saved.has(group.platform+':'+item.id))&&matches(group.label, item.title, item.hot, item.url)) }))
+    .filter(({ item }) => (!savedOnly||saved.has(group.platform+':'+item.id))&&matches(group.label, item.title, trendHeat(item), item.url)) }))
   const ranked=filtered.filter(g=>g.rows.length||(!query?.trim()&&!savedOnly))
   const current=ranked.find(g=>g.platform===focusPlatform)||ranked[0]
   const shown=compare?ranked:ranked.filter(g=>g===current)
+  const counts = ranked.reduce((n, group) => n + group.rows.length, 0)
+  const total = available.reduce((n, group) => n + group.items.length, 0)
   const noMatches = !loading && (!!query?.trim()||savedOnly) && groups.some(g => g.items.length) && !filtered.some(g => g.rows.length)
   return (
     <div className="page-scroll trends-page discovery-page" aria-busy={loading}>
@@ -242,14 +278,16 @@ function TrendsPanel({ onUseTopic, onOpenEnvironment, scope = 'local' }: TrendsP
         <div className="trend-platforms trend-source-controls" role="group" aria-label="选择热点数据源">
           {sources.map(p => (
             <button key={p.id} className={`chip ${selected.includes(p.id) ? 'active' : ''}`}
-              disabled={!ready || restricted} aria-pressed={selected.includes(p.id)} onClick={() => toggle(p.id)}>{p.label}</button>
+              disabled={!ready || restricted} aria-pressed={selected.includes(p.id)} onClick={() => toggle(p.id)}>
+              {sourceName(p.id, p.label)}</button>
           ))}
         </div>
         {available.some(g => g.items.length) && <input type="search" className="sm-field" aria-label="搜索热点" placeholder="搜索热点或来源"
           value={query} onChange={e => setQuery(e.target.value)} />}
       </div>
       {error && <div className="notice-error" role="alert">{error}</div>}
-      {[...new Set(warnings)].map(warning => <div className="notice-error" role="status" key={warning}>{warning}</div>)}
+      {[...new Set(warnings)].map(warning => <div className="notice-error" role="status" key={warning}>
+        {readableIssue(warning, '部分来源暂不可用，请打开数据源检查设置。')}</div>)}
       {!ready && !error && <div className="trend-platforms" role="status">正在加载数据源…</div>}
       {ready && !sources.length && <div className="discovery-empty">尚未启用数据源
         <button className="sm-btn" onClick={() => setManagerOpen(true)}>添加或启用数据源</button>
@@ -267,7 +305,7 @@ function TrendsPanel({ onUseTopic, onOpenEnvironment, scope = 'local' }: TrendsP
             <h2>{isolation ? '本机采集受限' : busy ? '正在采集' : '热点更新失败'}</h2>
 
             <p>{isolation
-              ? '先在「数据源」核对启用的来源，再检查本机环境。若仍受限，请管理员确认服务能否启动采集进程并监测资源用量。'
+              ? '请先核对已启用的来源，再检查本机环境。若问题持续，请联系工作区管理员。'
               : busy ? '正在等待采集结果，页面会自动更新。' : message}</p>
           </div>
           {!busy && <div className="sm-actions">
@@ -283,60 +321,69 @@ function TrendsPanel({ onUseTopic, onOpenEnvironment, scope = 'local' }: TrendsP
           <button aria-pressed={!compare} onClick={()=>setCompare(false)}>按来源浏览</button>
           <button aria-pressed={!!compare} onClick={()=>setCompare(true)}>并排对比</button>
         </nav>
-        <span>{available.length} 个来源 · {filtered.reduce((n,g)=>n+g.rows.length,0)} 条热点</span>
+        <span role="status">{ranked.length} 个来源 · {counts === total ? counts + ' 条热点' : '匹配 ' + counts + ' / ' + total + ' 条'}</span>
         <button className="sm-btn" aria-pressed={!!savedOnly} onClick={()=>setSavedOnly(!savedOnly)}>本次已收藏</button>
       </div>}
       {noMatches && <div className="discovery-empty" role="status">{savedOnly?'没有匹配的本次收藏':'没有匹配的热点'}
         <button className="sm-btn" onClick={() => {setQuery('');setSavedOnly(false)}}>清除搜索</button></div>}
-      <div className="trend-workspace" data-index={!compare&&ranked.length>1}>
+      <div className="trend-workspace" data-compare={compare} data-index={!compare&&ranked.length>1}>
         {!compare&&ranked.length>1&&<nav className="trend-index" aria-label="查看已选来源">
           {ranked.map(g=><button key={g.platform} className="trend-switch" aria-current={g===current?'page':undefined} onClick={()=>setFocusPlatform(g.platform)}>
-            <span>{g.label}</span><small>{g.rows.length}</small>
-            <small>{g.stale?'历史快照':g.fetched_at?new Date(g.fetched_at).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}):'时间待核'}</small>
+            <span>{sourceName(g.platform, g.label)}</span><small>{g.rows.length}</small>
+            <small>{g.stale?'上次结果':g.fetched_at?
+              new Date(g.fetched_at).toLocaleTimeString('zh-CN',{ hour:'2-digit',minute:'2-digit' }):'时间待核'}</small>
           </button>)}
         </nav>}
-      <div className="trend-grid">
-        {shown.map(g => (
-          <ContentPanel key={g.platform} className="trend-col" label={`${g.label}热点列表`} header={
-            <div className="trend-col-head">
-              <span className="trend-source-label" title={g.label}>{g.label}</span>
-              {g.rows.length > 0 && <span className="trend-count">{g.rows.length} 条</span>}
-            </div>}>
-            <div className="trend-source-status">
-              <span>{g.stale || g.error || error ? '上次可用快照' : '采集结果'}
-                {g.fetched_at && ` · ${new Date(g.fetched_at).toLocaleString('zh-CN')}`}</span>
-            </div>
-            {g.items.length === 0 && !loading && <div className="trend-empty">
-              {g.stale || g.error || error ? '上次采集时没有热点' : '暂无热点'}</div>}
-            {g.rows.map(({ item: it, index: i }) => {
-              const key = g.platform + ':' + it.id
-              const state = actions?.[key]
-              return <div key={it.id} className="trend-item" aria-busy={state?.pending}>
-                <span className={`trend-rank ${i < 3 ? 'top' : ''}`}>{i + 1}</span>
-                <div className="trend-main">
-                  <a className="trend-title" href={it.url || undefined} target="_blank" rel="noreferrer"
-                    title={it.title}>{it.title}</a>
-                  {it.hot && <span className="trend-hot">{it.hot}</span>}
-                  {state?.error && <span className="trend-action-error" role="alert">{state.error}</span>}
-                  {state?.idea && <button className="sm-btn sm-btn--ghost" onClick={() => openSavedIdea(state.idea!)}>打开已收藏选题</button>}
-                </div>
-                <div className="trend-item-actions">
-                  <button className="trend-save" title={saved.has(key) ? '已收藏到选题库' : '收藏到选题库'}
-                    aria-label={`${saved.has(key) ? '已收藏' : '收藏选题'}：${it.title}`}
-                    disabled={state?.pending || saved.has(key)} onClick={() => run(g, it)}>
-                    {saved.has(key) ? <IconCheck size={16} /> : <IconBookmark size={16} />}
-                  </button>
-                  <SourceReference source={sources.find(source=>source.id===g.platform)?.type==='rss'?'rss':'trend'}
-                    producer={g.platform} objectId={it.id} snapshot={g.fetched_at || undefined}
-                    disabled={!!g.stale || !!g.error || !g.fetched_at || loading || !!error} label="登记" title={it.title}/>
-                  <button className="trend-use" title="做成内容" aria-label={`做成内容：${it.title}`}
-                    onClick={() => onUseTopic(it.title)}><IconChat size={16} /></button>
-                </div>
+        <div className="trend-grid">
+          {shown.map(g => (
+            <ContentPanel key={g.platform} className="trend-col" label={`${g.label}热点列表`} header={
+              <div className="trend-col-head">
+                <span className="trend-source-label" title={g.label}>{sourceName(g.platform, g.label)}</span>
+                <span className="trend-count">{g.rows.length} 条</span>
+              </div>}>
+              <div className="trend-source-status">
+                <span>{g.stale || g.error || error ? '上次可用记录' : '更新于'}
+                  {g.fetched_at && ` · ${trendTime(g.fetched_at)}`}</span>
               </div>
-            })}
-          </ContentPanel>
-        ))}
-      </div>
+              {g.items.length === 0 && !loading && <div className="trend-empty">
+                {g.stale || g.error || error ? '上次采集时没有热点' : '暂无热点'}</div>}
+              {g.rows.map(({ item: it, index: i }) => {
+                const key = g.platform + ':' + it.id
+                const state = actions?.[key]
+                const heat = trendHeat(it)
+                return <div key={it.id} className="trend-item" aria-busy={state?.pending}>
+                  <span className={`trend-rank ${i < 3 ? 'top' : ''}`}>{i + 1}</span>
+                  <div className="trend-main">
+                    <a className="trend-title" href={it.url || undefined} target="_blank" rel="noreferrer"
+                      title={it.title}>{it.title}</a>
+                    <div className="trend-facts">
+                      {heat && <span className="trend-hot">{heat}</span>}
+                      {it.published_at && <span>发布于 {trendTime(it.published_at)}</span>}
+                      {!it.url && <span>暂无原链</span>}
+                    </div>
+                    {state?.error && <span className="trend-action-error" role="alert">{state.error}</span>}
+                    {state?.idea && <button className="sm-btn sm-btn--ghost" onClick={() => openSavedIdea(state.idea!)}>打开已收藏选题</button>}
+                  </div>
+                  <div className="trend-item-actions">
+                    <button className="trend-save" title={saved.has(key) ? '已收藏到选题库' : '收藏到选题库'}
+                      aria-label={`${saved.has(key) ? '已收藏' : '收藏选题'}：${it.title}`}
+                      disabled={state?.pending || saved.has(key)} onClick={() => run(g, it, i)}>
+                      {saved.has(key) ? <IconCheck size={15} /> : <IconBookmark size={15} />}
+                      {state?.pending ? '保存中' : saved.has(key) ? '已收藏' : '收藏'}
+                    </button>
+                    <SourceReference source={sources.find(source=>source.id===g.platform)?.type==='rss'?'rss':'trend'}
+                      producer={g.platform} objectId={it.id} snapshot={g.fetched_at || undefined}
+                      disabled={!!g.stale || !!g.error || !g.fetched_at || loading || !!error} label="登记信号" title={it.title}/>
+                    <button className="trend-use" title="做成内容" aria-label={`做成内容：${it.title}`}
+                      onClick={() => onUseTopic(it.title, trendNote(g, it, i, !!error))}>
+                      <IconChat size={15} />创作
+                    </button>
+                  </div>
+                </div>
+              })}
+            </ContentPanel>
+          ))}
+        </div>
       </div>
       {managerOpen && <TrendSourcesDialog onClose={() => setManagerOpen(false)} onChanged={(addedId) => {
         refresh(addedId)

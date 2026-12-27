@@ -1,3 +1,4 @@
+import { finishLeadNavigation, leadTarget } from '../lib/leadReturn'
 import SourceReference from './SourceReference'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError, request as apiRequest } from '../lib/api'
@@ -49,7 +50,7 @@ interface Route { choice: Collector; pinned: Collector | null; confirmed: boolea
 function collectorName(collector: Collector) {
   if (collector.role === 'legacy') return '本地工作区登录'
   if (collector.role === 'blocked') return collector.reason || '未配置可用采集账号'
-  return `${collector.displayName} · 第 ${collector.generation} 代 · ${collector.role === 'collect' ? '仅采集' : '采集与经营'}`
+  return `${collector.displayName} · ${collector.role === 'collect' ? '仅采集' : '采集与经营'}`
 }
 
 function CollectorInfo({ route, platform }: { route: Route; platform: Platform }) {
@@ -127,13 +128,15 @@ const loginLabel: Record<LoginStatus, string> = {
   saved: '已保存，检查时确认是否有效',
   failed: '窗口未能完成登录保存',
 }
-const time = (value: number | null) => (value == null ? '—' : new Date(value * 1000).toLocaleString('zh-CN'))
+const time = (value: number | null) => (value == null ? '—' : new Date(value * 1000).toLocaleString('zh-CN', {
+  year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
+}))
 function problem(error: unknown, fallback = '无法连接雷达服务。请检查工作台连接，恢复后刷新列表。') {
   if (error instanceof ApiError && [401, 403].includes(error.status)) {
     return '当前没有操作权限。请核对工作区授权，并在运行服务的电脑上操作。'
   }
   const message = error instanceof Error ? error.message : ''
-  return !message || /failed to fetch|networkerror|load failed|network request failed|请求失败（5/i.test(message)
+  return !/[一-龥]/.test(message) || /Traceback|Error:|failed to fetch|networkerror|load failed|请求失败（5/i.test(message)
     ? fallback : message
 }
 function confirmPaid(scope: Overview, description: string, recurring: boolean, rules: Rules | Overview = scope) {
@@ -164,11 +167,11 @@ function usePlatformLogin(active: boolean) {
   const [statusError, setStatusError] = useState('')
   const loadLogins = useCallback(() => {
     const id = ++loginSequence.current
-    void request<Record<Platform, LoginStatus>>('/login').then(rows => {
+    void request<Record<Platform, LoginStatus>>('/login').then((rows) => {
       if (id !== loginSequence.current) return
       setStatusError('')
       setLogins(rows)
-    }).catch(e => {
+    }).catch((e) => {
       if (id !== loginSequence.current) return
       setStatusError(problem(e, '未能读取登录状态。请检查工作台连接，恢复后会自动更新。'))
       setLogins(null)
@@ -307,7 +310,7 @@ function ScopedSettings({ onDirty, onBusy }: SettingsProps) {
         setSources(available)
         setOverview(scope)
       })
-      .catch(e => { if (active) setNote(problem(e, '雷达设置读取失败。请检查工作台连接后重新读取。')) })
+      .catch((e) => { if (active) setNote(problem(e, '雷达设置读取失败。请检查工作台连接后重新读取。')) })
     return () => { active = false }
   }, [request, revision])
   const showLogins = rules?.source_mode === 'auto' || rules?.source_mode === 'login' || rules?.source_mode === 'public'
@@ -429,19 +432,19 @@ function ScopedSettings({ onDirty, onBusy }: SettingsProps) {
               <p>作品日期范围只适用于作者。单独绑定的抖音作品按评论日期筛选。</p>
             </div>
             <div className="lr-windows">
-            {numbers.map(([key, label, max]) => (
-              <label key={key}>
-                {label}
-                <input
-                  type="number"
-                  required
-                  min={1}
-                  max={max}
-                  value={rules[key]}
-                  onChange={e => field(key, Number(e.target.value))}
-                />
-              </label>
-            ))}
+              {numbers.map(([key, label, max]) => (
+                <label key={key}>
+                  {label}
+                  <input
+                    type="number"
+                    required
+                    min={1}
+                    max={max}
+                    value={rules[key]}
+                    onChange={e => field(key, Number(e.target.value))}
+                  />
+                </label>
+              ))}
             </div>
             <label>
               <span>
@@ -495,7 +498,7 @@ function ScopedSettings({ onDirty, onBusy }: SettingsProps) {
             </details>
             {showLogins && overview?.collectors && <div className="lr-route-list">
               <h3>登录采集来源</h3>
-              {platforms.map(platform => {
+              {platforms.map((platform) => {
                 const route = overview.collectors?.[platform]
                 return route && <CollectorInfo key={platform} platform={platform} route={route} />
               })}
@@ -575,10 +578,17 @@ function BindDialog({ initial, overview, disabled, busy, onClose, onBind }: Bind
     if (disabled || !url.trim()) return
     setNote('')
     if (await onBind(kind, url.trim(), label.trim(), setNote)) onClose()
+    else input.current?.focus()
   }
   return (
     <dialog ref={dialog} aria-labelledby="lr-add-heading" className="lr-add-dialog"
-      onKeyDown={cycleDialogFocus} onCancel={event => { event.preventDefault(); close() }}>
+      onClick={(event) => {
+        const rect = event.currentTarget.getBoundingClientRect()
+        if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) {
+          if (event.target === event.currentTarget) close()
+        }
+      }}
+      onKeyDown={cycleDialogFocus} onCancel={(event) => { event.preventDefault(); close() }}>
       <header>
         <h2 id="lr-add-heading">添加监控</h2>
         <button type="button" className="sm-btn sm-btn--ghost" disabled={busy} onClick={close}>取消</button>
@@ -634,7 +644,7 @@ function TargetPanel({ kind, targets, search, disabled, rulesConfigured, sourceM
     <section id={'lr-target-' + kind} tabIndex={-1} className="lr-target-panel" aria-label={isWork ? '监控笔记' : '监控账号'}>
       <header className="lr-panel-heading">
         <h2>{isWork ? '单篇作品' : '作者账号'}</h2>
-        <span className="lr-chip">{targets.length + (isWork ? ' 篇' : ' 个')}</span>
+        <span className="lr-chip">{visibleTargets.length + (isWork ? ' 篇' : ' 个')}</span>
       </header>
       <div className="lr-target-list" aria-label={'已绑定' + category}>
         {!!targets.length && !visibleTargets.length && <p className="lr-empty">没有匹配的{category}</p>}
@@ -661,7 +671,7 @@ function TargetPanel({ kind, targets, search, disabled, rulesConfigured, sourceM
               <p>{isWork ? '平台暂未开放此作品的免登读取。' : (
                 sourceMode === 'snapshot' ? '请核对团队提供的评论文件和授权范围。'
                   : sourceMode === 'justoneapi' ? '请核对付费来源的授权与额度，再手动检查。'
-                  : '请在雷达设置中核对' + platformLabel[target.platform] + '登录状态和作者主页链接。'
+                    : '请在雷达设置中核对' + platformLabel[target.platform] + '登录状态和作者主页链接。'
               )}</p>
             )}
             {target.status === 'failure' && (
@@ -759,7 +769,9 @@ export default function LeadRadar({ onSettings }: { onSettings: () => void }) {
   const [data, setData] = useState<Overview | null>(null)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
-  const [tab, setTab] = useState<'accounts' | 'leads'>('accounts')
+  const [returnTarget, setReturnTarget] = useState(() => leadTarget(scope))
+  useEffect(() => { finishLeadNavigation() }, [])
+  const [tab, setTab] = useState<'accounts' | 'leads'>(returnTarget ? 'leads' : 'accounts')
   const [adding, setAdding] = useState<TargetKind | null>(null)
   const addTrigger = useRef<HTMLButtonElement | null>(null)
   const beginAdd = (kind: TargetKind, button: HTMLButtonElement) => {
@@ -782,8 +794,8 @@ export default function LeadRadar({ onSettings }: { onSettings: () => void }) {
   const selectPerson=(key:string)=>{
     setPerson(key)
     requestAnimationFrame(()=>{
-      leadReader.current?.focus({preventScroll:true})
-      leadReader.current?.scrollIntoView({block:'nearest'})
+      leadReader.current?.focus({ preventScroll:true })
+      leadReader.current?.scrollIntoView({ block:'nearest' })
     })
   }
   const [loadError, setLoadError] = useState('')
@@ -871,12 +883,19 @@ export default function LeadRadar({ onSettings }: { onSettings: () => void }) {
     if (group) group.push(lead)
     else groups.set(key, [lead])
   }
+  const matched = Array.from(groups.values()).reduce((total, items) => total + items.length, 0)
+  const returnToPeople = () => {
+    setPerson('')
+    requestAnimationFrame(() => leadIndex.current?.querySelector<HTMLButtonElement>('[aria-current]')?.focus())
+  }
+  const origin = returnTarget && !loadError && returnTarget.scope === scope
+    ? leads.find(row => row.uid === returnTarget.uid) : undefined
   const selectedPerson=groups.has(person)?person:Array.from(groups.keys())[0]
   const selectedGroup=selectedPerson&&groups.get(selectedPerson)
   const inspected=selectedGroup?[ [selectedPerson,selectedGroup] as const ]:[]
   const needsCheck=(a:Account)=>a.enabled&&['blocked','partial','failure'].includes(a.status)
   const filteredTargets=(data?.accounts||[]).filter(t=>targetState==='all'||(targetState==='issues'?needsCheck(t):
-      targetState==='paused'?!t.enabled:t.enabled))
+    targetState==='paused'?!t.enabled:t.enabled))
   return (
     <div className="page-scroll radar discovery-page">
       <div className="page-head">
@@ -891,7 +910,7 @@ export default function LeadRadar({ onSettings }: { onSettings: () => void }) {
       </div>
       <p className="lr-owner">{scope === 'local'
         ? '本地工作区 · 监控和线索共享'
-        : scope.endsWith('_0') ? '仅当前经营账号可见' : '当前经营账号专用 · 第 ' + scope.split('_').at(-1) + ' 代绑定'}</p>
+        : '仅当前经营账号可见'}</p>
       <div className="discovery-controls">
         <div className="discovery-segments" role="group" aria-label="雷达视图">
           <button aria-pressed={tab === 'accounts'} onClick={() => setTab('accounts')}>监控对象
@@ -944,7 +963,7 @@ export default function LeadRadar({ onSettings }: { onSettings: () => void }) {
             )}
           </div>
           {data.collectors && ['auto', 'public', 'login'].includes(data.source_mode) &&
-            (['xiaohongshu', 'douyin'] as const).map(platform => {
+            (['xiaohongshu', 'douyin'] as const).map((platform) => {
               const route = data.collectors?.[platform]
               if (!route || !data.accounts.some(row => row.kind !== 'work' && row.platform === platform)) return null
               return <CollectorInfo key={platform} platform={platform} route={route} />
@@ -1004,20 +1023,42 @@ export default function LeadRadar({ onSettings }: { onSettings: () => void }) {
           if (added) { setTargetState('all');setTargetSearch(''); setTab('accounts') }
           return added
         }} />}
-      {data && tab === 'leads' && (
+      {returnTarget && tab === 'leads' && <section className="lr-origin" aria-label="登记时的评论">
+        <div className="sm-actions">
+          <button type="button" className="sm-btn" onClick={() => setReturnTarget(undefined)}>查看全部线索</button>
+          {returnTarget.scope === scope && <a href={'#/ideas/signal/' + returnTarget.signal}>返回选题线索</a>}
+        </div>
+        {origin ? <article className="lr-lead">
+          <header className="lr-lead-head">
+            <strong>{origin.author || '未显示用户名'}</strong>
+            <small>{platformLabel[origin.platform]}{origin.source === 'synthetic' ? ' · 演练' : ''}</small>
+          </header>
+          <LeadComment lead={origin} account={accountNames.get(origin.platform + '/' + origin.account) || ''}
+            isNew={isNew(origin)} disabled={disabled} onDismiss={() => void act('/leads/' + origin.uid, 'DELETE')} />
+        </article> : (data || loadError) && <p role="status">
+          当前无法核对原评论。可能已移除、权限发生变化，或本标签页未保留来源位置。请返回线索核对。
+        </p>}
+      </section>}
+      {data && !returnTarget && tab === 'leads' && (
         <section>
           {leads.length > 0 && <>
             <div className="lr-filters">
               <input type="search" className="sm-field field" aria-label="搜索线索" placeholder="搜索评论、作者或作品"
-                value={search} onChange={event => {setPerson('');setSearch(event.target.value)}} />
-              <select className="sm-field field" aria-label="线索平台" value={platform} onChange={event => {setPerson('');setPlatform(event.target.value)}}>
+                value={search} onChange={(event) => {setPerson('');setSearch(event.target.value)}} />
+              <select className="sm-field field" aria-label="线索平台" value={platform} onChange={(event) => {setPerson('');setPlatform(event.target.value)}}>
                 <option value="">全部平台</option>
                 {Object.entries(platformLabel).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
               </select>
               <button type="button" className="sm-btn" aria-pressed={recentOnly} onClick={() => {setPerson('');setRecentOnly(value => !value)}}>近 24 小时</button>
             </div>
+            {groups.size > 0 && <div className="lr-result-line" role="status">
+              <span>共 {matched} 条评论 · {groups.size} 位评论者</span>
+              {(term || platform || recentOnly) && <button type="button" className="sm-btn sm-btn--ghost"
+                onClick={() => { setPerson(''); setSearch(''); setPlatform(''); setRecentOnly(false) }}>清除筛选</button>}
+            </div>}
             {!groups.size && <p role="status">没有符合条件的线索。
-              <button type="button" className="sm-btn" onClick={() => { setSearch(''); setPlatform(''); setRecentOnly(false) }}>清除筛选</button>
+              <button type="button" className="sm-btn"
+                onClick={() => { setPerson(''); setSearch(''); setPlatform(''); setRecentOnly(false) }}>清除筛选</button>
             </p>}
           </>}
           {!leads.length && (
@@ -1028,52 +1069,54 @@ export default function LeadRadar({ onSettings }: { onSettings: () => void }) {
           )}
           {selectedGroup&&<div className="lead-inbox" data-person={person===selectedPerson}>
             <nav ref={leadIndex} aria-label="评论者列表">
-              <h2>评论者 · {groups.size}</h2>
+              <h2>评论者列表</h2>
               {Array.from(groups.entries(),([key,entries])=>{
                 const first=entries[0]
                 return <button key={key} type="button" aria-current={key===selectedPerson?'true':undefined}
-                    className="lead-index-row" onClick={()=>selectPerson(key)}>
-                  <span>{first.author||'未显示用户名'}</span><small>{entries.length} 条</small>
+                  className="lead-index-row" onClick={()=>selectPerson(key)}>
+                  <span>{first.author || '未显示用户名'}{first.source === 'synthetic' && ' · 演练'}</span>
+                  <small>{entries.length} 条</small>
                   <span className="lead-excerpt">{first.text}</span>
                   <small>{platformLabel[first.platform]} · {time(first.published)}</small>
                 </button>
               })}
             </nav>
-            <section tabIndex={-1} className="lead-reader" ref={leadReader} aria-label="评论详情">
-              <button className="sm-btn lead-back" onClick={()=>{
-                setPerson('');requestAnimationFrame(()=>leadIndex.current?.querySelector<HTMLButtonElement>('[aria-current]')?.focus())
-              }}>返回评论者列表</button>
-          {inspected.map(([key, items]) => {
-            const [latest, ...earlier] = items
-            const name = (lead: Lead) => accountNames.get(lead.platform + '/' + lead.account) ?? ''
-            const profile = items.find(lead => lead.profile)?.profile
-            return (
-              <article className={'lr-row lr-lead' + (isNew(latest) ? ' lr-lead-new' : '')} key={key}>
-                <header className="lr-lead-head">
-                  <div>
-                    <strong>{latest.author}</strong>{' '}
-                    <small>{platformLabel[latest.platform]}{latest.source === 'synthetic' ? ' · 演练' : ''}</small>
-                  </div>
-                  {profile && latest.source!=='synthetic' ? (
-                    <a href={profile} rel="noopener noreferrer" target="_blank">评论者主页 ↗</a>
-                  ) : (
-                    <small>主页暂不可用</small>
-                  )}
-                </header>
-                <LeadComment lead={latest} account={name(latest)} isNew={isNew(latest)} disabled={disabled}
-                  onDismiss={() => void act('/leads/' + latest.uid, 'DELETE')} />
-                {earlier.length > 0 && (
-                  <details>
-                    <summary>{'查看此人的另外 ' + earlier.length + ' 条评论'}</summary>
-                    {earlier.map(lead => (
-                      <LeadComment key={lead.uid} lead={lead} account={name(lead)} isNew={isNew(lead)} disabled={disabled}
-                        onDismiss={() => void act('/leads/' + lead.uid, 'DELETE')} />
-                    ))}
-                  </details>
-                )}
-              </article>
-            )
-          })}
+            <section tabIndex={-1} className="lead-reader" ref={leadReader} aria-label="评论详情"
+              onKeyDown={(event) => {
+                if (event.key === 'Escape' && person && !event.defaultPrevented) returnToPeople()
+              }}>
+              <button className="sm-btn lead-back" onClick={returnToPeople}>返回评论者列表</button>
+              {inspected.map(([key, items]) => {
+                const [latest, ...earlier] = items
+                const name = (lead: Lead) => accountNames.get(lead.platform + '/' + lead.account) ?? ''
+                const profile = items.find(lead => lead.profile)?.profile
+                return (
+                  <article className={'lr-row lr-lead' + (isNew(latest) ? ' lr-lead-new' : '')} key={key}>
+                    <header className="lr-lead-head">
+                      <div>
+                        <strong>{latest.author || '未显示用户名'}</strong>{' '}
+                        <small>{platformLabel[latest.platform]}{latest.source === 'synthetic' ? ' · 演练' : ''}</small>
+                      </div>
+                      {profile && latest.source!=='synthetic' ? (
+                        <a href={profile} rel="noopener noreferrer" target="_blank">评论者主页 ↗</a>
+                      ) : (
+                        <small>主页暂不可用</small>
+                      )}
+                    </header>
+                    <LeadComment lead={latest} account={name(latest)} isNew={isNew(latest)} disabled={disabled}
+                      onDismiss={() => void act('/leads/' + latest.uid, 'DELETE')} />
+                    {earlier.length > 0 && (
+                      <details>
+                        <summary>{'查看此人的另外 ' + earlier.length + ' 条评论'}</summary>
+                        {earlier.map(lead => (
+                          <LeadComment key={lead.uid} lead={lead} account={name(lead)} isNew={isNew(lead)} disabled={disabled}
+                            onDismiss={() => void act('/leads/' + lead.uid, 'DELETE')} />
+                        ))}
+                      </details>
+                    )}
+                  </article>
+                )
+              })}
             </section>
           </div>}
           {!term && !platform && !recentOnly && <LeadCleanup disabled={disabled} onChanged={load} />}
@@ -1105,9 +1148,9 @@ function LeadComment({ lead, account, isNew, disabled, onDismiss }: {
         )}
       </div>
       <div className="lr-comment-footer">
-        <small>{lead.reason}</small>
+        <small>{lead.reason && '命中原因 · ' + lead.reason}</small>
         <SourceReference source="radar" objectId={lead.uid} disabled={disabled}/>
-        <button className="sm-btn" disabled={disabled} onClick={() => {
+        <button className="sm-btn sm-btn--ghost" disabled={disabled} onClick={() => {
           if (window.confirm('移除「' + lead.author + '」的线索「' + lead.text.slice(0, 48) + '」？')) onDismiss()
         }}>移除线索</button>
       </div>

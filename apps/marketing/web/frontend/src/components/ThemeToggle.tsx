@@ -1,62 +1,62 @@
 // Modified by SuperMarketing contributors. See NOTICE for changes and upstream terms.
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react'
 
-type Theme = 'light' | 'dark';
+type Theme = 'light' | 'dark'
 // Keep this key in sync with the pre-paint script in index.html.
-const THEME_KEY = 'easel_theme';
-const DARK_QUERY = '(prefers-color-scheme: dark)';
+const THEME_KEY = 'easel_theme'
+const DARK_QUERY = '(prefers-color-scheme: dark)'
 
 function readPreference(): Theme | null {
   try {
-    const stored = localStorage.getItem(THEME_KEY);
-    return stored === 'light' || stored === 'dark' ? stored : null;
+    const stored = localStorage.getItem(THEME_KEY)
+    return stored === 'light' || stored === 'dark' ? stored : null
   } catch {
-    return null;
+    return null
   }
 }
 
 export default function ThemeToggle() {
-  const [preference, setPreference] = useState(readPreference);
-  const [systemDark, setSystemDark] = useState(() => window.matchMedia(DARK_QUERY).matches);
-  const theme = preference ?? (systemDark ? 'dark' : 'light');
-  const dark = theme === 'dark';
+  const [preference, setPreference] = useState(readPreference)
+  const [systemDark, setSystemDark] = useState(() => window.matchMedia(DARK_QUERY).matches)
+  const theme = preference ?? (systemDark ? 'dark' : 'light')
+  const dark = theme === 'dark'
 
   useLayoutEffect(() => {
-    const root = document.documentElement;
-    if (root.dataset.theme === theme) return;
+    const root = document.documentElement
+    if (root.dataset.theme === theme) return
     // A theme is a single palette change. Avoid interpolating the old fill under the new ink.
-    root.dataset.switchingTheme = '';
-    root.dataset.theme = theme;
-    root.style.colorScheme = theme;
+    root.dataset.switchingTheme = ''
+    root.dataset.theme = theme
+    root.style.colorScheme = theme
     let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => { delete root.dataset.switchingTheme; });
-    });
+      frame = requestAnimationFrame(() => { delete root.dataset.switchingTheme })
+    })
     return () => {
-      cancelAnimationFrame(frame);
-      delete root.dataset.switchingTheme;
-    };
-  }, [theme]);
+      cancelAnimationFrame(frame)
+      delete root.dataset.switchingTheme
+    }
+  }, [theme])
 
   useEffect(() => {
-    const media = window.matchMedia(DARK_QUERY);
-    const onSystemChange = () => setSystemDark(media.matches);
+    const media = window.matchMedia(DARK_QUERY)
+    const onSystemChange = () => setSystemDark(media.matches)
     const onStorage = (event: StorageEvent) => {
-      if (event.key === THEME_KEY || event.key === null) setPreference(readPreference());
-    };
-    onSystemChange();
-    media.addEventListener('change', onSystemChange);
-    window.addEventListener('storage', onStorage);
+      if (event.key === THEME_KEY || event.key === null) setPreference(readPreference())
+    }
+    onSystemChange()
+    media.addEventListener('change', onSystemChange)
+    window.addEventListener('storage', onStorage)
     return () => {
-      media.removeEventListener('change', onSystemChange);
-      window.removeEventListener('storage', onStorage);
-    };
-  }, []);
+      media.removeEventListener('change', onSystemChange)
+      window.removeEventListener('storage', onStorage)
+    }
+  }, [])
 
   const toggle = () => {
-    const next = dark ? 'light' : 'dark';
-    setPreference(next);
-    try { localStorage.setItem(THEME_KEY, next); } catch { /* Still switch for this visit. */ }
-  };
+    const next = dark ? 'light' : 'dark'
+    setPreference(next)
+    try { localStorage.setItem(THEME_KEY, next) } catch { /* Still switch for this visit. */ }
+  }
 
   return (
     <button
@@ -77,5 +77,5 @@ export default function ThemeToggle() {
         )}
       </svg>
     </button>
-  );
+  )
 }

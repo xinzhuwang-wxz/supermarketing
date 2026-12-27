@@ -1,4 +1,10 @@
 // Modified by SuperMarketing contributors. See NOTICE for changes and upstream terms.
+import { splitTask } from '../lib/skillMaterials'
+import SkillRecords from './SkillRecords'
+import FeedbackSkill from './FeedbackSkill'
+import SkillTaskInput from './SkillTaskInput'
+import SkillTransfer from './SkillTransfer'
+import type { SkillItem } from '../lib/api'
 import { useChatRequirements } from './useChatRequirements'
 import { ChatChecks } from './ChatRequirements'
 import type { GenerationSelection } from '../lib/api'
@@ -35,7 +41,7 @@ const PREFERENCE_FIELDS: { key: keyof SkillPreferences; label: string; placehold
   { key: 'avoidPhrases', label: '避免的表述', placeholder: '例如：不要使用夸张词或未经确认的承诺' },
 ]
 
-type SkillDraft = { input: string; existingFootageOnly: boolean }
+type SkillDraft = { count?: number; input: string; existingFootageOnly: boolean }
 
 // In-progress edits survive a cross-tab account switch. Never cache environment secrets.
 type PreferenceDraft = { base: SkillPreferences; mine: SkillPreferences; review: ConflictReview | null }
@@ -50,6 +56,8 @@ function restorePreferences(key: string) {
 }
 
 interface SkillDrawerProps {
+  catalog: SkillItem[]
+  onTransfer: (target: string, material: string, count: number) => boolean
   scope: string
   skillName: string
   persona: string
@@ -59,12 +67,12 @@ interface SkillDrawerProps {
   settingsOpen: boolean
   onSettings: (target: SettingsTarget) => void
   onConfigured: () => void   // 保存 API 后通知父组件刷新卡片状态
-  onRun?: (skillName: string, input: string, generation?: GenerationSelection) => void
-  onPrepare: (skillName: string, input: string, generation?: GenerationSelection) => void
+  onRun?: (skillName: string, input: string, generation?: GenerationSelection, count?: number) => void
+  onPrepare: (skillName: string, input: string, generation?: GenerationSelection, count?: number) => void
 }
 
 export default function SkillDrawer({
-  scope, skillName, persona, apiDirect, onClose, onConfigured, onRun, onPrepare, draft, settingsOpen, onSettings,
+  catalog, onTransfer, scope, skillName, persona, apiDirect, onClose, onConfigured, onRun, onPrepare, draft, settingsOpen, onSettings,
 }: SkillDrawerProps) {
   const [detail, setDetail] = useState<SkillDetail | null>(null)
   const [loadErr, setLoadErr] = useState('')
@@ -76,7 +84,12 @@ export default function SkillDrawer({
 
   // 执行区
   const [restored] = useState(!!draft?.input || !!draft?.existingFootageOnly)
-  const [input, setInput] = useState(draft?.input ?? '')
+  const [input, changeInput] = useState(draft?.input ?? '')
+  const [count, setCount] = useState(() => splitTask(input, draft?.count).records.length)
+  function setInput(value: string, total: number) {
+    changeInput(value)
+    setCount(total)
+  }
   const [existingFootageOnly, setExistingFootageOnly] = useState(draft?.existingFootageOnly ?? false)
   const preparation = skillPreparation(skillName)
   const serviceTarget = preparation?.target
@@ -130,8 +143,8 @@ export default function SkillDrawer({
     return () => dialog.close()
   }, [settingsOpen])
   useEffect(() => {
-    saveSkillInput(persona, skillName, input, existingFootageOnly, scope)
-  }, [persona, skillName, input, existingFootageOnly, scope])
+    saveSkillInput(persona, skillName, input, existingFootageOnly, scope, count)
+  }, [persona, skillName, input, existingFootageOnly, scope, count])
   const [detailRevision, setDetailRevision] = useState(0)
   const localDrama = skillName === 'short-drama' && existingFootageOnly
   const [result, setResult] = useState('')
@@ -142,7 +155,7 @@ export default function SkillDrawer({
   const [preferences, setPreferences] = useState<SkillPreferences | null>(null)
   const [savedPreferences, setSavedPreferences] = useState<SkillPreferences | null>(null)
   const preferencesKey = JSON.stringify([scope, skillName])
-  const requirements = useChatRequirements(skillName, undefined, savedPreferences, scope)
+  const requirements = useChatRequirements(skillName, undefined, savedPreferences, scope, input)
   const [receipt, setReceipt] = useState<{ session: string; turn: string }>()
   const [review, setReview] = useState<ConflictReview | null>(null)
   const needsChoice = review?.fields.some(key => !review.choices[key]) ?? false
@@ -181,7 +194,7 @@ export default function SkillDrawer({
         setSavedPreferences(saved?.base ?? response.preferences)
         if (saved) {
           setReview(saved.review)
-          setPreferencesNotice('已恢复本次手改，保存时会核对其他窗口的更新。')
+          setPreferencesNotice('已恢复未保存的修改。保存时会核对其他窗口的更新。')
         }
       } })
       .catch((error: unknown) => {
@@ -258,7 +271,8 @@ export default function SkillDrawer({
     if (apiDirect || !detail || (detail.needsApi && !detail.apiConfigured && !localDrama) || !input.trim() || running) return
     const task = taskInput()
     if (onRun) {
-      if (generation) onRun(skillName, task, generation)
+      if (count) onRun(skillName, task, generation, count)
+      else if (generation) onRun(skillName, task, generation)
       else onRun(skillName, task)
       return
     }
@@ -313,19 +327,21 @@ export default function SkillDrawer({
     )
   }
 
-  const changed = needsChoice || (preferences && savedPreferences && PREFERENCE_FIELDS.some(({ key }) => preferences[key] !== savedPreferences[key]))
+  const changed = needsChoice || (preferences && savedPreferences &&
+    PREFERENCE_FIELDS.some(({ key }) => preferences[key] !== savedPreferences[key]))
   useLayoutEffect(() => {
     if (!preferences || !savedPreferences) return
     if (changed || review) saveSkillPreferenceDraft(preferencesKey, { base: savedPreferences, mine: preferences, review })
     else saveSkillPreferenceDraft(preferencesKey)
   }, [preferences, savedPreferences, review, changed, preferencesKey])
   const configuredCount = PREFERENCE_FIELDS.filter(({ key }) => savedPreferences?.[key].trim()).length
-  const busy = preferencesSaving || saving || running
+  const [working, setWorking] = useState(false)
+  const busy = working || preferencesSaving || saving || running
   useEffect(() => {
     if (!changed && !busy) return
     const guard = (event: Event) => {
       if (event.defaultPrevented) return
-      if (busy || !window.confirm('使用偏好尚未保存。暂存手改并离开吗？')) event.preventDefault()
+      if (busy || !window.confirm('使用偏好尚未保存。暂存修改并离开吗？')) event.preventDefault()
     }
     const unload = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = true }
     window.addEventListener('sm:before-page-change', guard)
@@ -340,6 +356,8 @@ export default function SkillDrawer({
     saveSkillPreferenceDraft(preferencesKey)
     onClose()
   }
+  const localBatch = skillName === 'batch-process'
+  const localRecord = skillName === 'skill-record-card'
   const blocked = detail?.needsApi && !detail.apiConfigured && !localDrama
   const taskInput = () => localDrama
     ? '使用已提供的有权本地素材和已安装的系统音色进行分镜、剪辑与合成。不调用云端生成、声音克隆或付费服务。材料不足时报告具体缺口。\n' + input.trim()
@@ -347,8 +365,8 @@ export default function SkillDrawer({
 
   return (
     <dialog className="drawer-overlay skill-dialog" ref={modal} aria-labelledby="skill-title"
-      onKeyDown={cycleDialogFocus} onCancel={event => { event.preventDefault(); close() }}
-      onClick={event => { if (event.target === event.currentTarget) close() }}>
+      onKeyDown={cycleDialogFocus} onCancel={(event) => { event.preventDefault(); close() }}
+      onClick={(event) => { if (event.target === event.currentTarget) close() }}>
       <div className="drawer" onClick={e => e.stopPropagation()}>
         <div className="drawer-header">
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
@@ -367,71 +385,83 @@ export default function SkillDrawer({
             <button className="icon-btn" disabled={busy} onClick={close} title="关闭" aria-label="关闭">×</button>
           </div>
           {loadErr && <div role="alert" className="notice-error">{loadErr}
-            <button type="button" className="btn btn-sm" onClick={() => setDetailRevision(v => v + 1)}>重新读取配置</button>
+            <button type="button" className="sm-btn" onClick={() => setDetailRevision(v => v + 1)}>重新读取配置</button>
           </div>}
           {savedMsg && <p role="status">{savedMsg}</p>}
         </div>
 
         <div ref={scroller} className="drawer-body">
-          {/* 执行 */}
-          <section className="skill-task" aria-label="运行技能">
-            {detail && <p className="skill-purpose">{skillDescription(detail.description, skillName)}</p>}
-            <div className="skill-task-heading">
-              <label className="sm-section-title" htmlFor="skill-prompt">本次任务</label>
-              {restored && <span className="skill-draft-label">已恢复草稿</span>}
-            </div>
-            <textarea ref={task} id="skill-prompt" className="sm-field" rows={4}
-              aria-label="任务内容" placeholder={preparation?.placeholder || '输入内容，例如主题 / 素材 / 要求…'}
-              value={input} onChange={e => setInput(e.target.value)} />
-            <p className="skill-task-note">任务草稿保留在本标签页，关闭后可继续填写。</p>
-            {preparation && (blocked || preparation.brief) && <p className="skill-purpose">{preparation.guide}</p>}
-            {detail && preparation?.brief && <SkillPreparation prepare={preparation.brief}
-              input={input} preferences={savedPreferences} disabled={busy || !!changed || preferencesLoading} />}
-            {apiDirect && <p role="status">当前为仅聊天模式。运行技能需要支持工具的环境。{' '}
-              <button type="button" className="btn btn-sm" disabled={saving}
-                onClick={() => { setSavedMsg(''); onSettings('runtime') }}>打开运行环境设置</button>
-            </p>}
-            {skillName === 'short-drama' && (
-              <label><input type="checkbox" checked={existingFootageOnly}
-                onChange={e => setExistingFootageOnly(e.target.checked)} /> 使用已有镜头和本机音色</label>
-            )}
-            {blocked && (
-              <p role="status">{missingService(detail.apiSpec)}{' '}
-                {serviceTarget && <button type="button" className="btn btn-sm" disabled={busy}
-                  onClick={() => { setSavedMsg(''); onSettings(serviceTarget) }}>打开服务设置</button>}
-              </p>
-            )}
-            {changed && <p role="status">长期偏好尚未保存。
-              <button className="sm-btn sm-btn--ghost" type="button" onClick={() => {
-                if (preferencePanel.current) {
-                  preferencePanel.current.open = true
-                  preferencePanel.current.querySelector('summary')?.focus()
-                  preferencePanel.current.scrollIntoView({ block: 'start' })
-                }
-              }}>去保存或还原</button></p>}
-            {requirements.panel}
-            <div className="sm-actions skill-run">
-              <button className="btn btn-primary" onClick={() => handleRun(requirements.selection)} disabled={requirements.pending || apiDirect || !detail || busy || !!changed || !input.trim() || blocked}>
-                {running
-                  ? <><span className="spinner" style={{ width: 14, height: 14, margin: 0 }} />处理中…</>
-                  : '开始处理'}
-              </button>
-              {' '}<button type="button" className="btn" disabled={requirements.pending || apiDirect || !detail || busy || !!changed || blocked}
-                onClick={() => onPrepare(skillName, taskInput(), requirements.selection)}>去对话添加素材</button>
-            </div>
-            {runErr && <div style={{ color: 'var(--red)', fontSize: 13, marginTop: 10 }}>{runErr}</div>}
-            {receipt && result ? <ChatChecks {...receipt} reply={result}>
-              {draftOnly => draftOnly ? <div className="chat-draft-body">{result}</div>
-                : <div className="skill-result" dangerouslySetInnerHTML={{ __html: resultHtml }} />}
-            </ChatChecks> : resultHtml && <div className="skill-result" dangerouslySetInnerHTML={{ __html: resultHtml }} />}
-          </section>
+          {detail && <p className="skill-purpose skill-intro">{skillDescription(detail.description, skillName)}</p>}
+          {localBatch && <SkillTransfer catalog={catalog} skill={skillName} owner={scope} persona={persona} input={input}
+            disabled={busy || !!changed} setWorking={setWorking} count={count} transfer={onTransfer} setInput={setInput} />}
+          {localRecord && <SkillRecords key={scope + skillName} scope={scope} skill={skillName} disabled={busy || !!changed} />}
+          <SkillRequest secondary={localBatch || localRecord}>
+            <section className="skill-task" aria-label="运行技能">
+              <FeedbackSkill key={scope+skillName} scope={scope} skill={skillName}/>
+              <div className="skill-task-heading">
+                <label className="sm-section-title" htmlFor="skill-prompt">任务内容</label>
+                {restored && <span className="skill-draft-label">已恢复草稿</span>}
+              </div>
+              <SkillTaskInput input={input} count={count} field={task} onChange={setInput} skill={skillName}
+                placeholder={preparation?.placeholder}/>
+              <p className="skill-task-note">草稿保存在当前标签页。{!blocked && !apiDirect && '去对话添加素材时不会立即发送。'}</p>
+              {detail?.layer === 'publish' && <p className="skill-task-note">
+                请注明目标账号与交付方式。人工发布时请在平台提交，再回填作品链接。
+              </p>}
+              {preparation && (blocked || preparation.brief) && <p className="skill-purpose">{preparation.guide}</p>}
+              {detail && preparation?.brief && <SkillPreparation prepare={preparation.brief}
+                input={input} preferences={savedPreferences} disabled={busy || !!changed || preferencesLoading} />}
+              {apiDirect && <p role="status">当前只能对话。要处理文件，请先切换到支持工具的运行环境。{' '}
+                <button type="button" className="sm-btn" disabled={saving}
+                  onClick={() => { setSavedMsg(''); onSettings('runtime') }}>打开运行环境设置</button>
+              </p>}
+              {skillName === 'short-drama' && (
+                <label><input type="checkbox" checked={existingFootageOnly}
+                  onChange={e => setExistingFootageOnly(e.target.checked)} /> 使用已有镜头和本机音色</label>
+              )}
+              {blocked && (
+                <p role="status">{missingService(detail.apiSpec)}{' '}
+                  {serviceTarget && <button type="button" className="sm-btn sm-btn--primary" disabled={busy}
+                    onClick={() => { setSavedMsg(''); onSettings(serviceTarget) }}>打开服务设置</button>}
+                </p>
+              )}
+              {changed && <p role="status">长期偏好尚未保存。
+                <button className="sm-btn sm-btn--ghost" type="button" onClick={() => {
+                  if (preferencePanel.current) {
+                    preferencePanel.current.open = true
+                    preferencePanel.current.querySelector('summary')?.focus()
+                    preferencePanel.current.scrollIntoView({ block: 'start' })
+                  }
+                }}>去保存或还原</button></p>}
+              {requirements.panel}
+              {!blocked && !apiDirect && <div className="sm-actions skill-run">
+                <button className="sm-btn sm-btn--primary" onClick={() => handleRun(requirements.selection)}
+                  disabled={requirements.pending || apiDirect || !detail || busy || !!changed || !input.trim() || blocked}>
+                  {running
+                    ? <><span className="spinner" style={{ width: 14, height: 14, margin: 0 }} />处理中…</>
+                    : '开始处理'}
+                </button>
+                <button type="button" className="sm-btn" disabled={requirements.pending || !detail || busy || !!changed}
+                  onClick={() => onPrepare(skillName, taskInput(), requirements.selection, count)}>去对话添加素材</button>
+              </div>}
+              {runErr && <div style={{ color: 'var(--red)', fontSize: 13, marginTop: 10 }}>{runErr}</div>}
+              {receipt && result ? <ChatChecks {...receipt} reply={result}>
+                {draftOnly => draftOnly ? <div className="chat-draft-body">{result}</div>
+                  : <div className="skill-result" dangerouslySetInnerHTML={{ __html: resultHtml }} />}
+              </ChatChecks> : resultHtml && <div className="skill-result" dangerouslySetInnerHTML={{ __html: resultHtml }} />}
+            </section>
+
+          </SkillRequest>
+          {!localRecord && <SkillRecords key={scope + skillName} scope={scope} skill={skillName} disabled={busy || !!changed} />}
+          {!localBatch && <SkillTransfer catalog={catalog} skill={skillName} owner={scope} persona={persona} input={input}
+            disabled={busy || !!changed} setWorking={setWorking} count={count} transfer={onTransfer} setInput={setInput} />}
 
           {/* API 配置 */}
           {detail?.needsApi && detail.apiSpec && (
             <details className="panel skill-service" open={!detail.apiConfigured}>
               <summary className="panel-title">{detail.apiSpec.label} · 服务配置
               </summary>
-              <p className="skill-purpose">选择一个服务商，填齐必填项即可。</p>
+              <p className="skill-purpose">只需配置一个服务商。留空保留原值，关闭后不保留未提交的密钥。</p>
               {detail.apiSpec.settings.length > 0 && (
                 <div className="provider-block">
                   <div className="provider-head"><strong style={{ fontSize: 13 }}>默认选择与能力</strong></div>
@@ -453,17 +483,17 @@ export default function SkillDrawer({
                 )
               })}
               <div className="sm-actions skill-save">
-                <button className="btn btn-primary btn-sm" onClick={handleSaveEnv} disabled={saving}>
+                <button className="sm-btn sm-btn--primary" onClick={handleSaveEnv} disabled={saving}>
                   {saving ? '保存中…' : '保存配置'}
                 </button>
-                {!blocked && serviceTarget && <button type="button" className="btn btn-sm" disabled={saving}
+                {!blocked && serviceTarget && <button type="button" className="sm-btn" disabled={saving}
                   onClick={() => { setSavedMsg(''); onSettings(serviceTarget) }}>打开服务设置</button>}
               </div>
             </details>
           )}
 
           <details className="panel skill-preferences" ref={preferencePanel}
-            onToggle={event => {
+            onToggle={(event) => {
               if (event.currentTarget.open) event.currentTarget.scrollIntoView({ block: 'start' })
             }}>
             <summary className="panel-title">长期偏好
@@ -471,11 +501,11 @@ export default function SkillDrawer({
                 {changed ? '未保存' : configuredCount ? `已设置 ${configuredCount} 项` : '选填'}
               </span>
             </summary>
-            <p className="skill-task-note">保存后仅在{scope === 'local' ? '本地工作区' : '当前经营账号的本次绑定'}使用「{displayName(skillName)}」时生效。个人画像可跨账号选择。</p>
+            <p className="skill-task-note">保存后仅在{scope === 'local' ? '本地工作区' : '当前账号与授权范围内'}使用「{displayName(skillName)}」时生效。个人画像可跨账号选择。</p>
             {preferencesLoading && <p role="status">正在读取偏好…</p>}
             {!preferences && preferencesError && <p className="notice-error" role="alert">{preferencesError}</p>}
             {!preferencesLoading && !preferences && (
-              <button className="btn btn-sm" onClick={() => {
+              <button className="sm-btn" onClick={() => {
                 setPreferencesLoading(true)
                 setPreferencesError('')
                 setPreferencesRevision(value => value + 1)
@@ -507,7 +537,8 @@ export default function SkillDrawer({
                 <div key={key}>
                   <label className="field-label" htmlFor={`skill-preference-${key}`}>{label}</label>
                   <textarea id={`skill-preference-${key}`} className="field" rows={2} maxLength={2000}
-                    placeholder={placeholder} value={preferences[key]} disabled={preferencesSaving || (review?.fields.includes(key) && !review.choices[key])}
+                    placeholder={placeholder} value={preferences[key]}
+                    disabled={preferencesSaving || (review?.fields.includes(key) && !review.choices[key])}
                     onChange={(event) => {
                       setPreferences({ ...preferences, [key]: event.target.value })
                       setPreferencesNotice(''); setPreferencesError('')
@@ -534,7 +565,7 @@ export default function SkillDrawer({
 
           {/* 描述 */}
           <details className="panel">
-            <summary className="panel-title">技术详情</summary>
+            <summary className="panel-title">查看原始技能说明</summary>
             <div className="skill-detail-rawname">{skillName}</div>
             {detail
               ? <div className="skill-body-md" dangerouslySetInnerHTML={{ __html: bodyHtml }} />
@@ -544,4 +575,13 @@ export default function SkillDrawer({
       </div>
     </dialog>
   )
+}
+
+
+function SkillRequest({ secondary, children }: { secondary: boolean; children: React.ReactNode }) {
+  if (!secondary) return <>{children}</>
+  return <details className="skill-request">
+    <summary>改用对话安排任务</summary>
+    {children}
+  </details>
 }

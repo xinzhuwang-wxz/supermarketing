@@ -5,10 +5,10 @@ type Summary = { accountId: string; bindingGeneration: number | null; due: numbe
 type Props = { accountId: string; generation?: number; close: () => void }
 
 /** The task pane publishes its own fresh result. Elsewhere, read counts only while visible. */
-export default function AttentionBadge({accountId, generation, close}: Props) {
+export default function AttentionBadge({ accountId, generation, close }: Props) {
   const [due,setDue] = useState(0)
   useEffect(() => {
-    const query = new URLSearchParams({accountId})
+    const query = new URLSearchParams({ accountId })
     if (generation != null) query.set('bindingGeneration', String(generation))
     const current = (data:Summary) => data.accountId === accountId && data.bindingGeneration === (generation ?? null)
     let timer = 0
@@ -21,9 +21,9 @@ export default function AttentionBadge({accountId, generation, close}: Props) {
       cancel()
       if (document.hidden || !navigator.onLine) return
       pending = new AbortController()
-      const {signal} = pending
+      const { signal } = pending
       try {
-        const data = await request<Summary & {following:boolean}>('/api/operations-inbox/attention/summary?' + query, {signal})
+        const data = await request<Summary & { following:boolean }>('/api/operations-inbox/attention/summary?' + query, { signal })
         if (signal.aborted || !current(data)) return
         setDue(data.due)
         if (data.following) timer = window.setTimeout(refresh, 60000)

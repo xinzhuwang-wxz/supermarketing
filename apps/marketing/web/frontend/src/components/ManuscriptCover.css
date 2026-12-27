@@ -29,3 +29,9 @@
 .mc-crop-actions a { font-size:13px; font-weight:500; padding-block:5px; }
 .mc-crop-check { max-width:580px; width:100%; margin-inline:auto; }
 .mc-crop-check summary { cursor:pointer; padding:8px 0; font-size:14px; }
+.mc .mc-create { border-block: 1px solid var(--border); }
+.mc .mc-create[open] { display: grid; gap: 10px; padding-bottom: 14px; }
+.mc .mc-create summary { color: var(--accent-end); font-weight: 500; }
+.mc .mc-create label { display: grid; gap: 6px; }
+.mc .mc-work .sm-btn { min-width: 0; white-space: normal; font-size: 13px; padding-inline: 10px; }
+.mc .mc-work textarea.field { min-height: 76px; }

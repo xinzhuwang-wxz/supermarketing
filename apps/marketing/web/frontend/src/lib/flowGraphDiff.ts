@@ -18,6 +18,12 @@ function stable(value: unknown): string {
     ? Object.fromEntries(Object.keys(item).sort().map(key=>[key,item[key]])) : item)
 }
 
+// Object key order may change on a server round trip. Compare the complete draft,
+// including layout, node and connection order, and all editable fields.
+export function sameDraftGraph(left: Graph, right: Graph) {
+  return left === right || stable(left) === stable(right)
+}
+
 // Incoming order matters: the runtime merges outputs in edge order. Link IDs and coordinates do not.
 function inbound(graph:Graph,id:string) {
   return graph.edges.filter(edge=>edge.target===id).map(edge=>[edge.source,edge.port||''])

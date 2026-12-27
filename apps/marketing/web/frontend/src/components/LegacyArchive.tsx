@@ -1,3 +1,4 @@
+import { fileSize } from './libraryModel'
 import { useEffect, useState } from 'react'
 import { onAccountSelectionChange, request } from '../lib/api'
 
@@ -152,10 +153,10 @@ function Archive({ oldPath }: { oldPath: string }) {
           )}
           {!available && progress && <p>旧来源未连接，可查阅已导入的归档。连接原副本后可继续导入或复核。</p>}
           <label className="field-label">
-            查找旧路径、ID 或链接{' '}
+            查找文件名、原编号或链接{' '}
             <input
               className="field"
-              aria-label="查找旧路径、ID 或链接"
+              aria-label="查找文件名、原编号或链接"
               value={query}
               onChange={(e) => {
                 reload()
@@ -182,7 +183,7 @@ function Archive({ oldPath }: { oldPath: string }) {
           )}
           {listing && rows.length === 0 && <p>没有匹配的历史记录。</p>}
           <ul style={{ listStyle: 'none', padding: 0 }}>
-            {rows.map(r => (
+            {rows.map((r,index) => (
               <li key={r.id}>
                 <button
                   className="btn btn-sm"
@@ -191,7 +192,7 @@ function Archive({ oldPath }: { oldPath: string }) {
                     setReason('')
                   }}
                 >
-                  {r.kind} · {r.original || r.path} · {r.owner ? '已认领' : '待认领'}
+                  {index+1}. {r.path.split('/').at(-1) || '历史记录'} · {r.owner ? '已认领' : '待认领'}
                 </button>
               </li>
             ))}
@@ -209,21 +210,21 @@ function Archive({ oldPath }: { oldPath: string }) {
           {selected && (
             <div aria-label="历史明细" style={{ overflowWrap: 'anywhere', marginTop: 12 }}>
               <p>
-                原路径 {selected.path} · {selected.size} 字节
+                {selected.path.split('/').at(-1)} · {fileSize(selected.size)} · {selected.phase}
               </p>
-              <p>
-                原始身份 {selected.original} · {selected.phase} · {selected.state}
-              </p>
+
               {selected.link && <p>原链接 {selected.link}</p>}
               <details>
-                <summary>原件校验摘要</summary>
+                <summary>原始位置与校验记录</summary>
+                <p>原路径 {selected.path}</p>
+                <p>{selected.kind} · {selected.original} · {selected.state}</p>
                 <code>{selected.sha}</code>
               </details>
               <p>
                 {selected.owner ? '归属 ' + account + ' · ' + selected.claim_note : selected.reason + ' · 待认领'}
                 。仅作历史参考，自动采用与外发关闭。
               </p>
-              {selected.phase === '待核查' && <p>责任：原操作核查队列，沿原操作 ID 对账。</p>}
+              {selected.phase === '待核查' && <p>请按原操作核对结果，避免重复提交。</p>}
               {selected.canDownload ? (
                 <a
                   href={

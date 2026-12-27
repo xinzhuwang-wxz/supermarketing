@@ -1,7 +1,10 @@
+import { YuanInput } from './YuanInput'
+import { formatFen, parseYuan, yuanText } from '../lib/money'
+import CaptureFollowup from './CaptureFollowup'
 import { formText } from '../lib/inputText'
 import { useState } from 'react'
 import {
-  baselineLabels, cost, dimensions, feedbackKinds, levels, reviewActions, states, targets, value,
+  baselineLabels, dimensions, feedbackKinds, levels, reviewActions, states, targets, value,
   runLabel, shortDate, when, type PanelProps, type Proposal, type Save,
 } from '../lib/improvementLab'
 import { syntheticRun } from '../lib/improvementLabRuns'
@@ -14,11 +17,14 @@ export function Permissions({ view, save, history }:PanelProps) {
   const [weight,setWeight] = useState(String(settings.valueWeight))
   return <fieldset disabled={history}>
     <Form submit={f => save('configure',{ settings:{
-      allowed: [...allowed].sort((a,b) => a-b), auto: [...auto].sort((a,b) => a-b), budgetFen: Number(value(f,'budgetFen')), valueWeight: Number(weight),
+      allowed: [...allowed].sort((a,b) => a-b), auto: [...auto].sort((a,b) => a-b),
+        budgetFen: parseYuan(value(f,'budgetFen'),1e10)!, valueWeight: Number(weight),
       trialDays: Number(value(f,'trialDays')), trialRuns: Number(value(f,'trialRuns')),
     } })}>
-      <div className="il-row il-between"><h2>试验权限</h2><span>允许 {allowed.length} 级 · 自动试用 {auto.length} 级</span></div>
-      <p>允许试验后，独立盲评通过的候选可手动启用。自动试用只影响本版后续运行，不增加工具和发布权限。</p>
+      <div className="il-row il-between"><h2>允许改动哪些内容</h2>
+        <span>已选 {allowed.length} 类 · 自动试用 {auto.length} 类</span>
+      </div>
+      <p>仅影响本账号当前工作流版本的新任务。所有方法都须通过独立盲评。未选自动试用时，由你决定是否启用。</p>
       {[...new Set(view.options.map(o => o.level))].map(level => <div className="il-permission" key={level}>
         <div><strong>L{level} {levels[level]}</strong><p>{view.options.filter(o => o.level === level).map(o => o.label.split(' · ').at(-1)).join('、')}</p></div>
         <div className="il-row">
@@ -32,15 +38,18 @@ export function Permissions({ view, save, history }:PanelProps) {
               setAuto(e.target.checked ? [...auto,level] : auto.filter(n => n !== level))}/>自动试用</label>
         </div>
       </div>)}
+      <p>试用不会增加工具或发布权限。L5 系统能力和 L6 评价方法需在「系统与标准审批」中单独送审。</p>
       <h3 className="il-line">预算与试用期限</h3>
+      <p>盲评与试用共用预算。达到截止时间或轮数上限后，新任务恢复原方法。</p>
       <div className="il-grid">
-        <label>总预算（分）<input className="sm-field" type="number" min="0" max={1e10} name="budgetFen" required defaultValue={settings.budgetFen}/></label>
+        <label>总预算（元）<YuanInput className="sm-field" maxFen={1e10} name="budgetFen"
+          required defaultValue={yuanText(settings.budgetFen)}/></label>
         <label>试用天数<input className="sm-field" type="number" min="1" max="90" name="trialDays" required defaultValue={settings.trialDays}/></label>
         <label>试用轮数上限<input className="sm-field" type="number" min="1" max="100" name="trialRuns" required defaultValue={settings.trialRuns}/></label>
         <label>读者价值权重（%）<input className="sm-field" type="number" min="0" max="100" name="valueWeight" required value={weight} onChange={e => setWeight(e.target.value)}/></label>
       </div>
       <p>多样性权重 {weight === '' || Number(weight) > 100 || Number(weight) < 0 ? '待定' : 100 - Number(weight) + '%'}</p>
-      {!history && view.experiments.length > 0 && <p className="il-note">更改设置将停止本版试用。旧试验仍可查阅，新试验须重新冻结。</p>}
+      {!history && view.experiments.length > 0 && <p className="il-note">更改设置会停止本版试用，保留原记录。新试验需重新确认条件。</p>}
       {!history && <button className="sm-btn sm-btn--primary">保存授权与预算</button>}
     </Form>
   </fieldset>
@@ -74,14 +83,14 @@ export function Feedback({ view,save,runs,history }: PanelProps) {
     <h2>近 {baseline.windowDays} 天的经营实测基线</h2>
     <dl className="il-stats">
       <div><dt>采纳 / 纳入</dt><dd>{baseline.adopted} / {baseline.count}</dd></div>
-      <div><dt>已知费用（分）</dt><dd>{baseline.count > baseline.missingCosts ? baseline.costFen : baseline.count ? '未知' : '暂无'}</dd></div>
+      <div><dt>已知费用</dt><dd>{baseline.count > baseline.missingCosts ? formatFen(baseline.costFen) : baseline.count ? '未知' : '暂无'}</dd></div>
       <div><dt>缺少费用</dt><dd>{baseline.missingCosts} 条</dd></div>
     </dl>
     {!baseline.count && <p className="il-note">暂无基线数据。请先核对本版运行记录，再登记有来源的反馈。</p>}
     <p>每轮只计最近一条有效经营反馈，排除读者意见和合成演练。</p>
     {!history && (runs.length ? <details className="il-create" key={revision}><summary>登记运行反馈</summary><Form submit={async (f) => {
       await save('feedback',{ classification:value(f,'classification'), runId:value(f,'runId'), kind:value(f,'kind'), note:value(f,'note'),
-        source:value(f,'source'), costFen:cost(f,'costFen'),
+        source:value(f,'source'), costFen:parseYuan(value(f,'costFen'),1e10),
         quality:cohort ? { cohort,...Object.fromEntries(Object.keys(dimensions).map(k=>[k,Number(value(f,'quality-'+k))])) }:undefined })
       setRunId('');setCohort('')
       setOrigin('')
@@ -103,7 +112,7 @@ export function Feedback({ view,save,runs,history }: PanelProps) {
           <option value="" disabled>请选择</option>
           {Object.entries(feedbackKinds).map(([id,label]) => <option key={id} value={id}>{label}</option>)}
         </select></label>
-        <label>实际费用（分，未知留空）<input className="sm-field" type="number" name="costFen" min="0" max={1e10}/></label>
+        <label>实际费用（元，未知留空）<YuanInput className="sm-field" name="costFen" maxFen={1e10}/></label>
       </div>
       {available.length>0&&<fieldset className="il-stack" key={runId}>
         <legend>试用质量复核</legend>
@@ -146,15 +155,20 @@ export function Feedback({ view,save,runs,history }: PanelProps) {
           <a href={'#/improvements/'+view.flowId+'/'+view.version+'/'+row.id}>查看关联试验 · {when(row.at)} · {states[row.state]}</a>
           {' · '}{row.feedbackIds?.includes(item.id)?'改进依据':'仅计入当时分母'}
         </p>)}
-        {item.costFen===null&&item.reportedCostFen!=null&&<p>填报 {item.reportedCostFen} 分，原轮账单待核。</p>}
+        {item.costFen===null&&item.reportedCostFen!=null&&<p>填报 {formatFen(item.reportedCostFen)}，原轮账单待核。</p>}
         {item.quality&&<p>{item.quality.cohort} · {(Object.keys(dimensions) as (keyof typeof dimensions)[]).map(k=>dimensions[k]+' '+item.quality![k]).join(' · ')}</p>}
-        <p>来源 {item.source} · {item.costFen === null ? '费用未知' : item.costFen + ' 分'}</p>
+        <p>来源 {item.source} · {item.costFen === null ? '费用未知' : formatFen(item.costFen)}</p>
         <p><a href={'#/flows/' + view.flowId + '/' + item.runId}>{run ? runLabel(run) : '查看原运行'}</a> · v{item.version} · {item.policyId ? '试用 ' + (view.options.find(o => o.key === method?.key)?.label ?? '') : '原方法'}</p>
+        {!history && item.baselineStatus==='included' && ['edit','reject'].includes(item.kind) &&
+          <CaptureFollowup account={view.accountId} generation={view.bindingGeneration} feedback={item.id}
+            label="缺少画面，从本轮退改提出补拍"/>}
         <details><summary>输入、结果与素材记录</summary>
-          <p>运行 {item.runId} · {when(item.at)} · {item.policyId && '试用 ' + item.policyId}</p>
-          <p>输入摘要 {item.inputDigest}</p>
-          <p>结果摘要 {item.outputDigest}</p>
-          {item.materials.map((m,i) => <p key={i}>素材操作 {typeof m === 'string' ? m : m.action + ' · 输入摘要 ' + m.inputDigest}</p>)}
+          <details><summary>核对任务编号和原件</summary>
+            <p>任务 {item.runId} · {when(item.at)} · {item.policyId && '试用 ' + item.policyId}</p>
+            <p>输入摘要 {item.inputDigest}</p>
+            <p>结果摘要 {item.outputDigest}</p>
+            {item.materials.map((m,i) => <p key={i}>素材操作 {typeof m === 'string' ? m : m.action + ' · 输入摘要 ' + m.inputDigest}</p>)}
+          </details>
           {item.drafts?.map(d => <div key={d.variantId}>
             <a href={'#/manuscripts/' + d.manuscriptId + '/' + d.variantId}>{d.column || '关联稿件'} · 原稿 v{d.sourceVersion} → 平台稿 v{d.revision}</a>
             {Object.keys(d.diff).length ? Object.entries(d.diff).map(([field,delta]) =>
@@ -190,10 +204,12 @@ function Propose({ save,previous }: { save:Save; previous?: Proposal }) {
           {Object.entries(targets).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
         </select></label>
       </div>
-      <label>代码或规则差异<textarea className="sm-field" name="diff" required rows={6} defaultValue={previous?.diff}/></label>
-      <label>隔离验证结果<textarea className="sm-field" name="validation" required rows={2}/></label>
-      <label>影响范围<textarea className="sm-field" name="impact" required rows={2} defaultValue={previous?.impact}/></label>
-      <label>回退方案<textarea className="sm-field" name="rollback" required rows={2} defaultValue={previous?.rollback}/></label>
+      <label>具体改动<textarea className="sm-field" name="diff" required rows={6} defaultValue={previous?.diff}/></label>
+      <label>隔离环境验证结果<textarea className="sm-field" name="validation" required rows={2}/></label>
+      <label>影响范围<textarea placeholder="列出受影响的账号、流程和作品"
+        className="sm-field" name="impact" required rows={2} defaultValue={previous?.impact}/></label>
+      <label>回退方案<textarea placeholder="出现哪些问题时停止，如何恢复？"
+        className="sm-field" name="rollback" required rows={2} defaultValue={previous?.rollback}/></label>
       <button className="sm-btn sm-btn--primary">{previous ? '重新提交审批' : '提交隔离提案'}</button>
     </Form>
   </details>
@@ -204,8 +220,11 @@ export function Proposals({ view,save,history }: PanelProps) {
   const rows=view.proposals.filter(row=>scope==='all'||(scope==='pending'?row.state==='pending':row.state!=='pending'))
   return <div className="il-stack">
     <h2>系统能力与评价标准</h2>
-    <p>L5 系统能力 · L6 评价与试验方法</p>
-    <p>独立审批只确认本版差异，不执行代码或扩大权限。修订后须重新审批。</p>
+    <dl className="il-decision">
+      <div><dt>L5 · 系统能力</dt><dd>代码、数据模型、插件与权限变更</dd></div>
+      <div><dt>L6 · 评价和试验</dt><dd>评审标准、试验设计和判断方法</dd></div>
+    </dl>
+    <p>每版都需另一位审批人决定。批准只记录意见，不会自动上线、执行代码或扩大权限。修订后须重审。</p>
     {!history && <Propose save={save}/>}
     {!view.proposals.length && <p>本版暂无提案。</p>}
     {view.proposals.length>0&&<div className="il-row il-between il-line">
@@ -230,7 +249,7 @@ export function Proposals({ view,save,history }: PanelProps) {
           <dt>回退方案</dt><dd>{p.rollback}</dd></dl>
         <History row={p}/>
         {!history && <>
-          {p.state === 'pending' && !p.canReview && <p className="il-note">提案会话不能自行批准。请由独立审批人在另一浏览器会话复核。</p>}
+          {p.state === 'pending' && !p.canReview && <p className="il-note">请另一位审批人从独立浏览器会话打开本账号和流程版本，核对影响与回退方案。</p>}
           {actions.length > 0 && <details key={p.state}><summary>{actions.includes('approve') ? '独立审批或撤回' : '撤回提案'}</summary><Form submit={f => save(value(f,'action'),{
             id:p.id, digest:p.digest, reviewer:value(f,'reviewer'), reason:value(f,'reason'),
           })}>

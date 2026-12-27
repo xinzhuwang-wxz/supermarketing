@@ -6,7 +6,7 @@ import os
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictBool, StrictInt
 from starlette.concurrency import run_in_threadpool
 from .operating_accounts_api import selected_account
 from .work_runs import WorkRuns
@@ -28,6 +28,7 @@ class Start(BaseModel):
 
 
 class Command(BaseModel):
+    routeChoice: str | None = Field(None, pattern="^[a-f0-9]{64}$", exclude_if=lambda v: v is None)
     commandId: UUID
     action: Literal[
         "enqueue",
@@ -38,6 +39,7 @@ class Command(BaseModel):
         "handoff",
         "human",
         "revise",
+        "cancel",
         "pause",
         "resume",
         "execute",
@@ -50,14 +52,20 @@ class Command(BaseModel):
     reason: str = Field(default="", max_length=2000)
     generation: StrictInt | None = Field(default=None, ge=1)
     ticketId: UUID | None = None
+    expectedGeneration: StrictInt | None = Field(None, ge=0)
     queueGeneration: StrictInt | None = Field(None, ge=0)
     priority: StrictInt | None = Field(None, ge=0, le=2)
+    notBefore: AwareDatetime | None = None
+    quoteCents: StrictInt | None = Field(None, ge=0, le=10**12)
     leaseSeconds: int = Field(default=300, ge=1, le=3600)
     expectedRevision: StrictInt | None = Field(default=None, ge=1)
     evidence: str = Field(default="", max_length=3000)
     lateArtifact: UUID | None = None
     supplementManifestId: UUID | None = None
-    change: Literal["add", "replace", "budget", "supplement"] | None = None
+    questionId: UUID | None = None
+    coverAssetId: UUID | None = None
+    frame: Literal["fit", "near", "wide"] | None = None
+    change: Literal["add", "replace", "budget", "supplement", "ask", "answer", "cover"] | None = None
     expectedEpoch: StrictInt | None = Field(None, ge=0)
     addNode: str = Field(default="", max_length=49)
     label: str = Field(default="", max_length=120)
@@ -92,7 +100,9 @@ class RequestFee(BaseModel):
 def payload(data):
     # Keep signatures of persisted pre-upgrade commands stable.
     body = data.model_dump(mode="json")
-    extra = ("continueFrom", "expectedEpoch", "expectedRevision", "reason", "reuseArtifacts", "expectedComparison") if isinstance(data, Start) else ("ticketId", "queueGeneration", "priority", "expectedEpoch", "change", "lateArtifact", "supplementManifestId")
+    extra = ("continueFrom", "expectedEpoch", "expectedRevision", "reason", "reuseArtifacts", "expectedComparison") if isinstance(data, Start) else ("expectedGeneration", "ticketId", "queueGeneration", "priority", "expectedEpoch", "change", "lateArtifact", "supplementManifestId")
+    if isinstance(data, Command):
+        extra += ("questionId", "coverAssetId", "frame", "notBefore", "quoteCents")
     for field in extra:
         if body[field] is None:
             del body[field]
@@ -208,6 +218,13 @@ def routes(directory):
 
         response.headers["Cache-Control"] = "private, no-store"
         return diagnostics(directory, request)
+
+    @public.get("/api/operating-accounts/{account}/compositions")
+    def compositions(account: UUID, request: Request, response: Response, run: UUID | None = None, skill: str = ""):
+        from .work_composition import inspect
+
+        response.headers["Cache-Control"] = "private, no-store"
+        return inspect(store, scope(account, request), run_id=str(run) if run else None, skill=skill)
 
     public.include_router(router)
     return public

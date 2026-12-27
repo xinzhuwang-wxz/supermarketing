@@ -50,7 +50,7 @@ def _rank(row):
         return 1
     if row["status"] != "waiting":
         return 5
-    if row["context"].get("截止") or "冲突" in row["result"]:
+    if row["context"].get("截止") or row["context"].get("优先处理") or "冲突" in row["result"]:
         return 2
     return 3 if row.get("focus") and row["focus"] != "review" else 4
 
@@ -211,6 +211,7 @@ def window(web, owner, account, generation, spec):
     queues = dict(
         all=selected,
         action=[row for row in selected if row["status"] in ACTION],
+        active=[row for row in selected if row["status"] in ("queued", "running")],
         done=[row for row in selected if row["status"] == "done"],
         followed=[row for row in selected if row.get("followed")],
     )

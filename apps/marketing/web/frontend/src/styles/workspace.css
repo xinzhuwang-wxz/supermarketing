@@ -14,7 +14,7 @@
 .sm-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
   font-weight: 500; line-height: 1.45; text-decoration: none;
-  transition: background-color var(--t-fast), border-color var(--t-fast);
+  transition: border-color var(--t-fast);
 }
 .sm-btn:hover:not(:disabled) { background: var(--surface-hover); }
 .sm-btn--ghost { background: transparent; color: var(--accent-end); border-color: transparent; }
@@ -66,7 +66,7 @@
 }
 .sidebar-find:hover, .sidebar-find:focus-within { background: var(--surface); border-color: var(--border); }
 .sidebar-find:focus-within { outline: 2px solid var(--accent-start); outline-offset: -1px; }
-.sidebar-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 12px 12px; }
+.sidebar-scroll { scroll-padding-block: 6px; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 12px 12px; }
 .sidebar-group { display: grid; gap: 2px; }
 .sidebar-group + .sidebar-group, .sidebar-section { margin-top: 16px; }
 .sidebar-group h2, .sidebar-section-header, .sidebar-nav p {
@@ -170,6 +170,8 @@
 .nav-group-toggle[aria-expanded=true] svg { transform: rotate(90deg); }
 .sidebar[data-collapsed=true] { width: 60px; }
 .sidebar[data-collapsed=true] .sidebar-header { padding: 12px; }
+.sidebar-toggle:not(:hover, :focus-visible) .sidebar-logo-icon + svg,
+.sidebar-toggle:is(:hover, :focus-visible) .sidebar-logo-icon { display: none; }
 .sidebar[data-collapsed=true] .sidebar-scroll { padding-inline: 8px; }
 .sidebar[data-collapsed=true] :is(.nav-item, .sidebar-toggle, .sidebar-find, .settings-gear, .workspace-switch) {
   width: 36px; padding: 0; margin-inline: auto; justify-content: center;
@@ -177,7 +179,15 @@
 .sidebar[data-collapsed=true] .sidebar-group + .sidebar-group {
   margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--border);
 }
+.sidebar[data-collapsed=true] button:has(> .nav-label) {
+  anchor-name: --sidebar-control;
+  anchor-scope: --sidebar-control;
+}
 .sidebar[data-collapsed=true] .nav-label {
+  position-anchor: --sidebar-control;
+  top: anchor(center);
+  translate: 0 -50%;
+  position-visibility: anchors-visible;
   position: fixed; left: 66px; z-index: 50; flex: none; display: none;
   max-width: 260px; padding: 5px 10px; border-radius: var(--radius-sm);
   background: var(--text); color: var(--surface); box-shadow: var(--shadow-sm); font-size: 13px;

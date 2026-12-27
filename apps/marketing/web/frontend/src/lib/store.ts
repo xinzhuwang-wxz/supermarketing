@@ -4,11 +4,13 @@ import type { UploadedFile, ChatQuestion, GenerationSelection } from './api';
 export interface ChatMessage {
   turnId?: string;
   uncertain?: boolean;
+  stopReviewPending?: boolean;
   failedRetryTurnId?: string;
   generationTurnId?: string;
   generation?: GenerationSelection;
   role: 'user' | 'assistant';
   content: string;
+  taskPresented?: boolean; // The user message already separates authored text from skill materials.
   agentContent?: string; // 仅发给 Agent 的增强消息（如附件路径），不在对话页面展示
   ideaId?: string; // 仅此条选题消息的来源；重试时由服务端重新读取记录
   ideaSnapshot?: { title: string; note: string }; // 原始展示版本；变更时拒绝重试
@@ -371,7 +373,17 @@ export function loadSessions(): ChatSession[] {
 }
 
 // Unsent drafts belong to this tab only, never to the shared transcript or its backups.
-type ChatDraft = { generation?: GenerationSelection; input: string; attachments: UploadedFile[] }
+type ChatDraft = {
+  generation?: GenerationSelection
+  input: string
+  attachments: UploadedFile[]
+  taskSkill?: string
+  count?: number
+}
+function materialCount(count: unknown) {
+  return typeof count === 'number' && Number.isSafeInteger(count) && count >= 0 ? { count } : {}
+}
+
 const volatileDrafts = new Map<string, string>()
 
 function readDraft(key: string) {
@@ -411,11 +423,16 @@ export function chatDraft(id: string): ChatDraft | null {
     typeof file?.path === 'string' && typeof file.id === 'string' && typeof file.name === 'string')
   const generation = typeof draft.generation?.skill === 'string' && typeof draft.generation?.expectedDigest === 'string'
     ? { skill: draft.generation.skill, expectedDigest: draft.generation.expectedDigest } : undefined
-  return draft.input || attachments.length ? { input: draft.input, attachments, ...(generation ? { generation } : {}) } : null
+  const taskSkill = typeof draft.taskSkill === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(draft.taskSkill)
+    ? draft.taskSkill : undefined
+  return draft.input || attachments.length || taskSkill
+    ? { input: draft.input, attachments, ...materialCount(draft.count),
+      ...(generation ? { generation } : {}), ...(taskSkill ? { taskSkill } : {}) } : null
 }
 
-export function saveChatDraft(id: string, input: string, attachments: UploadedFile[], generation?: GenerationSelection) {
-  writeDraft('sm:composer:' + id, input || attachments.length ? { input, attachments, generation } : null)
+export function saveChatDraft(id: string, input: string, attachments: UploadedFile[],
+  generation?: GenerationSelection, taskSkill?: string, count?: number) {
+  writeDraft('sm:composer:' + id, input || attachments.length || taskSkill ? { input, attachments, generation, taskSkill, count } : null)
 }
 
 export function skillPreferenceDraft(key: string): unknown {
@@ -432,11 +449,13 @@ function skillInputKey(persona: string, skill: string, scope: string) {
 
 export function skillInput(persona: string, skill: string, scope = 'local') {
   const draft = readDraft(skillInputKey(persona, skill, scope))
-  return { input: typeof draft?.input === 'string' ? draft.input : '', existingFootageOnly: draft?.existingFootageOnly === true }
+  return { ...materialCount(draft?.count), input: typeof draft?.input === 'string' ? draft.input : '',
+    existingFootageOnly: draft?.existingFootageOnly === true }
 }
 
-export function saveSkillInput(persona: string, skill: string, input: string, existingFootageOnly: boolean, scope = 'local') {
-  writeDraft(skillInputKey(persona, skill, scope), input || existingFootageOnly ? { input, existingFootageOnly } : null)
+export function saveSkillInput(persona: string, skill: string, input: string, existingFootageOnly: boolean,
+  scope = 'local', count?: number) {
+  writeDraft(skillInputKey(persona, skill, scope), input || existingFootageOnly ? { input, existingFootageOnly, count } : null)
 }
 
 /** Never let a busy account evict another account's drafts, live jobs or last blank session. */

@@ -409,3 +409,33 @@
   .radar .discovery-controls select.sm-field+input {flex:2}
   .radar dialog.lr-add-dialog[open] {width:100vw;max-width:none;height:100dvh;max-height:100dvh;border-radius:0;margin:0}
 }
+
+.radar .lr-result-line {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 8px; font-size: 13px; color: var(--text-secondary); margin-top: 10px;
+}
+.radar .lead-index-row { cursor: pointer; }
+.radar .lead-inbox .lead-index-row .lead-excerpt {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal;
+}
+.radar .lead-inbox .lead-index-row .lead-excerpt { overflow-wrap: anywhere; line-height: 1.55; }
+.radar .lead-reader .lr-comment { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding-block: 14px; }
+.radar .lead-reader .lr-new-label { justify-self: start; padding: 2px 8px; }
+.radar .lead-inbox .lead-reader { margin-block: 0; }
+.radar .lead-reader .lr-comment blockquote { margin: 0; font-size: 16px; }
+.radar .lead-reader .lr-comment-footer { gap: 8px; }
+.radar .lead-reader .lr-comment-footer small { flex-basis: 100%; color: var(--text-secondary); }
+.radar .lead-reader .lr-comment-footer .sm-btn--ghost { margin-left: auto; color: var(--text-secondary); }
+.radar .lead-reader details summary { cursor: pointer; color: var(--accent-end); padding-block: 12px; }
+.radar .lr-lead .lr-comment-source { line-height: 1.65; color: var(--text-secondary); }
+.radar .lr-add-dialog label { min-width: 0; }
+.radar .lr-add-dialog input { min-width: 0; max-width: 100%; }
+.radar .lr-target-row .lr-actions .sm-btn:last-child { color: var(--text-secondary); }
+
+.radar .lr-origin { max-width: 760px; margin: 16px auto; }
+.radar .lr-origin > .sm-actions { margin-bottom: 18px; justify-content: space-between; }
+.radar .lr-origin a { color: var(--accent-end); font-size: 14px; }
+.radar .lr-origin .lr-comment { margin-block: 16px; line-height: 1.75; }
+.radar .lr-origin blockquote { font-size: 16px; white-space: pre-wrap; }
+.radar .lr-origin .lr-comment-footer { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.radar .lr-origin .lr-comment-footer > small { flex-basis: 100%; }

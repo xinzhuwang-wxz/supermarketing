@@ -15,3 +15,7 @@ layer: attribute
 ## 复核
 
 查回两期样本和指标定义，核对月报文件。去除跨账号重复汇总，缺快照则撤回净增推算。仅处理获准使用的材料，报告用匿名标识。外部检索、账号访问、外发和付费需另获授权。
+
+## 月度数据核对
+
+运行 `python skills/builtin/skill-social-performance-review/scripts/review.py score --input month.json`。提供 platform、account_id、month（YYYY-MM）以及 posts。每条作品需有 post_id、date 和实际读数。缺失项以 null 表示，曝光、阅读和触达分开核算。单件作品的观察结果只用于本件复盘。

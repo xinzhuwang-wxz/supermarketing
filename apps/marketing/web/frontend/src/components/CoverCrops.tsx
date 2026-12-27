@@ -17,7 +17,7 @@ export default function CoverCrops({ path, label, downloadBanner = false }: { pa
       if (!active || !banner.current || !square.current) return
       try {
         drawCoverCrops(image, banner.current, square.current)
-        square.current.toBlob(blob => {
+        square.current.toBlob((blob) => {
           if (!active) return
           if (!blob) return fail()
           href = URL.createObjectURL(blob)

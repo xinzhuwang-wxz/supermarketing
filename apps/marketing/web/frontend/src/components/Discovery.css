@@ -144,3 +144,4 @@
   .breakdown-page > .page-head { margin: 0; }
   .breakdown-page > .breakdown-body { margin-top: 0; }
 }
+.idea-detail .idea-note pre { white-space: pre-wrap; overflow-wrap: anywhere; }

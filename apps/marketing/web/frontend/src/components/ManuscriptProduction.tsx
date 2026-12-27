@@ -116,7 +116,8 @@ function ProductionTools({ draft, allowDraft }: { draft: ManuscriptTools; allowD
         if (!controller.signal.aborted) setReceiptError(error instanceof Error ? error.message : '无法核对公众号草稿回执')
       })
     return () => controller.abort()
-  }, [approved, draft.accountId, draft.browserDraft, draft.platform, draft.publishTargetChosen, draft.revision, draft.variantId, draftRoute, format])
+  }, [approved, draft.accountId, draft.browserDraft, draft.platform, draft.publishTargetChosen, draft.revision, draft.variantId,
+    draftRoute, format])
   async function sendDraft() {
     setConfirm(false)
     setBusy(true)
@@ -160,13 +161,13 @@ function ProductionTools({ draft, allowDraft }: { draft: ManuscriptTools; allowD
     if (!draft.accountId && draft.publishTargetChosen) return null
     if (draftStatus?.draftId) return <div className="ms-production" role="status">
       <strong>已存入公众号草稿箱</strong>
-      <span>草稿 ID {draftStatus.draftId}</span>
+      <details><summary>查看存稿记录</summary><code>{draftStatus.draftId}</code></details>
       <a href="https://mp.weixin.qq.com/" target="_blank" rel="noreferrer">打开公众号后台 ↗</a>
     </div>
     if (draft.receiptOnly) return <div className="ms-production"><small>当前交稿检查需修正；已有公众号回执会继续核对。</small></div>
     if (draft.accountId && !draft.browserDraft && !draft.draftPreparation)
       return <div className="ms-production"><small>此账号未提供公众号草稿写入授权，可导出稿件并在官方后台提交。</small></div>
-    if (draft.accountId && !allowDraft) return <div className="ms-production"><small>当前实例限制远端写入，已保留原稿及回执。</small></div>
+    if (draft.accountId && !allowDraft) return <div className="ms-production"><small>当前工作区未开放直接存稿，已保留原稿及回执。</small></div>
     if (draft.accountId && !draft.browserDraft && (media.length > 1 || draft.tags.trim())) {
       return <div className="ms-production"><small>该账号的独立审批稿无法核对当前图位、图注和话题。请下载交接包，按预览在公众号后台核对后提交。</small></div>
     }
@@ -177,10 +178,14 @@ function ProductionTools({ draft, allowDraft }: { draft: ManuscriptTools; allowD
       <a href="https://mp.weixin.qq.com/" target="_blank" rel="noreferrer">打开公众号后台 ↗</a>
     </div>
     return <div className="ms-production">
-      {draftStatus?.priorDraftId && <p role="status">历史公众号草稿 ID {draftStatus.historicalDraftIds?.join( '、' ) ?? draftStatus.priorDraftId}。{
+      {draftStatus?.priorDraftId && <div role="status">已有旧草稿。{
         draftStatus.priorDraftAccount === 'different' ? '旧回执属于另一个公众号。' :
           draftStatus.priorDraftAccount === 'unverified' ? '旧回执的公众号身份未核明。' : '本地稿件内容已变化。'
-      }请先到公众号后台核对旧稿。</p>}
+      }请先到公众号后台核对旧稿。
+      <details><summary>查看历史存稿记录</summary>
+        <code>{draftStatus.historicalDraftIds?.join('、') ?? draftStatus.priorDraftId}</code>
+      </details>
+      </div>}
       {draftStatus && !draftStatus.accountFingerprint && <div className="ms-row" role="status">
         <small>{draftStatus.unavailableReason || '公众号草稿箱需要登录。'} 可直接使用下方的排期与人工交接。</small>
         {writeAllowed && draft.sourceId && draft.variantId && <button type="button" className={button} disabled={busy} onClick={() => {
@@ -211,7 +216,7 @@ function ProductionTools({ draft, allowDraft }: { draft: ManuscriptTools; allowD
             <button className={button} onClick={sendDraft}>{draftStatus?.priorDraftId ? '已核对旧草稿，确认新存当前版' : '确认只存草稿'}</button>
             <button className={button} onClick={() => setConfirm(false)}>取消</button>
           </> : <button className={button} disabled={busy || !draftStatus?.accountFingerprint} onClick={() => setConfirm(true)}>{busy || !draftStatus ? (receiptError ? '草稿回执待核对' : '正在核对草稿箱…') : '存入公众号草稿箱'}</button>}
-        </div> : <small>{!writeAllowed ? '当前实例限制远端写入，可复制富文本或导出交接包。' : '存入公众号后台需要有效标题和封面图，素材仅限图片。'}</small>}
+        </div> : <small>{!writeAllowed ? '当前工作区未开放直接存稿，可复制富文本或导出交接包。' : '存入公众号后台需要有效标题和封面图，素材仅限图片。'}</small>}
       {notice && <div role="status">{notice}</div>}
     </div>
   }

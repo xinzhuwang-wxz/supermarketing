@@ -4,6 +4,8 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 import json
 import os
+import re
+import stat
 from pathlib import Path
 from uuid import uuid4
 
@@ -73,15 +75,16 @@ def configured_attachments(session_root):
 
 
 class SessionWriter:
-    def __init__(self, root):
+    def __init__(self, root, descriptor):
         self.root = root
-        self.process = None
+        self.descriptor = descriptor
+        self.processes = []
 
     def track(self, process):
-        self.process = process
+        self.processes.append(process)
 
     def stopped(self):
-        return self.process is None or self.process.poll() is not None
+        return all(process.poll() is not None for process in self.processes)
 
 
 @contextmanager
@@ -93,11 +96,12 @@ def shared_session_writer(root, purpose):
 
     owner = uuid4().hex
     record = json.dumps({
-        "owner": owner, "purpose": purpose,
+        "owner": owner, "purpose": purpose, "lock": "flock-v1",
         "createdAt": datetime.now(timezone.utc).isoformat(),
     }, sort_keys=True).encode()
     pending = f".supermarketing-session-writer-{owner}.tmp"
     directory = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    guard = None
     try:
         descriptor = os.open(pending, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600, dir_fd=directory)
         try:
@@ -105,6 +109,11 @@ def shared_session_writer(root, purpose):
                 stream.write(record)
                 stream.flush()
                 os.fsync(stream.fileno())
+                # Publish only after locking. Keep the same open file description in both children.
+                import fcntl
+
+                fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                guard = os.dup(stream.fileno())
             try:
                 os.link(pending, WRITER_RECORD, src_dir_fd=directory, dst_dir_fd=directory,
                         follow_symlinks=False)
@@ -114,7 +123,7 @@ def shared_session_writer(root, purpose):
         finally:
             os.unlink(pending, dir_fd=directory)
 
-        lease = SessionWriter(root)
+        lease = SessionWriter(root, guard)
         try:
             yield lease
         finally:
@@ -125,9 +134,69 @@ def shared_session_writer(root, purpose):
                 except FileNotFoundError:
                     raise RuntimeControlError("共享 DSH 写者记录已改变，保留当前写权状态。") from None
                 with os.fdopen(fd, "rb") as stream:
-                    if stream.read(len(record) + 1) != record:
+                    if (not os.path.samestat(os.fstat(guard), os.fstat(fd))
+                            or stream.read(len(record) + 1) != record):
                         raise RuntimeControlError("共享 DSH 写者记录已改变，保留当前写权状态。")
                 os.unlink(WRITER_RECORD, dir_fd=directory)
                 os.fsync(directory)
+    finally:
+        if guard is not None:
+            os.close(guard)
+        os.close(directory)
+
+
+def inspect_writer(store, retire_owner=None):
+    """Retire a stopped writer by exact identity. Keep its record on the original mount."""
+    if os.name != "posix":
+        raise RuntimeControlError("共享写者接管要求支持文件锁的 POSIX 挂载。")
+    import fcntl
+
+    sessions = configured_sessions()
+    root = sessions if store == "sessions" else configured_attachments(sessions)
+    if root is None:
+        raise RuntimeControlError("请先配置对应的共享挂载。")
+    directory = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        try:
+            fd = os.open(WRITER_RECORD, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW, dir_fd=directory)
+        except FileNotFoundError:
+            if retire_owner is not None:
+                raise RuntimeControlError("原写者已变化，请重新核对。") from None
+            return {"store": store, "state": "free"}
+        with os.fdopen(fd, "rb") as stream:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_size > 1024:
+                raise RuntimeControlError("写者记录异常，请核对挂载。")
+            record = json.loads(stream.read(1025))
+            if (not isinstance(record, dict) or record.get("lock") != "flock-v1"
+                    or not isinstance(record.get("owner"), str)
+                    or not re.fullmatch("[0-9a-f]{32}", record["owner"])
+                    or record.get("purpose") not in ("web", "attachments", "backup", "backup-attachments")):
+                raise RuntimeControlError("无法验证此版本的写者锁，请保留记录并人工核对原端。")
+            owner = record["owner"]
+            result = {"store": store, "owner": owner, "purpose": record["purpose"]}
+            try:
+                fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                if retire_owner is not None:
+                    raise RuntimeControlError("原写者或子进程仍在运行，禁止接管。") from None
+                return {**result, "state": "busy"}
+            if not os.path.samestat(info, os.stat(WRITER_RECORD, dir_fd=directory, follow_symlinks=False)):
+                raise RuntimeControlError("写者记录已变化，请重新核对。")
+            if retire_owner is None:
+                return {**result, "state": "unlocked"}
+            if retire_owner != owner:
+                raise RuntimeControlError("原写者已变化，请重新核对。")
+            retired = f".supermarketing-session-writer-{owner}.retired"
+            try:
+                os.link(WRITER_RECORD, retired, src_dir_fd=directory, dst_dir_fd=directory,
+                        follow_symlinks=False)
+            except FileExistsError:
+                if not os.path.samestat(info, os.stat(retired, dir_fd=directory, follow_symlinks=False)):
+                    raise RuntimeControlError("原写者存档冲突，请核对挂载。") from None
+            os.fsync(directory)
+            os.unlink(WRITER_RECORD, dir_fd=directory)
+            os.fsync(directory)
+            return {**result, "state": "retired"}
     finally:
         os.close(directory)

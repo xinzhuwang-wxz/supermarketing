@@ -2,17 +2,17 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { onAccountBindingChange, onAccountSelectionChange } from './api'
 import { manuscripts, type Manuscript, type Variant } from './manuscripts'
-import { editorial, rejected, resolutionKey, type Command, type History, type Proposal } from './editorial'
+import { editorial, onEditorialRevocation, rejected, resolutionKey, type Command, type History, type Proposal } from './editorial'
 
 type Options = {
   source: Manuscript
   version?: Variant
   clear: () => void
-  done: (source: Manuscript, id: string, notice: string) => void
+  done: (source: Manuscript, id: string, notice: string, showNext?: boolean) => void
 }
 
 export const resultLabel = {
-  merged: '已合并独立修改', applied: '已保存改稿', unchanged: '内容未变化', conflict: '有冲突，等待人工确认',
+  merged: '已合并独立修改', applied: '改稿已保存', unchanged: '内容未变化', conflict: '有冲突，等待人工确认',
   locked: '已锁定', unlocked: '已解除锁定', resolved: '已处理冲突', undone: '已撤销并保留历史',
 }
 
@@ -67,7 +67,8 @@ export function useEditorialSession({ source, version, clear, done }: Options) {
         }
         const latest = await manuscripts.get(source.id, signal)
         if (signal.aborted) return
-        if (!latest.variants.some(v => v.id === version.id && v.revision >= result.revision)) {
+        const saved = latest.variants.find(v => v.id === version.id)
+        if (latest.id !== source.id || !saved || saved.revision < result.revision) {
           throw Error('已查到操作回执，稿件版本尚未同步，请再次查回')
         }
         forget()
@@ -75,7 +76,8 @@ export function useEditorialSession({ source, version, clear, done }: Options) {
         if (command.action === 'resolve') sessionStorage.removeItem(resolutionKey(version.id, command.conflictId))
         setRationale('')
         window.dispatchEvent(new Event('manuscript-calendar-updated'))
-        done(latest, version.id, resultLabel[result.status] + (result.reviewInvalidated ? '，请重新审核' : ''))
+        const changed = result.reviewInvalidated || result.status === 'applied' || result.status === 'merged'
+        done(latest, version.id, resultLabel[result.status], changed && saved.revision === result.revision && result.status !== 'conflict')
       } else if (refreshCopy && data.revision !== version.revision) {
         const latest = await manuscripts.get(source.id, signal)
         if (!signal.aborted) done(latest, version.id, '已读取最新稿件')
@@ -109,9 +111,15 @@ export function useEditorialSession({ source, version, clear, done }: Options) {
       setLoading(false)
       setError('经营账号或绑定发生变化，请刷新协作记录')
     }
+    const offGrant = onEditorialRevocation(id => {
+      if (id !== versionId) return
+      setHistory(previous => previous && { ...previous, grantId: '' })
+      setNotice('此稿的 Agent 授权已关闭')
+      if (!submitting.current) load()
+    })
     const offAccount = onAccountSelectionChange(invalidate)
     const offBinding = onAccountBindingChange(invalidate)
-    return () => { current.current?.abort(); offAccount(); offBinding() }
+    return () => { current.current?.abort(); offAccount(); offBinding(); offGrant() }
   }, [key, versionId])
 
   async function send(command: Command) {

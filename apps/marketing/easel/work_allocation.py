@@ -35,6 +35,8 @@ class Allocate(BaseModel):
     platform_cap: int = Field(ge=0,le=1000000)
     frequency: int = Field(ge=0,le=10000)
     reason: str = Field(min_length=1,max_length=1000)
+    writer: str | None = Field(default=None, max_length=120)
+    angles: dict[UUID, str] | None = Field(default=None, max_length=1000)
     priority: list[UUID] = Field(default_factory=list,max_length=1000)
 
 
@@ -62,6 +64,7 @@ def allocation_ledger(directory, *, preview=False):
         CREATE TABLE IF NOT EXISTS allocation(id TEXT PRIMARY KEY, opportunity TEXT REFERENCES opportunity,
             run TEXT REFERENCES match_run, version INTEGER, previous TEXT REFERENCES allocation, campaign TEXT REFERENCES campaign,
             command TEXT UNIQUE, digest TEXT, inputs TEXT, created TEXT, UNIQUE(opportunity,version), UNIQUE(opportunity,digest));
+        CREATE TABLE IF NOT EXISTS allocation_writer(allocation TEXT PRIMARY KEY REFERENCES allocation,account TEXT,generation INTEGER);
         CREATE TABLE IF NOT EXISTS allocation_command(id TEXT PRIMARY KEY, allocation TEXT REFERENCES allocation,
             opportunity TEXT, digest TEXT);
         CREATE TABLE IF NOT EXISTS allocation_work(id TEXT PRIMARY KEY REFERENCES work_ref,opportunity TEXT REFERENCES opportunity,
@@ -214,6 +217,30 @@ def committed_work(db, campaign, scheduled):
     return obligations.keys()
 
 
+def work_costs(db, oid, viewer, generation):
+    """Live production costs by work. Never conflate reservations with paid invoices."""
+    ledger = {}
+    if not viewer:
+        return ledger
+    has_requests = db.execute("SELECT 1 FROM sqlite_master WHERE name='work_run_request'").fetchone()
+    for row in db.execute("""SELECT w.id,r.cents,r.minutes,r.day FROM allocation_work w
+            LEFT JOIN allocation_reservation r ON r.work=w.id WHERE w.opportunity=? AND w.account=?""", (oid,viewer)):
+        latest = db.execute("""SELECT json_extract(detail,'$.bindingGeneration') FROM allocation_decision
+                               WHERE work=? ORDER BY rowid DESC LIMIT 1""",(row["id"],)).fetchone()
+        if not latest or (latest[0] or 0) != generation:
+            continue
+        entry = dict(row)
+        if has_requests:
+            entry.update(db.execute("""SELECT COUNT(*) requests, COALESCE(SUM(q.fee_cents),0) actual,
+                    COUNT(CASE WHEN q.fee_status IN ('pending','unknown','unreported') OR
+                        (q.fee_cents IS NULL AND q.fee_status NOT IN ('local','not_submitted','no_charge','simulated'))
+                        THEN 1 END) unresolved
+                FROM work_run r JOIN work_run_attempt a ON a.run=r.id JOIN work_run_request q ON q.attempt=a.id
+                WHERE r.work=? AND r.account=?""", (row["id"],viewer)).fetchone())
+        ledger[row["id"]] = entry
+    return ledger
+
+
 def routes(directory):
     router=APIRouter(prefix="/api/marketing-signals/opportunities")
 
@@ -226,7 +253,9 @@ def routes(directory):
             if wake["asset"] not in visible:
                 wake.pop("asset")
         brief=db.execute("SELECT brief_version,deadline,budget_cents FROM campaign WHERE id=?",(row["campaign"],)).fetchone()
-        return {**dict(row),"inputs":json.loads(row["inputs"]), "wakes":wakes,"brief":dict(brief),
+        origin = db.execute("SELECT account,generation FROM allocation_writer WHERE allocation=?", (aid,)).fetchone()
+        return {**dict(row),"inputs":json.loads(row["inputs"]), "wakes":wakes, "origin":dict(origin) if origin else None,
+                "workCosts":work_costs(db,row["opportunity"],viewer,directory.get(viewer)["bindingGeneration"] if viewer else 0),"brief":dict(brief),
                 "decisions":[visible_decision(json.loads(x[0]),viewer) for x in db.execute("SELECT detail FROM allocation_decision WHERE allocation=? ORDER BY rowid",(aid,))],
                 "results":[dict(x) for x in db.execute("""SELECT o.key,o.work,o.outcome,o.received,o.status,v.allocation,
                 CASE WHEN w.account=? THEN o.evidence ELSE '切换至本号查看凭据' END evidence
@@ -308,7 +337,7 @@ def routes(directory):
                 db.execute("INSERT OR IGNORE INTO allocation_brief VALUES(?,?,?,?,?)",
                            (campaign,original["brief_version"],original["budget_cents"],original["deadline"],"原活动简报"))
                 save_brief(db, original, {"budget_cents":cmd.budget,"deadline":deadline.isoformat()},cmd.reason,
-                           viewer,directory.get(viewer)["bindingGeneration"] if viewer else 0)
+                           viewer,directory.get(viewer)["bindingGeneration"] if viewer else 0,writer=cmd.writer or "")
                 brief_version+=1
                 db.execute("INSERT INTO allocation_brief VALUES(?,?,?,?,?)",
                            (campaign,original["brief_version"]+1,cmd.budget,deadline.isoformat(),cmd.reason))
@@ -357,6 +386,10 @@ def routes(directory):
             shots = capture_requirements(directory.root, campaign) if gap_works else {}
             if any(w["account"] not in {r["account"] for r in rows} for w in previous_works):
                 raise HTTPException(409,"候选版本遗漏历史工作，请重评完整范围")
+            angles = payload.get("angles", {})
+            if not set(angles) <= {r["account"] for r in rows} - out_of_scope or any(
+                    not v.strip() or len(v)>300 for v in angles.values()):
+                raise HTTPException(422,"请为本轮候选填写有效角度，每号最多 300 字")
             priority=list(dict.fromkeys(map(str,cmd.priority)))
             if not set(priority)<={r["account"] for r in rows}:
                 raise HTTPException(422,"人工排序包含其他机会的账号")
@@ -366,6 +399,8 @@ def routes(directory):
             db.execute("INSERT INTO allocation VALUES(?,?,?,?,?,?,?,?,?,?)",(aid,oid,run,cmd.previous+1,prev["id"] if prev else None,
                        campaign,str(cmd.command),digest,json.dumps(payload,ensure_ascii=False),now.isoformat()))
             db.execute("INSERT INTO allocation_command VALUES(?,?,?,?)",(key,aid,oid,digest))
+            db.execute("INSERT INTO allocation_writer VALUES(?,?,?)",
+                       (aid,viewer,directory.get(viewer)["bindingGeneration"] if viewer else 0))
             for r in rows:
                 account=r["account"]
                 platform=r["platform"]
@@ -473,6 +508,21 @@ def routes(directory):
                     "gap":gap,"reservation":reservation,"state":state,"reason":reason,"cold_start":r["cold_start"],
                     "unselected_windows":consecutive+1 if state not in {"ready","adopted"} else 0,
                     "next_review":{"needs_reevaluation":"用已验收素材重评资源后","waiting":"补充合格素材后","deferred":"预算、审核余量或新窗口变化时","expired":"负责人确认新截止后"}.get(state,"结果到达时")}
+                if account in angles:
+                    item["angle"] = angles[account].strip()
+                if prev and existing and (state=="adopted" or held):
+                    before = db.execute("SELECT detail FROM allocation_decision WHERE allocation=? AND account=?",
+                                        (prev["id"],account)).fetchone()
+                    original_angle = json.loads(before[0]).get("angle") if before else None
+                    if item.get("angle") and original_angle != item["angle"]:
+                        raise HTTPException(409,"已有制作承诺，请保留本号原角度或另开机会")
+                    if original_angle:
+                        item["angle"] = original_angle
+                if work_id and not held and state in {"waiting","ready"}:
+                    title = original["title"] + " · " + r["name"]
+                    if item.get("angle"):
+                        title += " · " + item["angle"]
+                    db.execute("UPDATE work_ref SET title=? WHERE id=?", (title,work_id))
                 if held:
                     item["retained_cents"] = held["cents"]
                 db.execute("INSERT INTO allocation_decision VALUES(?,?,?,?,?)",(did,aid,account,work_id,json.dumps(item,ensure_ascii=False)))

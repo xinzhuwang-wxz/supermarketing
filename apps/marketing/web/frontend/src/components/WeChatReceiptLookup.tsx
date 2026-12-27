@@ -75,7 +75,7 @@ export default function WeChatReceiptLookup({ operationId, currentReader, onScop
       if (signal.aborted) return
       if (!sameReader(latest, reader) || !valid(result, reader, operationId, Boolean(confirmed))) {
         onScopeLost()
-        clear('原操作或账号授权未能核对，请检查绑定后再查看')
+        clear('无法核对存稿记录或账号授权，请确认公众号绑定后再查')
         return
       }
       setState({ kind: 'found', reader, result })
@@ -85,8 +85,8 @@ export default function WeChatReceiptLookup({ operationId, currentReader, onScop
       if (status === 403 || status === 409) onScopeLost()
       clear(status === 403 ? '请切回原公众号并核对读取授权'
         : status === 404 ? '本机未找到可核实的原存稿记录'
-        : status === 409 ? '请核对原回执、绑定及登录状态。若已有查询在进行，稍后查看上次核实'
-        : '暂时无法读取核实结果，请稍后查看上次核实')
+          : status === 409 ? '请核对存稿记录、账号绑定和登录状态。若正在查询，请稍后查看上次核实'
+            : '暂时无法读取核实结果，请稍后查看上次核实')
     } finally {
       if (pending.current === controller) pending.current = null
     }
@@ -94,16 +94,16 @@ export default function WeChatReceiptLookup({ operationId, currentReader, onScop
 
   return <section className="wechat-receipt-lookup" aria-label="公众号草稿去向">
     <h2>公众号草稿去向</h2>
-    <p>存稿回执只记录当时的结果。查看上次核实只读本机，换绑后须核对原账号和公众号主体。</p>
+    <p>先查看本机记录，核对原账号后再查询草稿现状。</p>
     {state.kind === 'found' && <div role="status">
       <h3>{observations[state.result.status][0]}</h3>
       {typeof state.result.originalTitle === 'string' && <p>{state.result.originalTitle}</p>}
       <dl>
-        <div><dt>当前公众号</dt><dd>{state.reader.displayName} · 第 {state.result.bindingGeneration} 代绑定</dd></div>
-        <div><dt>原操作</dt><dd>第 {state.result.originalGeneration} 代绑定 · 当时已存草稿</dd></div>
+        <div><dt>当前公众号</dt><dd>{state.reader.displayName}</dd></div>
+        <div><dt>存稿记录</dt><dd>{state.result.originalGeneration === state.reader.bindingGeneration ? '本次绑定后' : '重新绑定前'} · 当时已存草稿</dd></div>
       </dl>
       {state.result.originalGeneration !== state.reader.bindingGeneration &&
-        <p>同一公众号主体指纹匹配，仅核实旧记录，原审批不会续用。</p>}
+        <p>已确认是同一公众号。重新绑定前的审批已失效。</p>}
       <WeChatObservation result={state.result} />
       <p>后台核实将联网只读草稿箱和发表记录，不会存稿或发表。</p>
     </div>}

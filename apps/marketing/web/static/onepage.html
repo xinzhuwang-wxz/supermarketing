@@ -1,0 +1,149 @@
+<!doctype html>
+<!-- Modified by SuperMarketing contributors. See NOTICE for changes and upstream terms. -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="用 SuperMarketing 整理选题、撰稿、查找素材，再核对待发布的版本。">
+<title>开始使用 · SuperMarketing</title>
+<style>
+:root{color-scheme:light dark;--bg:#f8f9fb;--paper:white;--ink:#202333;--muted:#596174;--line:#dfe2eb;--accent:#185c52;--soft:#e2f3ed}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 system-ui,"PingFang SC",sans-serif}
+a{color:var(--accent);text-decoration:none;text-underline-offset:5px}
+a:hover{text-decoration:underline}
+a:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:4px;border-radius:5px}
+.wrap{width:min(1120px,90%);margin:auto}
+header,footer,.brand,.actions,.top{display:flex;align-items:center;gap:22px}
+header,footer,.top{justify-content:space-between}
+header{height:84px;border-bottom:1px solid var(--line)}
+.brand{font-size:19px;color:var(--ink);letter-spacing:-.5px;font-weight:650;gap:10px}
+.brand svg{width:32px;height:32px}
+header a,footer{font-size:14px}
+.hero{display:grid;grid-template-columns:1.1fr 1fr;align-items:center;gap:6%;padding:clamp(48px,7.6vw,98px) 0}
+.kicker{color:var(--accent);font-weight:600;font-size:14px;letter-spacing:.09em}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(36px,4.45vw,60px);line-height:1.2;letter-spacing:-.045em;font-weight:650;margin:18px 0 24px}
+h1 span{color:var(--accent)}
+p{color:var(--muted);max-width:32em;text-wrap:pretty}
+.actions{margin-top:32px;flex-wrap:wrap;font-size:15px}
+.primary{background:var(--accent);
+  color:var(--paper);
+  border-radius:10px;display:inline-flex;align-items:center;gap:22px;padding:12px 21px;font-weight:600}
+.primary:hover{text-decoration:none;filter:brightness(1.09)}
+.art{border-radius:22px;background:linear-gradient(145deg,#dbe5ff,#edeafa 65%,#fbebcf);position:relative;padding:11% 9%;isolation:isolate}
+.art:before{content:"";position:absolute;inset:0;background:radial-gradient(#5c6a9a32 1px, transparent 1.2px) 0 0/20px 20px;z-index:-1}
+.sheet{background:var(--paper);padding:24px;border-radius:15px;box-shadow:0 18px 40px -16px #30356352}
+.sheet .top{font-size:13px;color:var(--muted)}
+.pill{background:var(--soft);color:var(--accent);border-radius:16px;padding:2px 10px}
+.sheet h3{font-size:21px;margin:12px 0 15px;font-weight:600}
+.print{width:100%;display:block;border-radius:9px}
+.proof{display:flex;gap:10px;flex-wrap:wrap;font-size:13px;margin-top:17px;color:var(--muted)}
+.proof span:first-letter{color:var(--accent)}
+#guide{border-block:1px solid var(--line);padding:38px 0 44px}
+h2{font-size:26px;letter-spacing:-.04em;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:22px}
+.grid article{background:var(--paper);
+  border:1px solid var(--line);
+  border-radius:15px;padding:24px;display:flex;flex-direction:column;gap:12px}
+.grid svg{color:var(--accent);width:24px;height:24px;margin-bottom:4px}
+.grid h3{font-weight:600;font-size:18px}
+.grid p,.faq p{font-size:15px;line-height:1.8}
+.grid a{font-size:14px;font-weight:550;margin-top:auto;padding-top:8px}
+.faq{display:grid;grid-template-columns:1fr 2fr;gap:24px;padding:48px 0 62px}
+summary{cursor:pointer;font-weight:550;padding:15px 0}
+details{border-bottom:1px solid var(--line)}
+details p{padding:0 0 18px;max-width:none}
+footer{border-top:1px solid var(--line);padding-block:22px;flex-wrap:wrap;color:var(--muted)}
+@media(prefers-color-scheme:dark){
+:root{--bg:#161922;--paper:#222733;--line:#373d4c;--ink:#f1f3fb;--muted:#b3bacb;--accent:#91e4ca;--soft:#224840}
+.art{background:linear-gradient(135deg,#374870,#3b394e,#55483d)}
+}
+@media(max-width:760px){
+header{height:68px}.brand{font-size:16px;gap:7px}.brand svg{width:27px;height:27px}
+.hero,.grid,.faq{grid-template-columns:1fr;gap:18px}
+.hero{padding:36px 0 32px;gap:32px}.art{padding:7%}.sheet{padding:17px}.sheet h3{font-size:18px}
+.actions{margin-top:22px;gap:18px}h1{margin:12px 0 16px;font-size:clamp(32px,9.5vw,46px)}
+.grid article{padding:20px}.grid a{padding-bottom:6px}.faq{padding-block:30px}footer{gap:12px}
+}
+</style>
+</head>
+<body><div class="wrap">
+<header><div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="9" fill="#15594f"/>
+  <path d="M7 22V10l9 9 9-9v12" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="16" cy="9" r="2.5" fill="#a1f3c4"/>
+</svg> SuperMarketing</div><a class="foot-info" href="../" data-home="">返回工作台 ↗</a></header>
+<main>
+<section class="hero">
+  <div>
+    <div class="kicker">内容创作工作台</div>
+    <h1>把零散的想法<br><span>写成一篇好稿。</span></h1>
+    <p>从一条选题或一份素材开始，按账号风格写稿、配图、审校。发布前，再确认一次账号和最终版本。</p>
+    <div class="actions"><a class="primary" href="../" data-home="">打开工作台 <span aria-hidden="true">→</span></a>
+      <a href="#guide">选择起点 ↓</a></div>
+  </div>
+  <div class="art">
+    <article class="sheet" aria-label="虚构稿件示例">
+      <div class="top"><span>城市漫游 · 示例稿件</span><span class="pill">待审</span></div>
+      <h3>周末，沿着河岸走进春天</h3>
+      <svg class="print" viewBox="0 0 400 153" aria-hidden="true">
+        <path fill="#e2edf8" d="M0 0h400v153H0z"/>
+        <circle fill="#ffb861" cx="291" cy="45" r="29"/>
+        <path fill="#a6b7eb" d="M0 47Q40 24 110 57T260 60Q325 28 400 52V153H0"/>
+        <path fill="#566ab4" d="M0 43Q76 49 147 84Q214 112 277 81T400 61V153H0"/>
+        <path fill="#1a716e" d="M0 77Q82 48 155 90Q254 128 400 80V153H0"/>
+        <path fill="#fff0c9" d="M243 97C342 110 133 108 178 119S301 131 323 153H190C197 135 54 130 105 117S313 107 217 97Z"/>
+        <g fill="#163d46"><path d="M19 119l18-75 18 75zm34-12 18-90 19 90zm35 15 14-62 16 62z"/>
+          <path d="M0 106q58-17 110 19l88 28H0zm400-11q-51-9-115 30l51 28h64z"/>
+        </g>
+        <g fill="#f5d185"><circle cx="48" cy="119" r="3"/><circle cx="62" cy="131" r="4"/><circle cx="331" cy="134" r="4"/></g>
+      </svg>
+      <div class="proof"><span>✓ 核对路线</span><span>✓ 补上图注</span><span>○ 确认发布时间</span></div>
+    </article>
+  </div>
+</section>
+<section id="guide">
+  <h2>今天想从哪一步开始？</h2>
+  <div class="grid">
+    <article>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+        <path d="M20 14a4 4 0 01-4 4H9l-5 3V7a4 4 0 014-4h8a4 4 0 014 4zM8 8h8M8 12h5"/></svg>
+      <h3>整理想法</h3><p>告诉创作助手想写给谁、手头有哪些材料。先把大纲聊清楚，再决定从哪里落笔。</p>
+      <a href="../#/chat" data-home="#/chat">开始对话 →</a>
+    </article>
+    <article>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+        <rect x="3" y="4" width="18" height="16" rx="3"/>
+        <circle cx="9" cy="9" r="2"/>
+        <path d="m4 18 5-4 3 2 5-6 4 5"/></svg>
+      <h3>找一份素材</h3><p>按项目查找图片、视频、录音和文稿。打开原件确认内容，也可以下载到本机。</p>
+      <a href="../#/outputs" data-home="#/outputs">查看内容库 →</a>
+    </article>
+    <article>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+        <rect x="4" y="3" width="16" height="18" rx="3"/>
+        <path d="M8 8h8M8 12h4m-4 4h3m2 0 2 2 4-5"/></svg>
+      <h3>沿用账号风格</h3><p>查看现有创作画像，核对读者、语气和常用表达，再带着这些要求写稿。</p>
+      <a href="../#/profile" data-home="#/profile">查看画像 →</a>
+    </article>
+  </div>
+</section>
+<section class="faq"><h2>开始之前</h2><div>
+  <details><summary>还没连接模型，可以做什么？</summary>
+    <p>先查看本机保存的内容和画像。完整版还能在稿件工作室手写草稿。需要对话时，先在完整版设置中连接可用模型。</p></details>
+  <details><summary>为什么打开的是基础工作台？</summary>
+    <p>完整版尚未就绪时，基础工作台仍可查阅文件、画像和本机对话记录。连接模型后，可继续对话或使用已配置的技能。</p></details>
+  <details><summary>如何确认稿件已经发布？</summary>
+    <p>稿件保存或审核通过后仍需发布。使用完整版的发布中心核对平台结果。人工发布后，记得回来登记作品链接。</p></details>
+  <details><summary>项目来源与许可</summary>
+    <p>SuperMarketing 在 DeepSeek Harness 运行环境和 ZJU-REAL 的 Easel 应用基础上独立开发。许可范围与第三方声明请查阅随附的 LICENSE、NOTICE 和第三方声明文件。</p></details>
+</div></section>
+</main>
+<footer><span>SuperMarketing</span><a href="../static/index.html" data-home="static/index.html">打开基础工作台 ↗</a></footer>
+</div>
+<script>
+const root=new URL(location.pathname.endsWith('/static/onepage.html')?'../':'./',location.href)
+for(const link of document.querySelectorAll('[data-home]'))link.href=new URL(link.dataset.home,root)
+</script>
+</body></html>

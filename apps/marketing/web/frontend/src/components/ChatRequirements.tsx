@@ -59,7 +59,8 @@ function TurnChecks({ session, turn, reply, children }: CheckProps) {
         if (!data.replyDigest || data.replyDigest !== await hash(reply)) throw new Error('当前回复与原轮次不一致，无法沿用检查结果')
         if (!controller.signal.aborted) set({ epoch, data })
       }).catch((error) => {
-        if (!controller.signal.aborted) set({ epoch, error: String(error) })
+        if (!controller.signal.aborted) set({ epoch, error: error instanceof Error && !(error instanceof TypeError)
+          ? error.message : '无法读取本轮交稿记录，请重试' })
       })
     return () => controller.abort()
   }, [epoch, session, root, reply])
@@ -121,19 +122,25 @@ function TurnChecks({ session, turn, reply, children }: CheckProps) {
       {changed && <div role="alert">
         <p>原稿已更新。已保留旧版手改内容，请复制需要的部分后再编辑新稿。</p>
         <textarea className="sm-field" readOnly aria-label="旧版手改内容" value={draft} rows={5} />
-        <button className="sm-btn" type="button" onClick={() => { setDraft(undefined); setFileIndex(0) }}>放弃旧版手改</button>
+        <button className="sm-btn" type="button" onClick={() => {
+          if (!window.confirm('放弃保留的旧版手改内容？')) return
+          setDraft(undefined)
+          setFileIndex(0)
+        }}>放弃旧版手改</button>
       </div>}
       {editable && !changed && <details>
         <summary>{revised ? '查看与编辑手改版' : result.fileBody !== undefined ? '手改交付文件并复验' : '手改回复并复验'}</summary>
         {documents && <label>待修订文件
           <select className="sm-field" value={fileIndex} disabled={saving || dirty} onChange={event => setFileIndex(Number(event.target.value))}>
-            {documents.map((doc, i) => <option key={doc.path} value={i}>{doc.path}</option>)}
+            {documents.map((doc, i) => <option key={doc.path} value={i}>{i + 1} · {doc.path.split('/').at(-1)}</option>)}
           </select>
         </label>}
         <textarea className="sm-field" aria-label="手改版正文" rows={7} disabled={saving}
           value={draft ?? currentFile?.body ?? result.fileBody ?? result.edit ?? reply} onChange={event => setDraft(event.target.value)} />
         <small>点击重新检查保存手改版，保留原稿。复验不调用模型。</small>
-        {dirty && <button type="button" className="sm-btn" disabled={saving} onClick={() => setDraft(undefined)}>放弃本次修改</button>}
+        {dirty && <button type="button" className="sm-btn" disabled={saving} onClick={() => {
+          if (window.confirm('放弃本次未保存的修改？')) setDraft(undefined)
+        }}>放弃本次修改</button>}
       </details>}
       {result.edit && !pending && <button type="button" className="sm-btn" onClick={() => void copyEdited()}>复制已核对的手改版</button>}
       {copyResult && !pending && <p role="status">{copyResult}</p>}

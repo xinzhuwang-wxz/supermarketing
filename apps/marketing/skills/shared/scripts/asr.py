@@ -126,23 +126,19 @@ def _wrap_line(text: str, max_chars: int) -> str:
     if max_chars <= 0 or len(text) <= max_chars:
         return text
     lines: list[str] = []
-    cur = ""
-    for ch in text:
-        cur += ch
-        # 达到长度且落在标点后 → 断行；或严重超长（1.4x）强制断
-        if len(cur) >= max_chars and (ch in _ZH_PUNCT or _is_ascii_space(ch)):
-            lines.append(cur.strip())
-            cur = ""
-        elif len(cur) >= int(max_chars * 1.5):
-            lines.append(cur.strip())
-            cur = ""
-    if cur.strip():
-        lines.append(cur.strip())
-    return "\\N".join(line for line in lines if line)
-
-
-def _is_ascii_space(ch: str) -> bool:
-    return ch == " "
+    while len(text) > max_chars:
+        cut = max_chars
+        if not text[cut].isspace():
+            for pos in range(max_chars, 0, -1):
+                char = text[pos - 1]
+                if char in _ZH_PUNCT or char.isspace():
+                    cut = pos
+                    break
+        lines.append(text[:cut].rstrip())
+        text = text[cut:].lstrip()
+    if text:
+        lines.append(text)
+    return r"\N".join(lines)
 
 
 def _split_long_segment(text: str, start: float, end: float,

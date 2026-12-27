@@ -135,7 +135,8 @@ def collect(ctx, inputs, config):
             if isinstance(raw, dict) and raw.get("feedProof"):
                 verify_source(ctx, raw)
                 selected.add(raw["feedProof"]["sourceKey"])
-    if not sources and not any(story["sources"] for story in stories) and not config["feed"]:
+    empty = not sources and not any(story["sources"] for story in stories) and not config["feed"]
+    if empty:
         gaps.append("请添加信息源或事件，或在「公开来源」启用订阅并填入采集节点")
     if config["feed"]:
         if ctx["trial"]:
@@ -155,7 +156,12 @@ def collect(ctx, inputs, config):
     grouped = defaultdict(list)
     for i, entry in enumerate(sources):
         require(isinstance(entry, dict), "来源格式无效")
-        grouped[entry.get("origin") or entry.get("url") or i].append(entry)
+        key = entry.get("origin") or entry.get("url")
+        try:
+            key = rules._url(key) if isinstance(key, str) else i
+        except ValueError:
+            key = i
+        grouped[key].append(entry)
     cards = []
     chart_issues = []
     for item in stories + [{"sources": rows} for rows in grouped.values()]:
@@ -266,7 +272,9 @@ def collect(ctx, inputs, config):
                     and not rules._eligible(source)
                 ):
                     coverage[source_key] = False
-                    gaps.append(dict(url=source["url"], reason=source["visibility"], status="待核原文"))
+                    gaps.append(
+                        dict(url=source["url"], reason=source["visibility"], status="待核原文", checkedAt=at)
+                    )
                     continue
             except (ValueError, TypeError, AttributeError, KeyError):
                 coverage[source_key] = False
@@ -321,7 +329,10 @@ def collect(ctx, inputs, config):
         **({"feedGrants": sorted(selected)} if selected else {}),
         coverage=coverage,
         sources=[s for c in cards for s in c["sources"]],
-        zeroReason="" if cards else (gaps[0] if gaps and isinstance(gaps[0], str) else "本轮未发现符合范围的材料"),
+        zeroReason="" if cards else gaps[0] if empty else (
+            "全部来源采集失败或受限，待补查" if coverage and not any(coverage.values())
+            else "采集受限或未核实" if gaps else "本轮未发现符合范围的材料"
+        ),
     )
 
 
@@ -401,13 +412,20 @@ def pitch(ctx, inputs, config):
             if not check["new"]:
                 eid, record, reason = matched, history.get(matched, {}), "duplicate"
             elif events[matched]["angles"]:
-                reason = "unchanged"
+                eid, reason = matched, "unchanged"
         if any(source_keys(src) & corrections for src in card["sources"]):
             reason = "recheck"
         if card.get("conflicts") and reason != "recheck":
             reason = "conflict"
         if reason == "recheck":
+            from itertools import islice
+            from .editorial_impacts import citations
+
+            if len(affected) == 1 and not follow and not card.get("action"):
+                eid = next(iter(affected))
             affected.add(eid)
+            keys = correction_keys(card["sources"]) or corrections
+            impacts = list(islice(citations(ctx, history, affected, keys), 21))
             targets = {
                 r["manuscriptId"] for event in affected for r in history.get(event, {}).get("versions", [])
             }
@@ -417,6 +435,12 @@ def pitch(ctx, inputs, config):
                     reason="来源撤回或更正，需复核原稿与已发布记录",
                     targets=sorted(targets),
                     correctionKeys=sorted(correction_keys(card["sources"])),
+                    notices=[
+                        dict(url=s["url"], excerpt=s["text"][:240])
+                        for s in card["sources"] if correction_keys([s]) and rules._visible(s)
+                    ][:5],
+                    citations=impacts[:20],
+                    moreCitations=len(impacts) > 20,
                 )
             )
         if reason in {"new", "follow_up", "duplicate"}:
@@ -470,6 +494,7 @@ def pitch(ctx, inputs, config):
                 event=eid,
                 decision=reason,
                 origins=len({s["origin"] for s in card["sources"]}),
+                reports=len(card["sources"]),
                 topic=card.get("topic", ""),
                 reason=card.get("reason", ""),
                 conflicts=card.get("conflicts", []),
@@ -484,7 +509,11 @@ def pitch(ctx, inputs, config):
         reuse=list(reuse.values()),
         observations=inputs["cards"] if partial else [],
         zeroReason=inputs["zeroReason"]
-        or ("" if selected else ("局部查新，不写稿" if partial else "没有合格的新题材")),
+        or ("" if selected else (
+            "局部查新，不写稿" if partial else
+            "原有材料需复核，未新增稿件" if any(d["decision"] == "recheck" for d in decisions)
+            else "没有合格的新题材"
+        )),
     )
 
 

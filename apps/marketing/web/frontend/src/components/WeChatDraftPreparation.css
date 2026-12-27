@@ -29,3 +29,23 @@
   max-width: 100%;
   box-sizing: border-box;
 }
+
+.wechat-draft-preparation {
+  padding-block: 18px;
+  border: none;
+  line-height: 1.6;
+  font-size: 14px;
+}
+.wechat-draft-preparation legend { font-size: 15px; font-weight: 500; padding-top: 14px; }
+.wechat-draft-preparation label:has(.sm-field) {
+  display: grid; gap: 6px; margin-block: 12px; color: var(--text-secondary); font-size: 13px;
+}
+.wechat-draft-preparation :is(.sm-field,.btn) { min-height: var(--control-height); }
+.wechat-draft-preparation details { margin-block: 10px; }
+.wechat-draft-preparation summary { cursor: pointer; color: var(--accent-end); }
+.wechat-draft-preparation code { white-space: normal; overflow-wrap: anywhere; font-size: 13px; }
+.wechat-draft-preparation [role=alert] { color: var(--red); }
+@media (max-width: 680px) {
+  .wechat-draft-preparation .sm-field { width: 100%; font-size: 16px; }
+  .wechat-draft-preparation :is(button, summary) { min-height: 42px; }
+}

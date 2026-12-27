@@ -159,3 +159,53 @@
   .skill-results .skill-choice .skill-card { min-height: 0; padding: 14px 0 14px 12px; }
   .skill-results .skill-choice .skill-card-icon { width: 32px; height: 32px; }
 }
+
+.skill-records { overflow-wrap: anywhere; }
+.skill-records fieldset, .skill-records label, .skill-record { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.skill-records fieldset { min-width: 0; border: 0; margin-top: 12px; padding: 0; gap: 12px; }
+.skill-records .sm-field { width: 100%; min-width: 0; }
+.skill-records .sm-btn { white-space: normal; height: auto; }
+.skill-record-files { max-height: 200px; overflow: auto; }
+.skill-record-files label { grid-template-columns: auto minmax(0, 1fr); padding-block: 6px; }
+.skill-records .sm-actions { margin-top: 8px; }
+.skill-record { padding: 12px; border-radius: var(--radius); background: var(--surface-2); white-space: pre-wrap; }
+.skill-record a { color: var(--accent-end); }
+
+.skills-page .skill-results h2 span {
+  margin-inline-start: 12px; color: var(--text-secondary); font-size: 13px; font-weight: 400;
+}
+.skills-page .skill-choice .skill-card-desc { display: block; overflow: visible; }
+.skills-page .skill-card-content small.skill-draft-label { display: block; margin-top: 6px; }
+.skills-page .skill-choice .skill-card { min-height: 96px; }
+.skills-page .skill-choice .skill-card-name { flex-basis: auto; }
+.skill-dialog .drawer { width: min(680px,100%); }
+.skill-dialog .drawer-body { overflow-wrap: anywhere; }
+.skill-dialog .skill-intro { margin: 0 0 18px; font-size: 15px; color: var(--text); }
+.skill-dialog .skill-request > summary { font-weight: 500; cursor: pointer; padding-block: 12px; }
+.skill-dialog .skill-request[open] > summary { color: var(--text-secondary); font-size: 13px; }
+.skill-dialog .skill-request .skill-task-heading { margin-top: 0; }
+.skill-dialog .skill-task #skill-prompt { width: 100%; min-height: 110px; line-height: 1.65; resize: vertical; }
+.skill-dialog .skill-run { justify-content: flex-start; }
+.skill-dialog .skill-transfer > .sm-actions { margin-block: 12px; }
+.skill-dialog .skill-transfer .sm-field { min-width: 0; width: 100%; max-width: 100%; }
+.skill-dialog .skill-batch > .sm-btn { justify-self: start; }
+.skill-dialog .skill-batch-row { padding-block: 12px; border-block-start: 1px solid var(--border); }
+.skill-batch-row > div:first-child {
+  display: flex; align-items: center; gap: 10px; justify-content: space-between;
+}
+.skill-batch-row > div:first-child span { color: var(--text-secondary); font-size: 13px; flex: none; }
+.skill-dialog :is(.skill-batch-row, .skill-record) summary { cursor: pointer; font-size: 13px; color: var(--text-secondary); }
+.skill-dialog .skill-batch-row :is(p,summary) { padding-block: 6px; }
+.skill-dialog .skill-batch-row > .sm-actions { margin-top: 6px; }
+.skill-dialog .skill-record { padding: 16px; background: var(--surface-2); border-radius: var(--radius); }
+.skill-dialog .skill-records .sm-actions { margin: 12px 0; }
+.skill-dialog :is(.skill-records,.skill-batch) label { color: var(--text-secondary); font-size: 14px; }
+.skill-dialog .skill-record-files { padding: 8px; background: var(--surface-2); border-radius: var(--radius); }
+.skill-dialog :is(.skill-record, .skill-batch-row) a { color: var(--accent-end); }
+@media (max-width: 768px) {
+  .skill-dialog :is(summary, .sm-btn, select, .icon-btn) { min-height: 44px; }
+  .skill-dialog :is(.skill-batch-row,.skill-record) summary { padding-block: 10px; }
+  .skill-dialog .skill-task .sm-btn { white-space: normal; height: auto; }
+  .skill-dialog .skill-run .sm-btn { flex: 1 1 120px; padding-inline: 8px; }
+  .skills-page .skill-choice .skill-card { min-height: auto; }
+}

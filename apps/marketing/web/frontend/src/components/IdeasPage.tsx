@@ -54,6 +54,8 @@ export default function IdeasPage(props: IdeasPageProps) {
   const account = workspace.accountId ? {
     accountId: workspace.accountId, platform: workspace.platform!, displayName: workspace.displayName!,
     bindingGeneration: workspace.generation,
+    duplicate: workspace.duplicate, prefix: workspace.prefix,
+    hint: 'hint' in workspace && typeof workspace.hint === 'string' ? workspace.hint : undefined,
   } : undefined
   return <IdeaWorkspace navigation={navigation} pendingBrief={briefs.get(scope)}
     rememberBrief={entry => entry ? briefs.set(scope, entry) : briefs.delete(scope)} key={scope} {...props} account={account}
@@ -92,6 +94,10 @@ function IdeaWorkspace({
   const [receiptError, setReceiptError] = useState('')
   const receiptSequence = useRef(0)
   const writing = useRef(!!resuming)
+  const [selecting, setSelecting] = useState(false)
+  const [selection, select] = useState<Record<string,number>>({})
+  const [batchStatus, setBatchStatus] = useState<IdeaStatus>('doing')
+  const [progress, report] = useState('')
   const [detailId, setDetailId] = useState('')
   const [query, setQuery] = useState('')
   const [order,setOrder]=useState('recent')
@@ -187,13 +193,13 @@ function IdeaWorkspace({
   }
 
   useEffect(() => {
-    if (!form) return
+    if (!form && busy !== 'batch') return
     const leave = (event: Event) => {
       if (writing.current) event.preventDefault()
     }
     window.addEventListener('sm:before-page-change', leave)
     return () => window.removeEventListener('sm:before-page-change', leave)
-  }, [form])
+  }, [form, busy])
   const detail = ideas.find(it => it.id === detailId)
   const byStatus = useMemo(() => {
     const g: Record<IdeaStatus, Idea[]> = { pending: [], doing: [], done: [] }
@@ -210,6 +216,9 @@ function IdeaWorkspace({
     return g
   }, [ideas, query, account, visibility,origin,order])
   const visible = COLUMNS.filter(col => (!status || status === col.key) && byStatus[col.key].length)
+  const displayed = visible.flatMap(col => byStatus[col.key])
+  const picked = displayed.filter(item => selection[item.id] === item.revision)
+  const changing = picked.filter(item => statusOf(item.status) !== batchStatus)
   const blocked = !!busy || loadState !== 'ready' || scopeChanged
   const confirmed = recent && ideas.find(it => it.id === recent.id && it.revision === recent.revision &&
     (it.accountId || '') === (recent.accountId || '') && (!it.accountId || it.accountId === account?.accountId))
@@ -276,7 +285,7 @@ function IdeaWorkspace({
       }
       setNeedsCheck(false)
     } catch {
-      if (scope.current === epoch) setMutationError({ key: 'form', message: '最新选题读取失败，手改内容已保留。' })
+      if (scope.current === epoch) setMutationError({ key: 'form', message: '最新选题读取失败，你的修改已保留。' })
     }
   }
   const runMutation = async (key: string, fallback: string, action: () => Promise<void>) => {
@@ -332,6 +341,42 @@ function IdeaWorkspace({
       await load()
     })
   }
+  const batch = () => {
+    if (!changing.length || blocked || writing.current) return
+    const name = COLUMNS.find(item => item.key === batchStatus)!.label
+    const shared = changing.filter(item => !item.accountId).length
+    const includes = shared ? '，含 ' + shared + ' 条公共选题' : ''
+    if (!window.confirm('将当前列表中选中的 ' + changing.length + ' 条选题移至「' + name + '」' + includes + '？')) return
+    const epoch = scope.current
+    void runMutation('batch', '请重新核对选题状态', async () => {
+      let count = 0
+      for (const item of changing) {
+        if (scope.current !== epoch) return
+        report('正在更新 ' + (count + 1) + ' / ' + changing.length)
+        try {
+          const row = await updateIdea(item.id, { ...ideaInput(item), status: batchStatus })
+          if (row.status !== batchStatus || row.bindingGeneration != null && row.bindingGeneration !== item.bindingGeneration) {
+            throw Error('账号或状态已变化，请重新核对')
+          }
+          count++
+        } catch (failure) {
+          if (scope.current !== epoch) return
+          report('已更新 ' + count + ' 条，1 条待核对，另有 ' + (changing.length - count - 1) + ' 条未提交')
+          select({})
+          setSelecting(false)
+          await load()
+          const reason = failure instanceof ApiError && failure.status === 409 ? '已有新版本，请核对修改' : '结果待核对，请先检查当前状态'
+          throw Error('「' + item.title + '」' + reason)
+        }
+      }
+      if (scope.current !== epoch) return
+      report('已将 ' + count + ' 条选题移至「' + name + '」')
+      select({})
+      setSelecting(false)
+      setRecent(undefined)
+      await load()
+    })
+  }
   const remove = (it: Idea) => {
     if (!window.confirm(`确定删除选题「${it.title}」吗？`)) return
     void runMutation(it.id, '无法删除选题', async () => {
@@ -348,7 +393,7 @@ function IdeaWorkspace({
         <h1 className="page-title sm-mobile-title">选题库</h1>
         <div className="sm-actions">
           <a className="sm-btn sm-btn--ghost" href="#/breakdown">拆解原文</a>
-          <button className="sm-btn sm-btn--primary" onClick={openNew} disabled={blocked || parked}>+ 新建选题</button>
+          <button className="sm-btn sm-btn--primary" onClick={openNew} disabled={blocked || parked || selecting}>+ 新建选题</button>
         </div>
       </div>
       {loadError && <div className="notice-error" role="alert">
@@ -359,7 +404,7 @@ function IdeaWorkspace({
       {parked && form && <div className="idea-saved">
         <div role="status">
           <strong>未保存 · {form.title || '新建选题'}</strong>
-          <span>{memoryOnly ? '仅保留在内存中，刷新前请保存。' : '已暂存在本标签页。'}处理后可编辑其他选题。</span>
+          <span>{memoryOnly ? '仅保留在当前页面，刷新前请保存。' : '已暂存在本标签页。'}处理后可编辑其他选题。</span>
         </div>
         <div className="sm-actions">
           <button type="button" className="sm-btn" onClick={discard}>放弃修改</button>
@@ -380,12 +425,24 @@ function IdeaWorkspace({
           <button className="sm-btn sm-btn--ghost" onClick={() => setRecent(undefined)}>收起提示</button>
         </div>
       </div>}
-      <MarketingSignals navigation={navigation} refresh={load} schedule={id => openDetail(id, true)}
+      <MarketingSignals navigation={navigation} locked={selecting} newIdea={blocked || parked ? undefined : openNew}
+        refresh={load} schedule={id => openDetail(id, true)}
         ideas={ideas} account={account} saved={pendingBrief} remember={rememberBrief} />
       <div className="discovery-controls idea-toolbar">
         <div className="idea-find">
           <input type="search" className="sm-field" aria-label="搜索选题" placeholder="搜索选题、备注或来源"
             value={query} onChange={event=>setQuery(event.target.value)} />
+          {(ideas.length > 1 || selecting) && <button type="button" className="sm-btn sm-btn--ghost"
+            disabled={!!busy || !selecting && (blocked || parked)}
+            aria-pressed={selecting} onClick={() => {
+              setSelecting(!selecting)
+              select({})
+              report('')
+              setRecent(undefined)
+              setMutationError(null)
+            }}>
+            {selecting ? '退出多选' : '多选'}
+          </button>}
           <button type="button" className="sm-btn" aria-expanded={filtersOpen} aria-controls="idea-refinements"
             onClick={()=>setFiltersOpen(!filtersOpen)}>
             筛选{refinements>0?' · '+refinements:''}<IconChevron size={14}/>
@@ -411,13 +468,27 @@ function IdeaWorkspace({
           <button type="button" className="sm-btn sm-btn--ghost" disabled={!refinements} onClick={resetRefinements}>重置筛选</button>
         </div>
       </div>
+      {selecting && <div className="idea-batch sm-actions">
+        <label><input type="checkbox" disabled={blocked || !displayed.length}
+          checked={!!displayed.length && picked.length === displayed.length}
+          onChange={e => select(e.target.checked ? Object.fromEntries(displayed.map(row => [row.id, row.revision])) : {})}/>
+          全选当前列表 · 已选 {picked.length}</label>
+        <select className="sm-field" aria-label="批量调整状态" disabled={blocked} value={batchStatus}
+          onChange={e => setBatchStatus(e.target.value as IdeaStatus)}>
+          {COLUMNS.map(col => <option key={col.key} value={col.key}>移至{col.label}</option>)}
+        </select>
+        <button className="sm-btn sm-btn--primary" disabled={blocked || !changing.length} onClick={batch}>更新 {changing.length} 条</button>
+      </div>}
+      {progress && <div className="idea-progress" role="status">{progress}
+        {!busy && <button className="sm-btn sm-btn--ghost" onClick={() => report('')}>关闭提示</button>}</div>}
       <div className="idea-queue" aria-busy={loadState === 'loading'}>
         {loadState === 'loading' && <p role="status">正在读取选题…</p>}
         {loadState === 'ready' && !visible.length && <div role="status" className="discovery-empty">
           {ideas.length ? <>没有匹配的选题<button className="sm-btn" onClick={clearFilters}>清除筛选</button></>
             : <><h2>从一个内容角度开始</h2><p>写下读者关心的问题，或把已有素材整理成选题。</p>
-              <div className="sm-actions"><button className="sm-btn sm-btn--primary" onClick={openNew} disabled={blocked || parked}>写下第一个选题</button>
-                <a href="#/trends" className="sm-btn">浏览热点</a><a href="#/breakdown" className="sm-btn sm-btn--ghost">拆解示例</a></div></>}
+              <div className="sm-actions"><button className="sm-btn sm-btn--primary"
+                onClick={openNew} disabled={blocked || parked || selecting}>写下第一个选题</button>
+              <a href="#/trends" className="sm-btn">浏览热点</a><a href="#/breakdown" className="sm-btn sm-btn--ghost">拆解示例</a></div></>}
         </div>}
         {visible.map(col => (
           <section key={col.key} aria-label={col.label}>
@@ -427,25 +498,37 @@ function IdeaWorkspace({
               const date=it.created?new Date(it.created*1000).toLocaleDateString('zh-CN',{ month:'numeric',day:'numeric' }):''
               return (
                 <article key={it.id} className="idea-card" data-phase={col.key} data-saved={confirmed?.id === it.id || undefined}>
-                  <button className="idea-read" disabled={blocked} aria-haspopup="dialog" onClick={() => openDetail(it.id)}>
+                  {selecting && <label className="idea-select">
+                    <input type="checkbox" disabled={blocked} checked={selection[it.id] === it.revision}
+                      aria-label={'选择「' + it.title + '」'}
+                      onChange={e => select({ ...selection, [it.id]:e.target.checked ? it.revision : -1 })} />
+                  </label>}
+                  <button className="idea-read" disabled={blocked}
+                    aria-haspopup={selecting ? undefined : 'dialog'}
+                    onClick={() => selecting ? select({ ...selection, [it.id]: selection[it.id] === it.revision ? -1 : it.revision })
+                      : openDetail(it.id)}>
                     <span className="idea-title">{preview.title}</span>
                     {preview.excerpt&&<span className="idea-excerpt">{preview.excerpt}</span>}
                     <span className="idea-meta">
                       <span>{preview.source}</span>
-                      <span>{it.accountId?'本号':'公共'}</span>
+                      <span>{it.accountId?'本账号':'公共'}</span>
+                      {it.campaignId && <span>已关联活动</span>}
                       {date&&<span>{date}</span>}
                     </span>
                   </button>
-                  <div className="sm-actions idea-buttons">
+                  {!selecting && <div className="sm-actions idea-buttons">
                     <button className="sm-btn idea-build" disabled={blocked} onClick={() => setDraftIdea(it)}>建待审稿</button>
-                    <button className="sm-btn idea-shortcut" title="做内容" disabled={blocked} onClick={() => onUseTopic(it.title, it.note, it.id)}>
-                      <IconChat size={15} />做内容</button>
+                    <button className="sm-btn idea-shortcut" title="与 Agent 讨论选题"
+                      disabled={blocked} onClick={() => onUseTopic(it.title, it.note, it.id)}>
+                      <IconChat size={15} />讨论</button>
                     <button className="sm-btn idea-shortcut" title="选题详情与排期" disabled={blocked} aria-haspopup="dialog"
                       onClick={() => openDetail(it.id,true)}><IconCalendar size={15}/>排期</button>
                     <button className="sm-btn idea-shortcut idea-edit" title="编辑" aria-label="编辑" disabled={blocked || parked}
                       onClick={() => openEdit(it)}><IconEdit size={15}/></button>
-                  </div>
-                  <div className="idea-receipts"><IdeaLinks account={account} rows={receipts.filter(row => row.ideaId === it.id)} /></div>
+                  </div>}
+                  {!selecting && <div className="idea-receipts">
+                    <IdeaLinks account={account} rows={receipts.filter(row => row.ideaId === it.id)} />
+                  </div>}
                 </article>
               )
             })}
@@ -462,7 +545,7 @@ function IdeaWorkspace({
           {restored && <p role="status">已恢复本账号未保存的修改，请核对后保存。</p>}
           {memoryOnly && <p role="alert">本标签页暂时无法写入存储。修改仍在内存中，刷新前请保存或复制。</p>}
           {loadError && <p role="alert">{loadError} <button type="button" className="sm-btn" onClick={refreshIdeas}>重试读取</button></p>}
-          {scopeChanged && <p role="alert">选题已不可用，或账号、绑定已变化。请复制手改内容后重新打开选题。</p>}
+          {scopeChanged && <p role="alert">账号、权限或选题已有变化。请复制修改内容后重新打开选题。</p>}
           {mutationError?.key === 'form' && <p role="alert">{mutationError.message}</p>}
           {needsCheck && <button type="button" className="sm-btn" disabled={!!busy}
             onClick={() => runMutation('form', '无法读取最新版本', checkVersion)}>重新读取最新版本</button>}
@@ -494,7 +577,7 @@ function IdeaWorkspace({
               ))}
             </div>
             {form !== initialForm && !memoryOnly && <p className="idea-edit-scope">已暂存到本标签页 · {accountCaption(account)}
-              {account && ' · 绑定第 ' + account.bindingGeneration + ' 代'}{form.revision && ' · 基于第 ' + form.revision + ' 版'}</p>}
+              {form.revision && ' · 基于第 ' + form.revision + ' 版'}</p>}
             <footer>
               <button type="button" className="btn btn-sm" onClick={discard}>取消</button>
               {form !== initialForm && <button type="button" className="sm-btn" onClick={() => setParked(true)}>稍后继续</button>}

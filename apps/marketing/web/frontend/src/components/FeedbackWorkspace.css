@@ -275,3 +275,45 @@
   .fw .fw-header .fw-nav button { min-width: 28px; font-size: 13px; }
   .fw .fw-clock span { display: none; }
 }
+
+.feedback-panel.fw .fw-summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.fw .fw-summary > div { display: grid; gap: 4px; }
+.fw .fw-summary .sm-btn { flex: none; }
+.fw .fw-window .fw-kpis dd[data-empty=true] { font-size: 14px; color: var(--text-secondary); line-height: 2; }
+.fw .fw-window .fw-kpis { row-gap: 16px; }
+.fw .fw-window .fw-kpis > div:nth-child(4n+1) { padding-inline-start: 0; border-left: 0; }
+.feedback-panel.fw .fw-manual h4 { padding-top: 12px; border-top: 1px solid var(--border); }
+.feedback-panel.fw :is(.fw-manual, .fw-editor) label { min-width: 0; }
+.fw .fw-origin { overflow-wrap: anywhere; }
+.feedback-panel.fw .fw-pane > details + details { margin-top: -10px; }
+.feedback-panel.fw .fw-history tr:has(.fi-revision form) {
+  background: var(--surface-2);
+}
+.feedback-panel.fw .fw-history td:has(.fi-revision form) { min-width: min(350px, 46cqw); }
+.feedback-panel.fw .fi-revision form { grid-template-columns: minmax(0,1fr); }
+.feedback-panel.fw .fi-revision .sm-actions { gap: 8px; }
+@container review (max-width: 670px) {
+  .feedback-panel.fw .fw-header:has(.fw-wechat-link) { flex-wrap: wrap; }
+  .feedback-panel.fw .fw-header .fw-actions .fw-wechat-link { width: auto; padding: 6px 10px; }
+  .feedback-panel.fw .fw-header:has(.fw-wechat-link) .fw-nav { flex-basis: 100%; }
+  .feedback-panel.fw .fw-manual > button, .feedback-panel.fw .fw-editor form > button { width: 100%; }
+  .feedback-panel.fw .fw-options { gap: 2px; }
+  .feedback-panel.fw .fw-options button { padding-inline: 8px; }
+  .feedback-panel.fw :is(.fw-editor, .fw-manual) .sm-field { min-height: 44px; }
+}
+.feedback-panel.fw .fw-help { margin-bottom: 12px; }
+.feedback-panel.fw .fw-history .matrix-filter { margin: 0; gap: 8px 14px; }
+.feedback-panel.fw .fw-history .matrix-filter label { flex: none; white-space: nowrap; }
+.feedback-panel.fw .fw-history .matrix-filter input[type=checkbox] { flex: none; width: 16px; height: 16px; margin: 0; }
+.feedback-panel.fw .fw-history .matrix-filter input[type=search] { flex: 1 1 210px; }
+.feedback-panel.fw .fw-plays { display: block; width: 100%; max-width: 32rem; height: 12px; }
+.feedback-panel.fw .fw-plays::-webkit-meter-optimum-value { background: var(--accent-end); }
+.feedback-panel.fw .fw-plays::-webkit-meter-bar { border: 0; background: var(--surface-2); }
+@container review (max-width: 560px) {
+  .feedback-panel.fw .fw-history .matrix-filter { display: grid; grid-template-columns: auto 1fr; }
+  .feedback-panel.fw .fw-history .matrix-filter input[type=search] { grid-row: 1; grid-column: 1/-1; }
+  .feedback-panel.fw .fw-history .matrix-filter button { grid-column: 1/-1; }
+  .feedback-panel.fw .fw-history tr:has(.fi-revision form) { padding-inline: 10px; }
+}

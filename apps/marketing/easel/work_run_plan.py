@@ -151,6 +151,7 @@ def capacity(db, account, kind, *, current=None):
            FROM work_run_request q JOIN work_run_attempt a ON a.id=q.attempt
            JOIN work_run p ON p.id=a.run JOIN work_run_node n ON n.run=p.id AND n.key=a.node
            WHERE n.kind=? AND q.state IN ('dispatching','running','unknown','stop_requested')
+           AND NOT (n.kind='cover' AND q.state='unknown' AND q.process_ended IS 1)
            AND q.id IS NOT ? AND (n.kind='cover' OR a.mode='dsh') ORDER BY q.rowid""",
         (kind, current),
     ).fetchall()
@@ -327,3 +328,112 @@ def reuse_options(db, previous, compiled, before, after, release, delta):
                         "name": node["name"], "eligible": not problem,
                         "reason": problem or problem_free})
     return options
+
+
+def origin(db, work):
+    """Pin the actual match, skipping a later allocation that only carried this account."""
+    for row in db.execute(
+        """SELECT a.id,a.version,a.opportunity,a.run,d.id AS decision,d.detail,r.inputs
+           FROM allocation_decision d JOIN allocation a ON a.id=d.allocation
+           JOIN match_run r ON r.id=a.run JOIN allocation_work w ON w.id=d.work AND w.account=d.account
+           WHERE d.work=? ORDER BY a.version DESC""", (work,),
+    ):
+        decision = json.loads(row["detail"])
+        if decision.get("carried_from"):
+            continue
+        inputs = json.loads(row["inputs"])
+        source = db.execute("SELECT source FROM signal WHERE id=?", (inputs.get("signal"),)).fetchone()
+        return {"source": source[0] if source else None, "opportunity": row["opportunity"], "signal": inputs.get("signal"),
+                "signalRevision": inputs.get("signal_revision"), "decisionRevision": inputs.get("decisionRevision"),
+                "match": row["run"], "allocation": row["id"], "allocationVersion": row["version"],
+                "decision": row["decision"], "bindingGeneration": decision.get("bindingGeneration")}
+    return None
+
+
+def settings(db, rid):
+    row = db.execute("""SELECT detail FROM work_run_event WHERE run=? AND kind='plan_revised'
+                        ORDER BY id DESC LIMIT 1""", (rid,)).fetchone()
+    return json.loads(row[0]).get("steps", {}) if row else {}
+
+
+def cover_spec(directory, run, manifest, key, frame):
+    from . import sku_library
+
+    ref = next((item for item in manifest["references"] if item["kind"] == "asset" and item["key"] == key), None)
+    if not ref:
+        conflict("请选择本次清单里的完整图片")
+    with sku_library.connect(directory.root) as db:
+        original = sku_library.allow(db, run["asset"], "production", run["account"])
+        asset = sku_library.allow(db, key, "production", run["account"])
+        if (not asset["mime"].startswith("image/") or asset["version"] != ref["version"]
+                or any(original[field] != asset[field] for field in ("sku", "variant"))):
+            conflict("补图须为同款同变体的授权图片，换主体请另开运行")
+        sku_library.verify_source_bytes(db, asset)
+        return {"assetId": key, "assetVersion": asset["version"], "sourceSha256": asset["digest"], "frame": frame}
+
+
+def update_step(db, run, nodes, steps, data, manifest, directory):
+    key = data["node"]
+    node = nodes.get(key)
+    if not node or node["kind"] != "cover" or node["generation"] != data.get("expectedGeneration"):
+        conflict("图像步骤或代次已变化，请核对计划")
+    if not data.get("actor", "").strip():
+        conflict("请填写本次决定人")
+    step = steps.setdefault(key, {})
+    action = data["change"]
+    if action == "ask":
+        if node["state"] not in {"pending", "claimed", "failed", "stopped"}:
+            conflict("请在待处理的图像步骤提出补图")
+        step["question"] = {"id": data["commandId"], "actor": data["actor"], "reason": data["evidence"]}
+        reset(db, run["id"], [key])
+        db.execute("UPDATE work_run_node SET state='needs_image' WHERE run=? AND key=?", (run["id"], key))
+        return [key]
+    if action == "answer":
+        if (node["state"] != "needs_image" or not data.get("questionId")
+                or data["questionId"] != step.get("question", {}).get("id")):
+            conflict("补图问题不属于此运行或已经回答")
+        step.pop("question")
+    elif node["state"] == "needs_image":
+        conflict("请先回答原补图问题")
+    spec = cover_spec(directory, run, manifest, data.get("coverAssetId"), data.get("frame") or "fit")
+    if step.get("cover") == spec and action != "answer":
+        conflict("封面用图与构图没有变化")
+    affected = impact(nodes, key, node["dependsOn"])
+    if any(nodes[k]["state"] == "handoff" or (k != key and nodes[k]["state"] == "needs_image") for k in affected):
+        conflict("请先处理受影响的人工交接或补图问题")
+    step["cover"] = spec
+    reset(db, run["id"], affected)
+    return affected
+
+
+def outcome_links(db, run, generation):
+    """Expose identifiers only. The destination rechecks access to the version or source."""
+    if generation is None or run["state"] != "completed":
+        return []
+    tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    if not {"creative_version", "creative_review"} <= tables:
+        return []
+    with_feedback = {"manual_delivery", "feedback_publication", "feedback_question"} <= tables
+    result = []
+    for version in db.execute("""SELECT id,number FROM creative_version
+                                 WHERE work=? AND account=? AND run=? ORDER BY number DESC""",
+                              (run["work"], run["account"], run["id"])):
+        reviews = [json.loads(row[0]) for row in db.execute(
+            "SELECT body FROM creative_review WHERE version=? ORDER BY rowid", (version["id"],))]
+        items = []
+        if with_feedback:
+            for row in db.execute(
+                """SELECT d.id,p.id AS publication,q.id AS question,q.disposition,
+                   json_extract(p.body,'$.source') AS source FROM manual_delivery d
+                   LEFT JOIN feedback_publication p ON p.account=d.account AND p.delivery=d.id
+                   LEFT JOIN feedback_question q ON q.account=p.account AND q.publication=p.id
+                   WHERE d.account=? AND d.work=? AND d.version=? AND d.generation=?""",
+                (run["account"], run["work"], version["id"], generation),
+            ):
+                disposition = json.loads(row["disposition"] or "{}")
+                items.append({"delivery": row["id"], "publication": row["publication"],
+                              "simulation": row["source"] == "simulation", "question": row["question"],
+                              "actor": disposition.get("actor"), "signal": disposition.get("signalId")})
+        result.append({"id": version["id"], "number": version["number"],
+                       "reviewers": [x["actor"] for x in reviews if x.get("actor")], "items": items})
+    return result

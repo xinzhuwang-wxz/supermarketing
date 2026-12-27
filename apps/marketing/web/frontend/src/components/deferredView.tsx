@@ -15,7 +15,7 @@ export function deferredView<P extends object>(
     useEffect(() => {
       if (Loaded || failed) return
       let active = true
-      view.load().then(component => {
+      view.load().then((component) => {
         if (active) setLoaded(() => component)
       }, () => {
         if (active) setFailed(true)

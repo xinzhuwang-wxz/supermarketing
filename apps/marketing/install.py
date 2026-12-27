@@ -95,6 +95,12 @@ def install(*, check: bool = False, browser: bool = True) -> int:
         print(json.dumps({'python': sys.version.split()[0], 'node': version,
                           'package_manager': manager, 'root': str(ROOT)}))
         return 0
+    if not (ROOT / '.git').exists():
+        # Never discover or modify a parent checkout while installing unpacked sources.
+        for key in ('GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_INDEX_FILE'):
+            environment.pop(key, None)
+        ceiling = environment.get('GIT_CEILING_DIRECTORIES')
+        environment['GIT_CEILING_DIRECTORIES'] = str(ROOT.parent) + (os.pathsep + ceiling if ceiling else '')
     build_host(pnpm, environment)
     uv = shutil.which('uv')
     if uv:
