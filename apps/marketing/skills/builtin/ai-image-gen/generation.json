@@ -1,0 +1,15 @@
+{
+  "scope": "primary",
+  "format": "images",
+  "requirements": [
+    {
+      "kind": "images",
+      "min": 1
+    },
+    {
+      "kind": "review",
+      "value": "打开原图核对主体、画幅、文字、参考素材授权和本次用途",
+      "rework": "标注偏差和原任务编号，交人工决定后续处理"
+    }
+  ]
+}

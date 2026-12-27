@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "comments",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "逐样本复查评论分类、代表原话和观察时间窗",
+      "rework": "校正重复或错分评论，重算类别占比和合计"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "events",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "逐条回查节点日期、历法、原始公告和适用时区",
+      "rework": "把日期未核项目移入待确认区并重新核对窗口"
+    }
+  ]
+}

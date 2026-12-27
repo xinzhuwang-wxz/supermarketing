@@ -1,0 +1,15 @@
+{
+  "scope": "primary",
+  "format": "strategy",
+  "requirements": [
+    {
+      "kind": "file",
+      "value": "content-strategy.md"
+    },
+    {
+      "kind": "review",
+      "value": "核对内容支柱、受众阶段、渠道分工与可观测指标",
+      "rework": "校正缺乏依据的目标并重排可执行节奏"
+    }
+  ]
+}

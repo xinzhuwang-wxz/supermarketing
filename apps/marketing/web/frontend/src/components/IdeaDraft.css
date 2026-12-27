@@ -1,0 +1,35 @@
+.ideas-page .kanban-col, .ideas-page .idea-card { min-width: 0; overflow-wrap: anywhere; }
+.ideas-page .idea-card .badge { white-space: normal; max-width: 100%; }
+.ideas-page .idea-title { padding-right: 56px; }
+.ideas-page .idea-foot > * { min-width: 0; min-height: 30px; }
+.ideas-page .idea-note pre { max-width: 100%; overflow: auto; }
+.ideas-page .idea-open { text-decoration: none; white-space: normal; color: var(--accent-end); }
+.ideas-page :is(button, summary, a):focus-visible { outline: 2px solid var(--accent-start); outline-offset: 2px; }
+:is(.ideas-page, .chat-page) .idea-dialog {
+  margin: auto; width: min(460px, calc(100vw - 32px)); max-height: calc(100dvh - 32px);
+  padding: clamp(16px, 5vw, 24px); overflow: auto; overflow-wrap: anywhere; color: var(--text);
+}
+.idea-dialog::backdrop { background: rgba(24,24,48,.4); }
+.idea-dialog header, .idea-dialog footer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.idea-dialog header { justify-content: space-between; margin-bottom: 8px; }
+.idea-dialog footer { justify-content: flex-end; margin-top: 18px; }
+.idea-dialog fieldset { border: 0; min-width: 0; padding: 0; }
+.idea-dialog :is(input, textarea, select) { min-width: 0; max-width: 100%; }
+.idea-dialog .field-label > .field { margin-top: 6px; }
+.idea-dialog p, .idea-dialog summary { font-size: 13px; line-height: 1.6; margin-top: 10px; }
+.idea-dialog [role="alert"] { color: var(--red); }
+.idea-dialog pre { font: inherit; white-space: pre-wrap; max-height: 28dvh; overflow: auto; }
+.idea-dialog summary { cursor: pointer; }
+@media (max-width: 640px) {
+  .ideas-page .page-head { flex-wrap: wrap; gap: 10px; }
+  .ideas-page .idea-foot > * { min-height: 36px; }
+}
+.ideas-page .idea-saved {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 12px; padding: 14px; margin-block: 12px; background: var(--accent-soft); border-radius: var(--radius);
+}
+.idea-saved [role="status"] { display: grid; flex: 1 1 240px; min-width: 0; gap: 4px; overflow-wrap: anywhere; }
+.idea-saved [role="status"] span { font-size: 13px; color: var(--text-secondary); }
+.idea-saved .sm-actions { flex-wrap: wrap; }
+.ideas-page .idea-card[data-saved] { box-shadow: inset 3px 0 var(--accent-end); }
+.idea-dialog .idea-draft-note { max-height: 18dvh; overflow: auto; white-space: pre-wrap; }

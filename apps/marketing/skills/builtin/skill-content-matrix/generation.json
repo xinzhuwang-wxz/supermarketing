@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "matrix",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "逐格确认标题与支柱、体裁、可用素材和事实一致",
+      "rework": "重写空缺或重复项并重新核对行列、总格数和标题依据"
+    }
+  ]
+}

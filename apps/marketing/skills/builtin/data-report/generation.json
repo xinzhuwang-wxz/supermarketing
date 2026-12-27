@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "report",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "回查样本、口径、分母与每张图表，复核离线显示",
+      "rework": "修正聚合和图表后断网打开报告重新比对"
+    }
+  ]
+}

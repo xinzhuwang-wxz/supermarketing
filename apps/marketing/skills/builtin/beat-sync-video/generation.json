@@ -1,0 +1,15 @@
+{
+  "scope": "primary",
+  "format": "videos",
+  "requirements": [
+    {
+      "kind": "videos",
+      "min": 1
+    },
+    {
+      "kind": "review",
+      "value": "对照原音轨检查节拍落点、素材使用范围与片尾收束",
+      "rework": "重排偏移镜头后复听节拍与转场"
+    }
+  ]
+}

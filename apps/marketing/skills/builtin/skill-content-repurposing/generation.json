@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "adaptations",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "逐版比对原稿中样本大小、判断范围和行动承诺，核查平台语气",
+      "rework": "退回越界的句子及对应素材，修正后逐版重审"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "html",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "逐列对照参数、单位和证据口径，核对固定画幅的排版",
+      "rework": "更正不一致的对比数据并复看原尺寸页面"
+    }
+  ]
+}

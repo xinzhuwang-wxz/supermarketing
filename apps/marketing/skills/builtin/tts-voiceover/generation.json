@@ -1,0 +1,15 @@
+{
+  "scope": "primary",
+  "format": "audio",
+  "requirements": [
+    {
+      "kind": "audio",
+      "min": 1
+    },
+    {
+      "kind": "review",
+      "value": "逐句听审人名、数字、停顿与稿件一致性",
+      "rework": "标注错读时间码并核对原文，重新听审修订段落"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "text",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "逐句对照原稿事实、引语、限定词和约定目标风格",
+      "rework": "撤回新增事实并对照目标样本重写差异段"
+    }
+  ]
+}

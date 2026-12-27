@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "risk",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "逐项核查引用和素材许可，标注无法判断的版权条件",
+      "rework": "删去未经测量的相似率并补足来源证据"
+    }
+  ]
+}

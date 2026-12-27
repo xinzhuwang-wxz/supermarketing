@@ -1,0 +1,23 @@
+{
+  "scope": "primary",
+  "format": "chapters",
+  "requirements": [
+    {
+      "kind": "file",
+      "value": "chapters.txt"
+    },
+    {
+      "kind": "file",
+      "value": "chapters.json"
+    },
+    {
+      "kind": "file",
+      "value": "transcript.txt"
+    },
+    {
+      "kind": "review",
+      "value": "对照原片检查章节切换、标题所指和末章时长",
+      "rework": "校正不符合话题转换的起点并重新导出目录与转录"
+    }
+  ]
+}

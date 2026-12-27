@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "advice",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "逐项追溯建议到原目标和数据",
+      "rework": "缺实际成本时标明估计依据并撤回收益承诺"
+    }
+  ]
+}

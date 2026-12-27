@@ -1,0 +1,15 @@
+{
+  "scope": "primary",
+  "format": "transparent",
+  "requirements": [
+    {
+      "kind": "images",
+      "min": 1
+    },
+    {
+      "kind": "review",
+      "value": "检查主体边缘、镂空区域与指定的透明或替换背景",
+      "rework": "修补边缘遮罩并在深浅两种背景下复查"
+    }
+  ]
+}

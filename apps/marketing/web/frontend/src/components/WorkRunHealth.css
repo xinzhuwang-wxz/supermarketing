@@ -1,0 +1,66 @@
+.settings-dialog .run-health-head { flex-wrap: wrap; gap: 8px 12px; }
+.settings-dialog .run-health-head h3 { margin: 0 auto 0 0; font-size: 16px; }
+.settings-dialog .run-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 16px 0 8px;
+}
+.settings-dialog .run-metrics button {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  padding: 12px;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+}
+.settings-dialog .run-metrics button:hover { border-color: var(--border); }
+.settings-dialog .run-metrics button[aria-pressed=true] { background: var(--accent-soft); border-color: var(--accent-end); }
+.settings-dialog .run-metrics strong { font-size: 22px; line-height: 1.25; }
+.settings-dialog .run-metrics small { font-size: 13px; color: var(--text-secondary); }
+.settings-dialog .run-cost summary { padding-block: 10px; cursor: pointer; color: var(--accent-end); }
+.settings-dialog .run-cost p { margin: 6px 0; line-height: 1.6; }
+.settings-dialog .run-facts { flex: 1 1 210px; min-width: 0; line-height: 1.55; }
+.settings-dialog .run-facts p { margin: 0; }
+.settings-dialog .run-risk { color: var(--negative); font-size: 13px; }
+.settings-dialog .run-more { margin: 12px auto; display: flex; }
+@media (max-width: 900px) {
+  .settings-dialog .run-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .settings-dialog .run-metrics button { padding: 10px; }
+}
+@media (max-width: 768px) {
+  .settings-dialog :is(.run-health-head,.health-filter,.health-row) .sm-btn,
+  .settings-dialog .run-more { min-height: 44px; }
+}
+.settings-dialog :is(.run-next, .pressure-line) {
+  display: flex;
+  gap: 8px 14px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 14px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  padding-block: 10px;
+}
+.settings-dialog :is(.run-next, .pressure-line) > :first-child {
+  flex: 1 1 215px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.settings-dialog .run-next p,
+.settings-dialog .pressure-line p { margin: 2px 0 0; }
+.settings-dialog .pressure-line { border-top: 1px solid var(--border); }
+.settings-dialog .pressure-line button[aria-pressed=true] { background: var(--accent-soft); }
+.settings-dialog .run-detail summary { color: var(--text-secondary); font-size: 13px; padding-block: 4px; cursor: pointer; }
+@media (max-width: 768px) {
+  .settings-dialog :is(.run-next, .pressure-line) .sm-btn,
+  .settings-dialog .run-detail summary { min-height: 44px; }
+  .settings-dialog .run-detail summary { padding-block: 12px; }
+}

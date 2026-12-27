@@ -1,0 +1,15 @@
+{
+  "scope": "primary",
+  "format": "videos",
+  "requirements": [
+    {
+      "kind": "videos",
+      "min": 1
+    },
+    {
+      "kind": "review",
+      "value": "通看实物核对主体动作、画幅和时长，查验原任务回执",
+      "rework": "保留原始产物与任务标识，列出镜头偏差交人工决定"
+    }
+  ]
+}

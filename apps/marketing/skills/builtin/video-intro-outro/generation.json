@@ -1,0 +1,15 @@
+{
+  "scope": "primary",
+  "format": "videos",
+  "requirements": [
+    {
+      "kind": "videos",
+      "min": 1
+    },
+    {
+      "kind": "review",
+      "value": "核对片头片尾文字、时长、转场及拼接处音量",
+      "rework": "更正标题或转场偏移后回放衔接段落"
+    }
+  ]
+}

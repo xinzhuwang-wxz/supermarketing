@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "trends",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "打开推荐原文核实时间、话题相关性及制作角度",
+      "rework": "移出无法复核的候选并更新有效条数"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "id": "article",
+  "name": "主题文章",
+  "version": 1,
+  "skills": [
+    "article"
+  ],
+  "source": "article",
+  "platform": "wechat-oa",
+  "format": "article",
+  "adapter": "article",
+  "order": 20
+}

@@ -1,0 +1,15 @@
+{
+  "scope": "primary",
+  "format": "outline",
+  "requirements": [
+    {
+      "kind": "file",
+      "value": "outline.md"
+    },
+    {
+      "kind": "review",
+      "value": "逐节核对搜索意图、证据范围、图表用途和 FAQ 是否回答不同问题",
+      "rework": "标出缺口，重排对应小节，重算篇幅并复核"
+    }
+  ]
+}

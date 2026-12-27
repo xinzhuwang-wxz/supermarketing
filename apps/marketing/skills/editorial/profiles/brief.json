@@ -1,0 +1,13 @@
+{
+  "id": "brief",
+  "name": "资料简报",
+  "version": 1,
+  "skills": [
+    "brief"
+  ],
+  "source": "brief",
+  "platform": "wechat-oa",
+  "format": "article",
+  "adapter": "brief",
+  "order": 10
+}

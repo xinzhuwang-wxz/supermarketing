@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "diagnosis",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "逐维核实账号、窗口、样本及分母，区分事实与假设",
+      "rework": "退回跨账号或口径混用的结论，补齐来源后重算"
+    }
+  ]
+}

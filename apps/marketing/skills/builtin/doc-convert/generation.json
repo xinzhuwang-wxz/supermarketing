@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "conversion",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "逐页对照原稿标题、表格、图片与分页边界",
+      "rework": "修正被截断或遗漏的内容后重新对照导出物"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "checklist",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "对照原稿及真实附件复核必检项、平台依据和阻塞原因",
+      "rework": "合并重复缺项并补齐未核实规则的出处"
+    }
+  ]
+}

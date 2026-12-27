@@ -1,0 +1,12 @@
+.handoff-check,.shot-delivery {border-block:1px solid var(--border);padding-block:14px;margin:12px 0;min-width:0;overflow-wrap:anywhere}
+.handoff-check strong,.shot-delivery strong {font-size:14px;font-weight:500}
+.handoff-controls,.handoff-row {display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;font-size:13px}
+.handoff-controls+.handoff-controls,.handoff-row {border-top:1px solid var(--border);padding-top:10px;margin-top:10px}
+.handoff-controls label {display:flex;align-items:center;gap:12px;min-width:0;flex-wrap:wrap;font-weight:500}
+.handoff-controls select.sm-field {width:min(340px,100%);max-width:100%;min-width:0}
+.handoff-controls [aria-pressed=true] {color:var(--accent-end);background:var(--accent-soft)}
+.handoff-row>div {flex:1 1 185px;min-width:0}
+.handoff-check p,.shot-delivery p {font-size:13px;color:var(--text-secondary);line-height:1.6}
+.handoff-check a,.shot-delivery a {color:var(--accent-end);font-size:13px}
+.shot-delivery [role=alert] {color:var(--red)}
+@media(max-width:680px){.handoff-controls label,.handoff-controls select.sm-field {width:100%}.handoff-controls label {gap:6px}}

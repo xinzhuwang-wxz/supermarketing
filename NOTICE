@@ -1,0 +1,35 @@
+SuperMarketing
+Copyright 2026 SuperMarketing contributors
+
+Original contributions to SuperMarketing are licensed under the Apache
+License, Version 2.0. See LICENSE. These contributions include integration
+code, editorial workflows, account management, publishing, recovery,
+the workbench, documentation and examples. This notice covers only the
+rights held by the respective contributors.
+
+Third-party materials retain their own licenses. Changes to third-party
+files are marked in source files or in the accompanying change notices
+for generated files, structured data and runtime inputs.
+See MODIFIED-FILES.txt for paths and upstream licenses.
+See also THIRD_PARTY_NOTICES.md, apps/marketing/NOTICE and docs/third-party.md.
+
+SuperMarketing is an independent adaptation of the following projects.
+
+DeepSeek Harness, revision 39163dd30f703a79079e2d2446545cff3c453738
+Copyright (c) 2026 DeepSeek
+https://github.com/deepseek-ai/deepseek-harness
+MIT license preserved in LICENSES/DSH-MIT.txt.
+The host workspace was trimmed to the CLI and Web runtime. Integration
+changes include local process control, attachments, model configuration,
+session handling and marketing tools.
+
+Easel, revision 9eaec64a35858405dedacf8ab2627b53fe65b467
+https://github.com/ZJU-REAL/Easel
+Apache License 2.0 preserved in apps/marketing/LICENSE.
+The application under apps/marketing is a modified distribution. Changes
+include account-scoped business records, the DSH adapter, editorial
+workflows, revision recovery, the Web interface and the selected skill set.
+See apps/marketing/NOTICE for scope and additional attribution.
+
+Additional component and asset notices are retained in their respective
+directories. See docs/third-party.md and THIRD_PARTY_NOTICES.md.

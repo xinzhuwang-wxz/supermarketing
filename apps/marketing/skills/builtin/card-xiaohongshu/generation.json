@@ -1,0 +1,16 @@
+{
+  "scope": "primary",
+  "format": "cards",
+  "requirements": [
+    {
+      "kind": "images",
+      "min": 3,
+      "max": 18
+    },
+    {
+      "kind": "review",
+      "value": "逐张检查小屏文字、裁切、顺序及数据适用范围",
+      "rework": "修正画幅和溢出，重新渲染并核对所有受影响卡片"
+    }
+  ]
+}

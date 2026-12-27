@@ -1,0 +1,15 @@
+{
+  "scope": "primary",
+  "format": "images",
+  "requirements": [
+    {
+      "kind": "images",
+      "min": 1
+    },
+    {
+      "kind": "review",
+      "value": "核对配字是否完整、指代是否失实及原图使用范围",
+      "rework": "更正配字或替换原图后复看实际图片"
+    }
+  ]
+}

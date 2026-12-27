@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "hooks",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "逐条核查开场暗示的事实、反转依据和重复角度",
+      "rework": "删除无依据断言，改写重复项并重新运行逐行检查"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "text",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "逐句对照原始材料核查数字、承诺和行动引导，核实目标受众能读懂主张",
+      "rework": "删除未获证据支持的表述，重建证据表并回读成品"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "scope": "primary",
+  "format": "audio",
+  "requirements": [
+    {
+      "kind": "audio",
+      "min": 1
+    },
+    {
+      "kind": "review",
+      "value": "对照原录音听审噪声残留、人声断裂和首尾完整性",
+      "rework": "标记受损时间段，调整处理强度并回听原音与新版"
+    }
+  ]
+}

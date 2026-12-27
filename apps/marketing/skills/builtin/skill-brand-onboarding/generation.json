@@ -1,0 +1,15 @@
+{
+  "scope": "primary",
+  "format": "brandDraft",
+  "requirements": [
+    {
+      "kind": "file",
+      "value": "品牌入驻.md"
+    },
+    {
+      "kind": "review",
+      "value": "核实已确认品牌信息、待答项与素材来源，不把草稿当成正式画像",
+      "rework": "将未知信息移回访谈项，核对草稿与原始确认记录"
+    }
+  ]
+}

@@ -1,0 +1,219 @@
+.signal-console :is(.candidate-matches, .work-allocation) { margin-top: 12px; border-top: 1px solid var(--border); }
+.signal-console .candidate-matches :is(p, pre) { margin-block: 6px; }
+.signal-console .candidate-matches :is(strong, h4, legend), .signal-history strong { font-weight: 500; }
+.marketing-signals .signal-console :is(.candidate-matches, .signal-fields, .signal-index) :is(input:not([type=checkbox], [type=radio]), select, textarea) {
+  min-height: var(--control-height);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--text);
+  background: var(--surface);
+  padding: 6px 10px;
+  font-size: 14px;
+  min-width: 0;
+  max-width: 100%;
+}
+.signal-console .signal-fields select[multiple] { min-height: 126px; }
+.marketing-signals .signal-console fieldset.signal-fields {
+  border: 0;
+  padding: 0;
+  margin: 12px 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,235px),1fr));
+  align-items: start;
+  gap: 12px 16px;
+}
+.marketing-signals .signal-fields legend { padding-block: 8px; font-size: 16px; font-weight: 500; }
+.signal-console :is(.signal-fields, .candidate-matches) label {
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  gap: 5px;
+}
+.signal-console .signal-fields > button { align-self: end; justify-self: start; }
+.signal-console .signal-wide { grid-column: 1/-1; }
+.signal-console .candidate-matches :is([data-candidate], [data-allocation-account]) { padding-block: 4px; }
+.signal-console :is([data-candidate], [data-allocation-account]) > div { padding: 4px 10px 14px; }
+.signal-console .signal-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 10px;
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--radius);
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  text-align: start;
+  background: transparent;
+  overflow-wrap: anywhere;
+}
+.signal-console .signal-row small { flex: none; max-width: 46%; }
+.signal-console .signal-row:hover { background: var(--surface-hover); }
+.signal-console .signal-row[aria-expanded=true] { background: var(--accent-soft); color: var(--accent-end); }
+.signal-console .signal-row::after { content: '›'; font-size: 18px; line-height: 1; }
+.signal-console .signal-row[aria-expanded=true]::after { transform: rotate(90deg); }
+.signal-console .signal-row span { flex: 1; min-width: 0; }
+.signal-console .work-run-panel { scroll-margin-top: 96px; }
+.signal-console .work-run-panel > fieldset { padding: 0; margin: 0; border: 0; }
+.signal-console .work-run-panel [data-run-node], .signal-console [data-run-request] {
+  border-top: 1px solid var(--border);
+  margin-top: 10px;
+  padding-block: 10px;
+}
+.signal-console .run-actions > .sm-actions { align-items: end; gap: 8px; margin-block: 8px; }
+.signal-console .run-actions > .sm-actions label { margin: 0; flex: 1 1 220px; }
+.marketing-signals .signal-console p[role=alert] { color: var(--red); }
+.marketing-signals .signal-console p[role=status] { color: var(--accent-end); }
+
+.ideas-page .idea-queue > section {
+  border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border);
+  margin-top: 12px; overflow: hidden;
+}
+.ideas-page .idea-queue > section h2 { padding: 10px 16px; border-radius: 0; border-bottom: 1px solid var(--border); }
+.ideas-page .idea-queue > section h2 span:last-child { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.ideas-page .idea-queue .idea-card { padding: 15px 16px; }
+.ideas-page .idea-buttons .sm-btn--ghost { background: var(--accent-soft); color: var(--accent-end); }
+.ideas-page .discovery-controls > .idea-scope { flex: 0 1 auto; margin: 0; max-width: 165px; }
+.ideas-page .idea-queue .idea-read { min-width: 0; }
+.ideas-page .idea-read .idea-title { line-height: 1.45; }
+.ideas-page .idea-meta { line-height: 1.6; }
+@media (max-width: 740px) {
+  .ideas-page .idea-queue .idea-card { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .ideas-page .idea-buttons { justify-content: start; }
+  .ideas-page .discovery-controls > .idea-scope { max-width: none; }
+}
+.marketing-signals {
+  min-width: 0; overflow-wrap: anywhere; font-size: 14px; line-height: 1.6;
+  color: var(--text); scroll-margin-block-start: 16px; container: signals / inline-size;
+}
+.marketing-signals [hidden] { display: none !important; }
+.marketing-signals .planning-brief {
+  width: 100%; min-height: 52px; padding: 12px 16px; display: flex; align-items: center; gap: 12px;
+  color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  cursor: pointer; text-align: left; font-size: 15px; font-weight: 500;
+}
+.marketing-signals .planning-brief:hover { background: var(--surface-hover); }
+.marketing-signals .planning-brief small { font-weight: 400; font-size: 13px; color: var(--text-secondary); }
+.planning-brief svg { margin-left: auto; color: var(--text-secondary); }
+.planning-brief[aria-expanded=true] svg { transform: rotate(90deg); }
+.marketing-signals .planning-brief[aria-expanded=true] { padding-inline: 0; background: transparent; border-color: transparent; }
+.signal-console { padding-block: 4px 20px; min-width: 0; }
+.marketing-signals[data-focused=true] .signal-console { padding-top: 0; }
+.signal-console :is(.signal-tools, .signal-facts, .signal-crumb, .signal-filter) {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+}
+.signal-console .signal-tools { margin-block: 12px 16px; }
+.signal-console .signal-tools > :is(input, label) { min-width: 0; max-width: min(100%, 340px); }
+.signal-console .signal-tools > input { flex: 1 1 180px; }
+.signal-console .signal-facts { justify-content: flex-start; font-size: 13px; color: var(--text-secondary); margin: 6px 0 12px; }
+.signal-console .signal-crumb {
+  justify-content: flex-start; font-size: 13px; color: var(--text-secondary); min-height: 36px;
+  margin-bottom: 14px; flex-wrap: nowrap;
+}
+.signal-crumb > a:last-child:not(:only-child), .signal-work-title {
+  border-left: 1px solid var(--border); padding-left: 16px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden;
+}
+.signal-console .signal-back {
+  color: var(--text-secondary); display: inline-flex; gap: 6px; align-items: center; flex-shrink: 0;
+  font-size: 14px; text-decoration: none; min-height: 36px; padding-inline: 0;
+}
+.signal-back svg, .creative-back { transform: rotate(180deg); }
+.signal-console .signal-back:hover { color: var(--accent-end); }
+.signal-layout, .signal-detail, .signal-detail > :is(article,section) { min-width: 0; }
+.signal-detail > :is(section,article) > h3 { font-size: 21px; line-height: 1.45; margin: 0; font-weight: 500; }
+.signal-description, .signal-console .signal-brief p { color: var(--text-secondary); font-size: 14px; margin: 8px 0 16px; }
+.signal-console .signal-tabs {
+  display: flex; flex-wrap: wrap; gap: 0 22px; margin: 16px 0 20px; border-bottom: 1px solid var(--border);
+}
+.signal-tools > .signal-tabs { margin: 0; }
+.signal-console .signal-tabs .sm-btn {
+  min-height: 42px; padding: 8px 0; margin-bottom: -1px; font-size: 14px; font-weight: 400;
+  color: var(--text-secondary); background: transparent; border: 0; border-bottom: 2px solid transparent;
+  border-radius: 0; box-shadow: none; white-space: nowrap;
+}
+.signal-console .signal-tabs .sm-btn:hover { color: var(--text); background: transparent; }
+.signal-console .signal-tabs .sm-btn[aria-pressed=true] { color: var(--accent-end); font-weight: 500; border-bottom-color: currentColor; }
+.signal-console .signal-filter { margin-bottom: 12px; }
+.signal-filter > label, .creative-query { position: relative; flex: 1 1 180px; min-width: 0; max-width: 440px; }
+.signal-filter > label svg, .creative-query svg {
+  position: absolute; top: 50%; left: 11px; transform: translateY(-50%); color: var(--text-tertiary); pointer-events: none;
+}
+.signal-console .signal-filter .sm-field[type=search], .signal-console .creative-query .sm-field {
+  width: 100%; padding-left: 34px; min-height: 38px; font-size: 14px;
+}
+.signal-console .signal-filter select { width: auto; min-width: 120px; }
+.signal-console .signal-index > a, .signal-console .signal-related-row,
+.signal-console .creative-list > :is(a,button) {
+  display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 16px; align-items: center;
+  width: 100%; min-height: 68px; padding: 14px 10px; text-decoration: none; border: 0;
+  border-top: 1px solid var(--border); border-radius: 0; color: var(--text); background: transparent;
+  font: inherit; text-align: left; cursor: pointer;
+}
+.signal-console .signal-index > a:hover, .signal-console .signal-related-row:hover,
+.signal-console .creative-list > :is(a,button):hover { background: var(--surface-hover); }
+.signal-index > a > span, .signal-related-row > span, .creative-list > :is(a,button) > span:first-child {
+  display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere;
+}
+.signal-console :is(.signal-index, .signal-related, .creative-list) :is(small,svg) { color: var(--text-secondary); font-size: 13px; }
+.signal-console :is(.signal-index,.creative-list) strong { font-size: 15px; font-weight: 500; }
+.signal-console :is(.signal-index,.creative-list) :is(strong, small), .signal-related-row > span {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.signal-console .creative-list button > span:last-child { font-size: 13px; color: var(--accent-end); }
+.signal-console .signal-related > button { margin-bottom: 16px; }
+.signal-console .signal-empty { padding-block: 28px; color: var(--text-secondary); text-align: center; }
+.signal-brief, .signal-console > div:not(.signal-layout) > form { max-width: 900px; }
+.signal-brief > h4 { margin: 0; font-size: 16px; font-weight: 500; }
+.signal-console summary { cursor: pointer; font-weight: 500; font-size: 14px; }
+.signal-console :is(.signal-history, .candidate-matches) summary { min-height: 40px; padding-block: 8px; }
+.signal-console .signal-history { border-top: 1px solid var(--border); }
+.signal-history p { font-size: 13px; color: var(--text-secondary); line-height: 1.6; margin: 8px 0; }
+.signal-history > section { padding-block: 12px; border-top: 1px solid var(--border); }
+.signal-console .signal-history[open] { padding-bottom: 12px; }
+.signal-console :is(.signal-fields,.candidate-matches) label { display: grid; align-content: start; min-width: 0; }
+.signal-console :is(.signal-fields,.candidate-matches) label:has(> input[type=checkbox]) { display: flex; align-items: center; }
+.signal-console .signal-fields :is(input:not([type=checkbox],[type=radio]), select, textarea) { width: 100%; }
+.signal-console .signal-fields > label:has(textarea) { grid-column: 1/-1; }
+.signal-console .signal-fields textarea { resize: vertical; min-height: 80px; }
+.signal-console fieldset.signal-fields { row-gap: 16px; }
+.signal-console :is(.signal-fields, .signal-history) legend { font-size: 16px; }
+.signal-console a:not(.sm-btn,.signal-back,.signal-index a,.creative-list a,.signal-related-row) { color: var(--accent-end); text-underline-offset: 3px; }
+.signal-console .candidate-matches :is(pre,p) { margin-block: 6px; }
+.signal-console :is(.candidate-matches, .signal-history) :is(strong,h4,legend) { font-weight: 500; }
+@container signals (max-width: 600px) {
+  .signal-console .signal-tabs { gap: 0 16px; }
+  .signal-console .signal-tabs .sm-btn, .signal-console .signal-back, .signal-console .sm-btn { min-height: 44px; }
+  .signal-console .signal-filter > label, .signal-console .creative-query { width: 100%; max-width: none; }
+  .signal-console .signal-index > a, .signal-console .signal-related-row, .signal-console .creative-list > :is(a,button) {
+    grid-template-columns: minmax(0,1fr) auto; gap: 4px 12px; padding: 12px 4px;
+  }
+  .signal-console :is(.signal-index,.signal-related-row,.creative-list) > :is(a,button) > small,
+  .signal-related-row > small { grid-column: 1; }
+  .signal-index > a > svg, .signal-related-row > svg, .creative-list > :is(a,button) > :last-child { grid-column: 2; grid-row: 1 / 3; }
+  .signal-console .signal-tools > label { width: 100%; max-width: none; }
+  .signal-console :is([data-candidate], [data-allocation-account]) > div { padding-inline: 0; }
+  .signal-console .signal-fields > button { width: 100%; }
+  .marketing-signals .signal-console :is(.signal-fields,.candidate-matches,.signal-index,.creative-query) :is(input:not([type=checkbox],[type=radio]), select, textarea) {
+    font-size: 16px; min-height: 44px;
+  }
+  .signal-console .signal-fields { grid-template-columns: minmax(0,1fr); }
+}
+.signal-console .signal-history h4 { margin: 16px 0 8px; font-size: 16px; font-weight: 500; }
+.signal-console .signal-fields .sm-field { appearance: auto; }
+
+.ideas-page:has(> .marketing-signals[data-work=true]) > :is(.marketing-signals, .page-head) {
+  max-width: 940px; margin-inline: auto;
+}
+.marketing-signals[data-work=true] .signal-crumb { margin-bottom: 8px; min-height: 36px; gap: 12px; }
+.signal-work-title { min-width: 0; color: var(--text-secondary); }
+.signal-work-actions { margin-left: auto; flex: none; display: flex; align-items: center; }
+.signal-work-actions .creative-preview-link { padding: 4px 0 4px 10px; font-size: 14px; min-height: 36px; }
+@media(max-width: 768px) {
+  .ideas-page:has(> .marketing-signals[data-work=true]) > .page-head { margin-block: 0; min-height: 0; }
+  .marketing-signals[data-work=true] .signal-crumb { margin-bottom: 2px; min-height: 44px; gap: 10px; }
+  .signal-work-actions .creative-preview-link { min-height: 44px; }
+  .signal-crumb .signal-work-title { padding-left: 10px; }
+}

@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "persona",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "逐条核对选中画像、稿件引文和已确认红线",
+      "rework": "纠正错误归属与无依据的偏离判定后复核"
+    }
+  ]
+}

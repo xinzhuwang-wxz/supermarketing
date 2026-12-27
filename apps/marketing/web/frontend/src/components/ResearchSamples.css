@@ -1,0 +1,15 @@
+.research-samples {max-width:1100px;margin-block:12px 20px;font-size:14px;line-height:1.65;overflow-wrap:anywhere}
+.research-samples fieldset {margin:0;padding:0;min-width:0;border:none}
+.research-samples .sm-actions {display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-block:12px}
+.research-samples .sm-actions>span,.research-samples small,.research-samples form+p {color:var(--text-secondary);font-size:13px}
+.research-samples label {display:block;min-width:0;max-width:100%}
+.research-samples .sm-field {display:block;margin-block:4px 10px;width:100%;min-width:0;box-sizing:border-box}
+.research-samples .sm-field:read-only:not(select) {color:var(--text-secondary)}
+.research-samples h3 {font-weight:500;font-size:16px;border-top:1px solid var(--border);padding-top:14px;margin-block:16px 12px}
+.research-samples .research-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:4px 16px}
+.research-samples article {min-width:0;border-top:1px solid var(--border);padding-top:12px}
+.research-samples article p {margin-block:4px;max-height:12em;overflow:auto;white-space:pre-wrap}
+.research-samples article label {font-weight:500;color:var(--accent-end)}
+.research-samples .sm-actions>label {flex:1 1 260px}
+.research-samples textarea {min-height:96px;resize:vertical}
+.research-samples #research-editor {scroll-margin-top:16px}

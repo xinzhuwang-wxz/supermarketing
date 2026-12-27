@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "ugc",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "核对去重样本、用途和授权范围",
+      "rework": "移除身份信息与超范围引用，保留待确认项"
+    }
+  ]
+}

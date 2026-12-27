@@ -1,0 +1,19 @@
+{
+  "scope": "primary",
+  "format": "voice",
+  "requirements": [
+    {
+      "kind": "file",
+      "value": "about-me.md"
+    },
+    {
+      "kind": "file",
+      "value": "voice.md"
+    },
+    {
+      "kind": "review",
+      "value": "按原始样本核对引文和覆盖范围，区分禁区与未见风格",
+      "rework": "纠正无依据的归纳并重新标注样本与限制"
+    }
+  ]
+}

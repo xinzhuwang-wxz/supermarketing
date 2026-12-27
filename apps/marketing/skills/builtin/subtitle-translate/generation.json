@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "translated",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "逐段核对译文语义、说话人、专名及原始时点",
+      "rework": "按原字幕修正错译与错位并复核相邻条目"
+    }
+  ]
+}

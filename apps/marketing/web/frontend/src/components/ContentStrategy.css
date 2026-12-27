@@ -1,0 +1,31 @@
+.content-strategy { margin-bottom: 8px; }
+.content-strategy .strategy-body { border: 0; margin: 0; padding: 0; min-width: 0; }
+.content-strategy :is(label, small) { display: block; color: var(--text-secondary); font-size: 13px; }
+.content-strategy .sm-field { min-width: 0; width: 100%; }
+.content-strategy .strategy-costs { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+.content-strategy :is(.strategy-format,.strategy-topic,.strategy-row) {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-block: 8px;
+}
+.content-strategy :is(.strategy-row,.strategy-option,.strategy-format) { border-top: 1px solid var(--border); }
+.content-strategy .strategy-format > input:first-child { flex: 1 1 124px; }
+.content-strategy .strategy-format > input:nth-child(2), .content-strategy .strategy-topic input,
+.content-strategy .strategy-row > div { flex: 2 1 210px; min-width: 0; }
+.content-strategy .strategy-row select { flex: 1 1 154px; max-width: 280px; }
+.content-strategy label.strategy-option { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; padding: 10px 0; cursor: pointer; }
+.content-strategy .strategy-option span { flex: 1 1 155px; color: var(--text); font-size: 14px; }
+.content-strategy .strategy-result { border-inline-start: 3px solid var(--accent-end); padding-inline: 12px; }
+@container signals (max-width: 600px) {
+  .content-strategy .strategy-row > div, .content-strategy .strategy-format > input:nth-child(2) { flex-basis: 100%; }
+  .content-strategy .strategy-row select { max-width: 100%; }
+  .content-strategy .strategy-costs { width: 100%; }
+  .content-strategy .strategy-costs label { font-size: 12px; }
+}
+.content-strategy :is(p, h4, details) { margin-block: 8px; }
+.content-strategy summary { cursor: pointer; }
+.content-strategy .strategy-format > .strategy-costs { flex: 1 1 360px; min-width: 0; }
+.content-strategy .strategy-format { align-items: end; }
+.content-strategy .strategy-format > .strategy-costs input { height: auto; }
+.content-strategy .strategy-choice {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 13px;
+}
+.content-strategy .strategy-choice .sm-field { flex: 1 1 190px; }

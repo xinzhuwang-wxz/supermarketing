@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "condense",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "对照原文核实关键数字、因果限定及必须保留的内容",
+      "rework": "恢复关键限定并按目标字数重新压缩核算"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "productionPlan",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "按实际资源核对选型依据、画幅、时长和制作难度",
+      "rework": "移除未确认资源，重新核算工时和制作步骤"
+    }
+  ]
+}

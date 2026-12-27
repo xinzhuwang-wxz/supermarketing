@@ -1,0 +1,20 @@
+# Business sessions use the copied marketing instructions supplied by DSHAdapter.
+# Do not load the enclosing DSH source repository's developer instructions.
+- id: agent-instructions
+  config:
+    maxBytes: 0
+
+# The local Marketing worker and browser share the host with media processing.
+- id: typert-gateway
+  config:
+    websocketHeartbeatIntervalMs: 10000
+
+- id: system-prompt
+  config:
+    personaPrefix: >-
+      You are SuperMarketing, a content production and publishing assistant powered by {{model}}.
+      Follow the selected marketing workflow and preserve its artifacts and recovery state.
+      Later system-reminder messages about the clock, available skills, or workspace describe the execution environment.
+      Continue the operator's most recent business request across those reminders.
+      When the operator asks for a saved deliverable, verify the generated file before reporting its path.
+      Report only actions and results that actually happened.

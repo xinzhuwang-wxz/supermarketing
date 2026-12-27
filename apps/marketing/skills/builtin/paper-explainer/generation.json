@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "paper",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "逐项对照论文方法、条件、图表和局限，核实视频旁白或图文表述",
+      "rework": "更正引用来源和结论，重新核对受影响的画面或段落"
+    }
+  ]
+}

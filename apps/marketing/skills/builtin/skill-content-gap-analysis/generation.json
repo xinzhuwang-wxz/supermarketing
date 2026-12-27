@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "gap",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "逐题回查需求、内容样本及覆盖判断",
+      "rework": "检索失败标为未核查，撤回无竞争结论"
+    }
+  ]
+}

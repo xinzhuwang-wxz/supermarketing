@@ -1,0 +1,42 @@
+name: Check distribution
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.12'
+      - name: Check source and release boundaries
+        run: |
+          python -I -B tools/test_check_release.py
+          python -I -B tools/check_release.py .
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.11.1'
+          package-manager-cache: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+        with:
+          version: '11.28.5'
+          run_install: false
+      - name: Build from the locked workspace
+        run: PYTHON=python ./setup.sh
+      - name: Run offline example and checks
+        run: |
+          apps/marketing/.venv/bin/python -B examples/library.py
+          apps/marketing/.venv/bin/python -B tools/skills.py --check
+          cd apps/marketing
+          .venv/bin/python -B scripts/validate_skills.py
+          .venv/bin/python -B scripts/validate_skill_commands.py
+          .venv/bin/python -B scripts/validate_document_paths.py
+          .venv/bin/python -B -m pytest -q
+          npm --prefix web/frontend run lint

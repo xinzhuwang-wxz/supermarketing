@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "rss",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "核查订阅源、文章日期和原文链接，逐源记录失败",
+      "rework": "修正来源与去重结果，缺失内容标明待补"
+    }
+  ]
+}

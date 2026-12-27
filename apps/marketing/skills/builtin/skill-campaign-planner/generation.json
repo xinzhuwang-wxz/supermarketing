@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "campaign",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "逐阶段核对目标、内容、预算上限和真实资源",
+      "rework": "调整超预算或超产能阶段并复算排期"
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+.package-example {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.package-example small { display: block; color: var(--text-secondary); margin-top: 4px; }
+.package-example blockquote {
+  margin: 0;
+  border-left: 3px solid var(--border);
+  padding-inline: 12px;
+  max-height: 14rem;
+  overflow: auto;
+}
+.package-example :is(audio,video), .example-picture img {
+  display: block;
+  max-width: 100%;
+  max-height: 320px;
+}
+.example-picture { position: relative; width: fit-content; max-width: 100%; user-select: none; }
+.example-picture span {
+  position: absolute;
+  pointer-events: none;
+  box-sizing: border-box;
+  border: 2px solid white;
+  box-shadow: 0 0 0 1px black inset, 0 0 0 1px black;
+}
+.example-location { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(108px,100%),1fr)); gap: 8px; }
+.package-example > button { justify-self: start; }

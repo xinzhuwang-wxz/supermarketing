@@ -1,0 +1,15 @@
+{
+  "scope": "primary",
+  "format": "voiceOutput",
+  "requirements": [
+    {
+      "kind": "audio",
+      "min": 1
+    },
+    {
+      "kind": "review",
+      "value": "回查原音色登记、本人授权和实际合成音轨，逐句听审",
+      "rework": "停止使用不符音色，回查授权及原任务后再由人决定"
+    }
+  ]
+}

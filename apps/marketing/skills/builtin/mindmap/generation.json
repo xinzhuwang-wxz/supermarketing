@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "html",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "核对原文层级、父子关系和展开后的节点可读性",
+      "rework": "修正错位节点并展开逐层复核"
+    }
+  ]
+}

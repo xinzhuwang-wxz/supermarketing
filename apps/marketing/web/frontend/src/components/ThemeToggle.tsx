@@ -1,0 +1,81 @@
+// Modified by SuperMarketing contributors. See NOTICE for changes and upstream terms.
+import { useEffect, useLayoutEffect, useState } from 'react';
+
+type Theme = 'light' | 'dark';
+// Keep this key in sync with the pre-paint script in index.html.
+const THEME_KEY = 'easel_theme';
+const DARK_QUERY = '(prefers-color-scheme: dark)';
+
+function readPreference(): Theme | null {
+  try {
+    const stored = localStorage.getItem(THEME_KEY);
+    return stored === 'light' || stored === 'dark' ? stored : null;
+  } catch {
+    return null;
+  }
+}
+
+export default function ThemeToggle() {
+  const [preference, setPreference] = useState(readPreference);
+  const [systemDark, setSystemDark] = useState(() => window.matchMedia(DARK_QUERY).matches);
+  const theme = preference ?? (systemDark ? 'dark' : 'light');
+  const dark = theme === 'dark';
+
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    if (root.dataset.theme === theme) return;
+    // A theme is a single palette change. Avoid interpolating the old fill under the new ink.
+    root.dataset.switchingTheme = '';
+    root.dataset.theme = theme;
+    root.style.colorScheme = theme;
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => { delete root.dataset.switchingTheme; });
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      delete root.dataset.switchingTheme;
+    };
+  }, [theme]);
+
+  useEffect(() => {
+    const media = window.matchMedia(DARK_QUERY);
+    const onSystemChange = () => setSystemDark(media.matches);
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === THEME_KEY || event.key === null) setPreference(readPreference());
+    };
+    onSystemChange();
+    media.addEventListener('change', onSystemChange);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      media.removeEventListener('change', onSystemChange);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
+  const toggle = () => {
+    const next = dark ? 'light' : 'dark';
+    setPreference(next);
+    try { localStorage.setItem(THEME_KEY, next); } catch { /* Still switch for this visit. */ }
+  };
+
+  return (
+    <button
+      type="button"
+      className="theme-toggle"
+      aria-label={dark ? '切换到日间模式' : '切换到夜间模式'}
+      title={dark ? '切换到日间模式' : '切换到夜间模式'}
+      onClick={toggle}
+    >
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        {dark ? (
+          <>
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" />
+          </>
+        ) : (
+          <path d="M20.9 13.1A9 9 0 0 1 10.9 3.1a9 9 0 1 0 10 10Z" />
+        )}
+      </svg>
+    </button>
+  );
+}

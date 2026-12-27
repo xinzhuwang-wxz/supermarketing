@@ -1,0 +1,69 @@
+.account-matrix .mx-current {
+  color: var(--accent-end); background: var(--accent-soft); font-weight: 500;
+}
+.account-matrix.card.insight { padding: 16px; }
+.ac-center > .account-matrix .mx-summary { margin-top: 0; padding-top: 0; border-top: 0; }
+.account-matrix :is(h2,h3,dd,dl) { margin: 0; font-weight: 500; }
+.account-matrix h2 { font-size: 18px; }
+.account-matrix h3 { font-size: 15px; }
+.account-matrix .mx-current {
+  margin-inline-start: 8px; padding: 2px 6px; border-radius: var(--radius-sm); font-size: 13px;
+}
+.mx-head, .mx-summary, .mx-results, .mx-pages {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+}
+.mx-head > div { min-width: 0; flex: 1 1 160px; }
+.mx-summary {
+  margin-block: 12px 16px; padding-block: 12px; border-block: 1px solid var(--border);
+}
+.mx-summary dl { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); flex: 1 1 420px; gap: 8px; }
+.mx-summary dt { color: var(--text-secondary); font-size: 13px; font-weight: 400; }
+.mx-summary dd { font-size: 20px; }
+.account-matrix .matrix-queues { margin-bottom: 16px; font-size: 13px; }
+.mx-search, .mx-filters { display: grid; gap: 8px; }
+.mx-search { grid-template-columns: minmax(0,1fr) auto; }
+.mx-search label { display: flex; position: relative; align-items: center; min-width: 0; }
+.mx-search label svg { position: absolute; left: 12px; color: var(--text-secondary); pointer-events: none; }
+.mx-search label input.sm-field { min-width: 0; width: 100%; padding-left: 36px; }
+.mx-search button[aria-expanded=true] { background: var(--accent-soft); color: var(--accent-end); }
+.mx-search button svg { transform: rotate(90deg); }
+.mx-search button[aria-expanded=true] svg { transform: rotate(-90deg); }
+.mx-filters[hidden] { display: none; }
+.mx-filters { margin-top: 8px; grid-template-columns: repeat(5,minmax(0,1fr)); }
+.mx-filters select { text-overflow: ellipsis; }
+.mx-results { padding-block: 10px; font-size: 13px; scroll-margin-block: 16px; }
+.mx-row, .mx-columns {
+  display: grid; align-items: center; grid-template-columns: minmax(0,1fr) minmax(0,1fr) 208px;
+  gap: 12px 20px; padding-block: 14px; border-top: 1px solid var(--border);
+}
+.mx-columns { color: var(--text-secondary); font-size: 13px; padding-block: 8px; }
+.mx-row[aria-current=true] { background: var(--accent-soft); border-radius: 8px; border-color: transparent; }
+.mx-row, .mx-columns { padding-inline: 12px; }
+.mx-row > * { min-width: 0; }
+.mx-preview { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mx-state { font-size: 14px; font-weight: 500; }
+.mx-state[data-state=none] { color: var(--text-secondary); }
+.mx-state:is([data-state=waiting],[data-state=needs_reevaluation],[data-state=expired]) { color: var(--amber); }
+.mx-state:is([data-state=ready],[data-state=adopted]) { color: var(--accent-end); }
+.mx-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.mx-actions .sm-btn { font-size: 13px; flex: auto; }
+.mx-detail { grid-column: 1 / -1; background: var(--surface-2); border-radius: var(--radius); padding: 8px 12px; }
+.mx-detail a { display: inline-block; margin-inline-end: 16px; padding-block: 10px; }
+.mx-pages { border-top: 1px solid var(--border); padding-top: 12px; }
+.account-matrix :is(.mx-results,.mx-row,button,a):focus-visible { outline: 2px solid var(--accent-start); outline-offset: 2px; }
+@container (max-width: 740px) {
+  .mx-filters { grid-template-columns: repeat(auto-fit,minmax(min(140px,100%),1fr)); }
+  .mx-columns { display: none; }
+  .mx-row { grid-template-columns: minmax(0,1fr); gap: 8px; padding-inline: 0; }
+  .mx-row[aria-current=true] { background: none; }
+  .account-matrix :is(.sm-field,.sm-btn) { min-height: 44px; }
+  .account-matrix .sm-field { font-size: 16px; }
+}
+@container (max-width: 480px) {
+  .mx-summary dl { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .mx-summary { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .mx-summary dl { display: contents; }
+  .mx-summary button { padding-inline: 4px; font-size: 13px; }
+  .account-matrix .mx-search button { padding-inline: 10px; }
+  .mx-pages .sm-btn { padding-inline: 6px; }
+}

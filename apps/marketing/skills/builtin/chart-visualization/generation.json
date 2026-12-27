@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "chart",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "打开原图核对坐标、单位、合成标识、数据来源和实际可读性",
+      "rework": "保留原请求并标出数据或图轴问题，修订后重新比对原图"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "platforms",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "按作品对复算分母与百分点差",
+      "rework": "定义或窗口不一致时仅并列原值，移除排名"
+    }
+  ]
+}

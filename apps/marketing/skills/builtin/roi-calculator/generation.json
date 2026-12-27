@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "roi",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "按活动复算净收益、两种分母和单位",
+      "rework": "跨币种或归因重叠时拆表重算"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+.signal-console .signal-events {overflow-wrap:anywhere;padding-block:12px}
+.signal-console .signal-events .signal-tools h4 {margin:0;font-size:15px}
+.event-destinations {display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;line-height:1.7;align-items:baseline;margin-block:12px}
+.event-destinations:empty {display:none}
+.signal-events label {display:grid;gap:6px;max-width:min(100%,380px);font-size:13px;margin-block:12px}
+.signal-events select {min-width:0;width:100%}
+.signal-events .arrival-list {list-style:none;padding:0;margin:12px 0;max-height:240px;overflow:auto}
+.arrival-list li {display:flex;flex-wrap:wrap;gap:4px 18px;justify-content:space-between;font-size:13px;border-bottom:1px solid var(--border);padding:9px 0}
+.arrival-list time {font-variant-numeric:tabular-nums;color:var(--text-secondary)}

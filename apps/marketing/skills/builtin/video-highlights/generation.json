@@ -1,0 +1,19 @@
+{
+  "scope": "primary",
+  "format": "highlights",
+  "requirements": [
+    {
+      "kind": "videos",
+      "min": 1
+    },
+    {
+      "kind": "file",
+      "value": "highlights.json"
+    },
+    {
+      "kind": "review",
+      "value": "逐段核对原片时间窗、上下文和实际切片首尾",
+      "rework": "按原片重定边界并同步修订切片清单"
+    }
+  ]
+}

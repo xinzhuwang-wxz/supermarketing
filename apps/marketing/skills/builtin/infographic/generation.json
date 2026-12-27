@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "graphic",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "核对图中数值、单位、时间范围和每步关系，动图检查首尾",
+      "rework": "修订数据或时间帧并重新查看完整图表"
+    }
+  ]
+}

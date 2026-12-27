@@ -1,0 +1,6 @@
+.ms-production { display:grid; gap:10px; min-width:0; padding:12px; border:1px solid var(--border); border-radius:12px; font-size:13px; overflow-wrap:anywhere; }
+.ms-production > video { width:min(100%,220px); max-height:380px; border-radius:8px; justify-self:center; background:#121619; }
+.ms-production details { max-height:220px; overflow:auto; }
+.ms-production a { color:var(--accent); text-decoration:underline; text-underline-offset:3px; }
+.ms-card-strip { display:flex; gap:8px; overflow:auto; max-width:100%; }
+.ms-card-strip img { display:block; height:180px; border-radius:6px; }

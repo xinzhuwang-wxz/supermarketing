@@ -1,0 +1,15 @@
+{
+  "scope": "primary",
+  "format": "design",
+  "requirements": [
+    {
+      "kind": "images",
+      "min": 1
+    },
+    {
+      "kind": "review",
+      "value": "逐张放大查看字号、边界、对比度与视觉层级，区分有意留白和裁切",
+      "rework": "修正不可读区域并重渲染相应卡片"
+    }
+  ]
+}

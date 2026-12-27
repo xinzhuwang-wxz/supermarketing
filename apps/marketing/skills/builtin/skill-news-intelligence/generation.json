@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "news",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "逐条对应原始日期与事实来源",
+      "rework": "撤回仅由转载数量支持的可信度判断"
+    }
+  ]
+}

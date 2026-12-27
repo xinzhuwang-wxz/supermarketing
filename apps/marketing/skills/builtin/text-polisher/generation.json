@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "polish",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "逐句核对修改前后的事实和语气，分别检查表达痕迹和综合质量",
+      "rework": "标出新增承诺或失真改写，按原材料纠正后逐句重审"
+    }
+  ]
+}

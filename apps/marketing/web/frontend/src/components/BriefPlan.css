@@ -1,0 +1,14 @@
+.brief-plan {overflow-wrap:anywhere;min-width:0}
+.brief-plan [hidden] {display:none}
+.brief-plan fieldset {min-width:0;margin:0;border:0;padding:0}
+.brief-plan .field-label {display:grid;gap:6px;min-width:0;margin-block:12px;font-weight:500;font-size:13px}
+.brief-plan .sm-field {width:100%;min-width:0;font-size:14px;font-weight:400}
+.brief-plan .plan-position {display:flex;align-items:center;gap:8px;padding:14px 0;border-block:1px solid var(--border);margin:16px 0}
+.brief-plan .plan-position select {flex:1}
+.brief-plan legend {font-size:15px;font-weight:500}
+.brief-plan textarea {line-height:1.7;resize:vertical}
+@media(min-width:900px){
+  .brief-plan .plan-editor>fieldset,.brief-plan [data-slot]:not([hidden]) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+  .brief-plan .plan-editor :is(.plan-position,[data-slot],label:has(textarea),[data-slot]>div) {grid-column:1/-1}
+  .brief-plan .plan-editor button {justify-self:start}
+}

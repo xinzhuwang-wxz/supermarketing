@@ -1,0 +1,15 @@
+{
+  "scope": "primary",
+  "format": "dub",
+  "requirements": [
+    {
+      "kind": "audio",
+      "min": 1
+    },
+    {
+      "kind": "review",
+      "value": "逐句听辨说话人、台词和停顿，核对同名字幕",
+      "rework": "纠正错配角色和断句后逐句重新听审"
+    }
+  ]
+}

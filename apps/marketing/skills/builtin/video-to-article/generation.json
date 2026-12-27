@@ -1,0 +1,27 @@
+{
+  "scope": "primary",
+  "format": "article",
+  "requirements": [
+    {
+      "kind": "file",
+      "value": "article.md"
+    },
+    {
+      "kind": "file",
+      "value": "transcript.txt"
+    },
+    {
+      "kind": "file",
+      "value": "transcript.json"
+    },
+    {
+      "kind": "images",
+      "min": 1
+    },
+    {
+      "kind": "review",
+      "value": "逐段核对转录、截图时间与实际可见动作，复查引语",
+      "rework": "移除无对应原片的描述并重新匹配转录和截图"
+    }
+  ]
+}

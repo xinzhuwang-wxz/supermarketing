@@ -1,0 +1,15 @@
+{
+  "scope": "primary",
+  "format": "videos",
+  "requirements": [
+    {
+      "kind": "videos",
+      "min": 1
+    },
+    {
+      "kind": "review",
+      "value": "通看成片并核对分镜顺序、画幅、关键字幕及旁白同步",
+      "rework": "调整错误分镜和时间轴，重新导出并复看"
+    }
+  ]
+}

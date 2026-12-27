@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "editVideo",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "按约定操作复看片段切点、字幕和声音同步，逐帧核对画面",
+      "rework": "退回错误切点或遗漏时间段，按原片修订并复看"
+    }
+  ]
+}

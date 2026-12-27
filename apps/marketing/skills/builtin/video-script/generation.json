@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "script",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "逐镜核对口播与画面对应、试读时长、字幕信息和动作证据",
+      "rework": "重分超时镜头、同步字幕与口播，试读后再次逐镜核对"
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+.settings-overlay .dsh-tool-budget {
+  margin-block: 0 18px;
+  padding-block-end: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.dsh-budget-heading,
+.dsh-tool-budget fieldset,
+.dsh-budget-toggle,
+.dsh-budget-values {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 14px;
+}
+
+.dsh-budget-heading {
+  margin-bottom: 10px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.dsh-budget-heading h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.dsh-tool-budget fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.dsh-budget-toggle {
+  min-height: var(--control-height);
+  gap: 8px;
+}
+
+.dsh-budget-toggle input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent-end);
+}
+
+.dsh-budget-values {
+  flex: 1 1 100%;
+  width: 100%;
+}
+
+.dsh-budget-values .field-label {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  flex: 1 1 120px;
+  min-width: 0;
+}
+
+.dsh-budget-values .field {
+  width: 100%;
+  min-width: 0;
+}
+
+.dsh-tool-budget fieldset > button {
+  margin-inline-start: auto;
+}
+
+.dsh-tool-budget [role="status"] {
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+@media (max-width: 768px) {
+  .dsh-tool-budget fieldset > button { width: 100%; }
+}

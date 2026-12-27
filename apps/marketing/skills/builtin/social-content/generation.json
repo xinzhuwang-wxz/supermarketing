@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "text",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "逐版检查平台原生表达、事实与话题是否一致，并核对互动承诺",
+      "rework": "收回未经确认的承诺，按平台重排后重新核对每版"
+    }
+  ]
+}

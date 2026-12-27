@@ -1,0 +1,27 @@
+.fi-import .fi-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: end;
+  margin-bottom: 12px;
+}
+.fi-import .fi-tools label { flex: 1 1 200px; }
+.fi-import .fi-tools a { padding-block: 8px; }
+.fi-import textarea { font: 13px/1.5 var(--font-mono, monospace); white-space: pre; }
+.fi-import .fi-grid { max-height: min(54dvh, 520px); overflow: auto; margin-block: 8px; }
+.fi-import .fi-grid table { min-width: 650px; overflow-wrap: anywhere; }
+.fi-import .fi-grid thead th { position: sticky; top: 0; background: var(--surface-2); }
+.fi-import .fi-grid td { vertical-align: top; }
+.fi-import .fi-grid select { margin-top: 6px; }
+.fi-revision { margin-block: 6px; }
+.feedback-panel .fi-revision form { grid-template-columns: minmax(0,1fr); }
+.fi-revision .sm-actions { gap: 4px; flex-wrap: wrap; }
+.fi-revision button { font-size: 13px; }
+
+.manual-creative-delivery .feedback-panel > fieldset {
+  display: block;
+  width: 100%;
+  padding: 0;
+  margin: 10px 0;
+  border: 0;
+}

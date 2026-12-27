@@ -1,0 +1,31 @@
+.wc-history { color: var(--text); font-size: 14px; }
+.wc-history :is(p,dt,.wc-history-meta) { font-size: 13px; color: var(--text-secondary); }
+.wc-history h3 { margin: 12px 0 4px; }
+.wc-history h3:focus { outline: none; }
+.wc-history .wc-history-report { color: var(--text); background: var(--accent-soft); padding: 8px 12px; border-radius: var(--radius); }
+.wc-history-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; }
+.wc-history-bar .sm-btn--ghost { padding-inline: 4px; }
+.wc-history-filters { display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 8px; margin: 12px 0 6px; }
+.wc-history-selection { position: sticky; top: -18px; z-index: 1; background: var(--surface); padding-block: 6px; }
+.wc-history label { display: flex; align-items: baseline; gap: 8px; cursor: pointer; font-weight: 500; }
+.wc-history input[type=checkbox] { width: 16px; height: 16px; margin: 0; flex: none; align-self: center; }
+.wc-history-row { border-top: 1px solid var(--border); display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 12px; padding-top: 12px; }
+.wc-history-row > details, .wc-history-meta { grid-column: 1 / -1; margin-inline-start: 24px; }
+.wc-history-status { font-weight: 500; font-size: 13px; }
+.wc-history-status:is([data-status=present],[data-status=published]) { color: var(--accent-end); }
+.wc-history-status:is([data-status=changed],[data-status=unconfirmed],[data-status=deleted],[data-status=not_found]) { color: var(--amber); }
+.wc-history-row summary { color: var(--text-secondary); font-size: 13px; width: fit-content; }
+.wc-history-row dl { display: grid; gap: 4px; margin: 8px 0; }
+.wc-history-row dl > div { display: grid; grid-template-columns: 100px minmax(0,1fr); }
+.wc-history-row dd { margin: 0; }
+@container publication (max-width: 720px) {
+  .wc-history-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wc-history-filters input { grid-column: 1 / -1; }
+  .wc-history-filters select { padding-inline: 4px; }
+  .wc-history-selection { top: -12px; gap: 6px; font-size: 13px; }
+  .wc-history-selection .sm-btn { padding-inline: 8px; }
+  .wc-history label { min-height: 44px; align-items: center; }
+  .wc-history-row { grid-template-columns: 1fr; }
+  .wc-history-status { margin-inline-start: 24px; }
+  .wc-history-row dl > div { grid-template-columns: minmax(0,1fr); }
+}

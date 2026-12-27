@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "post",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "核对每段是否承担选定框架的功能，行动引导与原材料和授权一致",
+      "rework": "退回功能重复或无依据段落，按同一框架修订并复核"
+    }
+  ]
+}

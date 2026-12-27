@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "novel",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "对照设定和已交章节核查人物动机、时间线、伏笔与原文衔接",
+      "rework": "恢复冲突设定并修订受影响章节，重新对照前文"
+    }
+  ]
+}

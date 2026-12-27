@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "evaluation",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "逐维核实依据、反向维度及权重",
+      "rework": "撤回无样本支撑的表现预测，补证后重评"
+    }
+  ]
+}

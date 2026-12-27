@@ -1,0 +1,16 @@
+This is a modified version of ZJU-REAL/Easel
+https://github.com/ZJU-REAL/Easel/tree/9eaec64a35858405dedacf8ab2627b53fe65b467
+
+The Apache License in this directory continues to cover the corresponding
+upstream material. The original SuperMarketing changes are described in
+the root NOTICE. The source tree retains the easel Python import path for
+compatibility.
+
+Major changes made in this distribution include the local DSH host,
+account and content ownership, publishing authorization, versioned
+workflows, editorial checks, recovery, operator UI, configuration defaults
+and a curated selection of tools. This edition starts in manual delivery
+mode and contains no configured customer accounts.
+
+See skills/shared/NOTICE.md, skills/shared/LICENSE-xiaohongshu-mcp.txt
+and the EASEL-META.md files retained with individual skills.

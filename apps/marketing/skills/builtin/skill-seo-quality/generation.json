@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "search",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "比对关键词在标题正文和标签中的实际位置及适用平台",
+      "rework": "纠正错误命中与无依据的曝光结论后重新核对"
+    }
+  ]
+}

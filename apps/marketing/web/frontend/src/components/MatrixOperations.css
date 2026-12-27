@@ -1,0 +1,40 @@
+.candidate-matches [data-candidate],
+.candidate-matches [data-allocation-account] {
+  padding-block: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.candidate-matches .matrix-assigned {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-block: 12px;
+}
+
+.candidate-matches :is(details, section, form, pre, fieldset, legend) {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.candidate-matches .work-run-panel > fieldset {
+  display: block;
+}
+
+.candidate-matches .work-run-panel label {
+  margin-block: 8px;
+}
+
+@media (max-width: 768px) {
+  .candidate-matches fieldset {
+    padding: 8px;
+  }
+
+  .candidate-matches fieldset label {
+    width: 100%;
+  }
+
+  .candidate-matches :is(input:not([type="checkbox"]), select, button, summary) {
+    min-height: 44px;
+  }
+}

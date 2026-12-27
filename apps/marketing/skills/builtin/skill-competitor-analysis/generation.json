@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "competitors",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "核对每组样本数、分布和观察期",
+      "rework": "热榜样本单列，取消整体市场推断"
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+.ac-cover { position:relative; margin:-22px -17px 18px; overflow:hidden; }
+.ac-cover .mlp-picture img { width:100%; }
+.ac-cover > div { display:flex; align-items:center; position:absolute; bottom:9px; right:10px; gap:12px; padding:5px 10px; background:#121d2ac9; border-radius:7px; }
+.ac-cover button:not(.mlp-picture), .mlp .ac-cover a.mlp-download { background:none; border:0; padding:0; color:white; font:500 12px/1.65 system-ui; cursor:pointer; }
+.ac-add-cover, .ac-insert button,.ac-actions button { border:0; background:none; color:#42638d; cursor:pointer; font:500 12px/1.65 system-ui; padding:4px 6px; }
+.ac-add-cover { background:#f3f6fb; border:1px dashed #b2bfd3; border-radius:9px; width:100%; padding:20px; margin-bottom:15px; }
+.mlp .mlp-article textarea.ac-field { width:100%; min-width:0; max-width:none; min-height:1.5em; box-sizing:border-box; font:inherit; letter-spacing:inherit; line-height:inherit; text-align:inherit; color:inherit; display:block; resize:none; overflow:hidden; padding:0; border:0; border-radius:3px; margin:0; background:transparent; outline:none; box-shadow:none; }
+.mlp .mlp-article textarea.ac-field:focus { box-shadow:0 0 0 4px #eff5ff; background:#eff5ff; color:#172333; }
+.mlp .mlp-article textarea.ac-field::placeholder { color:#87929e; font-weight:400; }
+.ac-blocks { display:flow-root; }
+.ac-blocks.is-editable { padding-left:11px; min-height:36px; }
+.ac-block { position:relative; }
+.ac-block::before, .ac-block::after { content:""; position:absolute; height:3px; left:0; right:0; border-radius:3px; pointer-events:none; }
+.ac-block.before::before { top:-10px; background:#3374ec; }
+.ac-block.after::after { bottom:-10px; background:#3374ec; }
+.ac-formatted[role=button] {cursor:text;}
+.ac-handle { position:absolute; left:-27px; top:0; z-index:1; display:grid; }
+.ac-handle:focus-within,.ac-handle:hover,.ac-handle:has(.ac-menu) {z-index:4}
+.ac-handle > button { display:grid; place-items:center; width:23px;height:23px; font:18px/1 system-ui; border:0; border-radius:5px; color:#77889c; background:transparent; cursor:pointer; padding:0; }
+.ac-handle > button[draggable=true] { cursor:grab; }
+.ac-handle > button:hover,.ac-handle > button:focus-visible { background:#e9f0fc; color:#275cbd; }
+.ac-handle > button + button { display:none; }
+.ac-block:hover .ac-handle > button,.ac-block:focus-within .ac-handle > button {display:grid;}
+.ac-menu { position:absolute; top:0; left:25px; display:grid; padding:5px; width:142px; border-radius:10px; border:1px solid #dce2ec; background:white; box-shadow:0 8px 25px #23345426; }
+.ac-menu button { background:none; border:0; color:#253147; font:13px/1.5 system-ui; text-align:left; padding:7px 10px; border-radius:5px; cursor:pointer; }
+.ac-menu button:hover { background:#eef4fd; }
+.ac-menu button:disabled { color:#abb5bf; cursor:default; }
+.ac-menu .ac-remove { color:#be3939; }
+.ac-actions, .ac-insert, .ac-status { display:flex; gap:8px; align-items:center; justify-content:center; flex-wrap:wrap; }
+.ac-insert { border-top:1px solid #e9edf1; padding-top:8px; margin-bottom:8px; }
+.ac-status { justify-content:space-between; font-size:12px; color:var(--text-secondary); gap:4px; }
+.ac-status > span {margin-right:auto}
+.ac-status .btn {font-size:12px;padding:5px 8px}
+.ms-asset .ms-caption { width:100%; flex-basis:100%; font-size:12px; padding:6px 9px; }
+.mlp .mlp-reader .ac-cover {margin:0 0 24px;border-radius:9px}
+.mlp .mlp-article .ac-block img { -webkit-user-drag:none; }
+.ac-blocks.is-editable .ac-formatted:hover {background:#f1f5fc;}
+.ms-original-label { margin-right:8px; padding:3px 6px; border-radius:5px; background:var(--surface-2); font-weight:500; vertical-align:middle; }
+.mlp-tools button[aria-pressed=true] { color:var(--accent-end); background:var(--accent-soft); }
+.mlp .mlp-article .ac-block:focus-within .ac-handle > button:first-child,
+.mlp .mlp-article .ac-block:hover .ac-handle > button:first-child { color:#315d9e;background:#eaf2ff; }
+.mlp .mlp-article .ac-block:focus-within { z-index:2; }
+.mlp .mlp-article .ac-block:has(.ac-menu) { z-index:5; }
+.mlp .mlp-article .ac-formatted table { display:table; width:100%; table-layout:fixed; border-collapse:collapse; }
+.mlp .mlp-article .ac-formatted th { background:#f4f6f9; }
+.mlp .ac-block [draggable=true] .mlp-picture {cursor:grab}
+.mlp .ac-block [draggable=true] .mlp-picture:active {cursor:grabbing}

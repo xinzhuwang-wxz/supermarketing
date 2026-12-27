@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "series",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "按本集脚本核对人物、台词、镜头连续性和获准音色",
+      "rework": "标出失配镜头及原任务，修订后逐段复审"
+    }
+  ]
+}

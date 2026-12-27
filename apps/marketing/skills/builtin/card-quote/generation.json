@@ -1,0 +1,15 @@
+{
+  "scope": "primary",
+  "format": "quote",
+  "requirements": [
+    {
+      "kind": "images",
+      "min": 1
+    },
+    {
+      "kind": "review",
+      "value": "对照原句与数据来源检查引语、数字、单位和画面留白",
+      "rework": "更正引文或单位后重新渲染并核对横版实图"
+    }
+  ]
+}

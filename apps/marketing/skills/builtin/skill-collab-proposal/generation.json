@@ -1,0 +1,15 @@
+{
+  "scope": "primary",
+  "format": "proposal",
+  "requirements": [
+    {
+      "kind": "file",
+      "value": "collab-proposal.md"
+    },
+    {
+      "kind": "review",
+      "value": "检查合作状态、分工、排期和费用是否区分拟议与已确认",
+      "rework": "撤回未经确认的合作承诺，重核状态和预算"
+    }
+  ]
+}

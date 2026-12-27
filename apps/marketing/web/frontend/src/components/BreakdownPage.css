@@ -1,0 +1,61 @@
+.breakdown-page .bd-intro { margin-block: 0 20px; font-size: 14px; line-height: 1.65; color: var(--text-secondary); }
+.breakdown-page .bd-layout.breakdown-body { max-width: 1100px; display: grid; gap: 20px; align-items: start; }
+.bd-layout > :is(section, aside) {
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+}
+.bd-line { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+.bd-measure { font-size: 13px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.bd-layout .bd-source textarea.sm-field { min-height: clamp(230px, 32dvh, 375px); padding: 14px; background: var(--bg); line-height: 1.8; }
+.bd-layout .bd-source #bd-service, .bd-examples p { color: var(--text-secondary); font-size: 13px; line-height: 1.6; margin: 10px 0 0; }
+.bd-examples p { margin: 5px 0 14px; }
+.bd-example {
+  display: grid; width: 100%; align-items: center; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px;
+  padding: 15px 0; text-align: left; color: var(--text); font: inherit;
+  border: 0; border-top: 1px solid var(--border); background: transparent;
+}
+.bd-example:last-child { padding-bottom: 2px; }
+.bd-example span, .bd-example svg { font-size: 13px; color: var(--text-secondary); }
+.bd-example strong { grid-column: 1; font-size: 15px; font-weight: 500; line-height: 1.55; }
+.bd-example:hover:not(:disabled), .bd-example:hover:not(:disabled) svg { color: var(--accent-end); }
+.bd-links summary { cursor: pointer; color: var(--text-secondary); }
+.bd-links .field-label { display: grid; gap: 5px; margin-block: 8px; }
+.bd-reading h2[tabindex] { scroll-margin-block: 18px; }
+.bd-reading .skill-body-md { line-height: 1.8; font-size: 15px; }
+.bd-reading .skill-body-md :is(h1, h2, h3) { font-size: 17px; line-height: 1.6; font-weight: 500; margin: 20px 0 6px; }
+.bd-reading .skill-body-md > :first-child { margin-top: 0; }
+@media (min-width: 960px) {
+  .breakdown-page .bd-layout.breakdown-body { grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); }
+  .breakdown-page .bd-layout.breakdown-body.has-result { grid-template-columns: minmax(285px, 2fr) minmax(0, 3fr); }
+}
+@media (max-width: 959px) {
+  .breakdown-page .bd-layout.breakdown-body { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .bd-layout > :is(section, aside) { padding: 16px; }
+  .bd-layout .bd-source textarea.sm-field { font-size: 16px; min-height: 188px; }
+  .bd-layout.has-result .bd-source textarea.sm-field { min-height: 106px; }
+  .breakdown-page .bd-intro { margin-bottom: 14px; }
+}
+
+.breakdown-page .page-head h1 {font-size:21px;font-weight:500}
+.breakdown-page .bd-layout.breakdown-body {max-width:1100px;gap:24px;border-top:1px solid var(--border);padding-top:20px}
+.breakdown-page .bd-layout>:is(section,aside) {background:transparent;border:none;padding:0;border-radius:0;box-shadow:none}
+.breakdown-page .bd-layout .bd-source textarea.sm-field {background:var(--surface);line-height:1.8;min-height:clamp(240px,43dvh,500px);width:100%}
+.breakdown-page .bd-layout :is(h2,h3,.sm-section-title) {font-size:16px;font-weight:500}
+.breakdown-page .bd-layout .skill-body-md {font-size:14px;line-height:1.85}
+.breakdown-page .bd-layout .skill-body-md :is(h2,h3) {font-size:16px;scroll-margin-top:24px}
+.breakdown-page .bd-outline {display:flex;align-items:center;gap:4px;overflow:auto;padding-block:8px;border-top:1px solid var(--border)}
+.breakdown-page .bd-outline .sm-btn {white-space:nowrap;flex:none;color:var(--accent-end);font-size:13px}
+.breakdown-page .bd-links .planning-fields {margin:12px 0}
+.breakdown-page .bd-measure {white-space:nowrap}
+.breakdown-page .bd-source {scroll-margin-top:16px}
+@media(min-width:960px){
+  .breakdown-page .bd-layout>:is(aside,.bd-reading) {padding-inline-start:24px;border-inline-start:1px solid var(--border)}
+  .breakdown-page .bd-layout.has-result .bd-source {position:sticky;top:12px}
+}
+@media(max-width:959px){
+  .breakdown-page .bd-layout .bd-source textarea.sm-field {min-height:200px}
+  .breakdown-page .bd-layout .bd-reading {border-top:1px solid var(--border);padding-top:18px}
+}

@@ -1,0 +1,79 @@
+.sf-board .sf-view-actions {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  bottom: 22px;
+  left: 64px;
+}
+.sf-board .sf-view-actions .btn {
+  padding-inline: 10px;
+  background: var(--surface);
+}
+@container (max-width: 988px) {
+  .sf .sf-board .react-flow__minimap { display: none; }
+}
+
+.sf-editor.sf-collapsed .sf-reopen { right: 184px; }
+.sf-editor .sf-tools { flex-wrap: nowrap; }
+.sf-editor .sf-tools select { min-width: 0; flex: 1; max-width: 228px; text-overflow: ellipsis; }
+.sf-editor .sf-tools button { flex: none; }
+.sf-editor .sf-repair { display: grid; gap: 10px; }
+.sf-editor .sf-repair button { justify-self: start; }
+.sf .sf-editor-feedback, .sf .sf-node-problem {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--sf-tinted);
+  font-size: 13px;
+}
+.sf .sf-node-problem { background: var(--amber-soft); color: var(--text); }
+.sf-editor [data-sf-heading]:focus-visible, .sf-editor [data-sf-issue]:focus-visible {
+  outline: 2px solid var(--accent-end);
+  outline-offset: 2px;
+}
+.sf-editor .sf-position { margin-top: -8px; font-variant-numeric: tabular-nums; }
+.sf-editor [data-sf-repair] { scroll-margin-block: 72px; }
+@container (max-width: 848px) {
+  .sf .sf-editor .sf-tools .btn { padding-inline: 9px; }
+}
+@container (max-width: 768px) {
+  .sf .sf-breadcrumb span:not(.sf-spacer) { white-space: nowrap; }
+  .sf .sf-breadcrumb select { flex: 1; max-width: none; min-width: 0; }
+  .sf .sf-editor .sf-move button { min-width: 44px; }
+  .sf .sf-editor .sf-tools { gap: 6px; }
+  .sf .sf-editor.sf-map-hidden .sf-board:has(.sf-tools) {
+    display: block !important;
+    height: 64px;
+  }
+  .sf .sf-editor.sf-map-hidden .sf-board > :not(.sf-tools) { visibility: hidden; }
+}
+
+/* Connections are edited in node settings. Their transparent SVG hit paths must not take taps. */
+.sf-board .react-flow__edge,
+.sf-board .react-flow__edge * { pointer-events: none; }
+.sf-board .react-flow__node:focus-visible { outline: none; }
+.sf-board .react-flow__node:focus-visible .sf-tile {
+  outline: 3px solid var(--accent-end);
+  outline-offset: 3px;
+}
+.sf-board .sf-tile { height: 92px; }
+.sf-board[data-compact] .sf-tile { padding: 10px 15px; }
+.sf-board[data-compact] .sf-tile-name { font-size: 21px; }
+.sf-board[data-compact] .sf-tile-meta { margin-top: 5px; }
+.sf-board[data-compact] .sf-tile-meta small { font-size: 17px; }
+.sf-board[data-compact] .sf-symbol { height: 34px; width: 34px; }
+.sf-board[data-compact] .sf-symbol svg { width: 22px; height: 22px; }
+
+.sf-head > .sf-older-draft[open] {
+  max-height: min(40dvh, 360px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 8px;
+}
+
+/* Keep panned or partially visible rows out of the toolbar and zoom controls. */
+.sf-editor .sf-board .react-flow__renderer { clip-path: inset(64px 0 98px); }
+@container (max-width: 988px) {
+  .sf-editor.sf-collapsed .sf-reopen { right: 14px; }
+}

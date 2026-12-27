@@ -1,0 +1,15 @@
+{
+  "scope": "primary",
+  "format": "audio",
+  "requirements": [
+    {
+      "kind": "audio",
+      "min": 1
+    },
+    {
+      "kind": "review",
+      "value": "核对剪切点、采样率、时长与指定操作是否一致",
+      "rework": "从原音轨重做偏差段再回听衔接和音量"
+    }
+  ]
+}

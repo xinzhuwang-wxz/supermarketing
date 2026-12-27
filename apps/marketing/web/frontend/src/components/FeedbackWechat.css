@@ -1,0 +1,20 @@
+.fw-wechat-search { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(0, 2fr); gap: 10px; }
+.fw-wechat-list { max-height: min(38vh, 320px); overflow-y: auto; border-block: 1px solid var(--border); }
+.feedback-panel.fw .fw-wechat-list label {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 8px;
+  cursor: pointer;
+}
+.fw-wechat-list label + label { border-top: 1px solid var(--border); }
+.fw-wechat-list label:hover { background: var(--surface-2); }
+.fw-wechat-list label:has(:checked) { background: var(--accent-soft); }
+.fw-wechat-list input { accent-color: var(--accent-end); margin: 0; width: 16px; height: 16px; }
+.fw-wechat-list strong { display: block; font-size: 14px; }
+.fw-wechat-selection { border-inline-start: 3px solid var(--accent-end); padding-inline-start: 10px; }
+@container review (max-width: 400px) {
+  .fw-wechat-search { grid-template-columns: minmax(0,1fr); }
+  .feedback-panel.fw .fw-wechat-list label { gap: 6px; padding-inline: 5px; }
+}
+.fw-wechat-meta { display: flex; flex-wrap: wrap; column-gap: 12px; }

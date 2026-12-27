@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "asr",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "对照原音复听专名、数字和断句，检查时间轴",
+      "rework": "修订错听与错位条目后回放对应片段"
+    }
+  ]
+}

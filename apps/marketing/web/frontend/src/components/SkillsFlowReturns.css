@@ -1,0 +1,23 @@
+.sf .sf-returns { border: 0; border-top: 1px solid var(--border); padding: 14px 0; background: none; border-radius: 0; }
+.sf .sf-returns .sf-story { background: none; padding: 0; }
+.sf .sf-returns .sf-story + .sf-story { border-top: 1px solid var(--border); padding-top: 16px; }
+.sf-returns, .sf-returns .sf-story, .sf-return-draft, .sf-return-picture {
+  display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 10px; overflow-wrap: anywhere;
+}
+.sf-return-picture { margin: 6px 0; gap: 6px; }
+.sf-return-source { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; font-size: 13px; }
+.sf-return-source a { color: var(--accent-end); padding-block: 6px; text-underline-offset: 3px; }
+.sf-return-source .sm-btn { font-size: 13px; padding-inline: 6px; }
+.sf-return-source small:last-child { user-select: all; }
+.sf-return-picture [role=alert] { color: var(--red); font-size: 13px; }
+.sf-return-draft > button { color: var(--accent-end); }
+.sf-return-picture figcaption { font-size: 14px; font-weight: 500; }
+.sf-return-picture img { width: 100%; height: auto; }
+.sf-return-picture .sm-btn, .sf-return-draft > button { justify-self: start; }
+.sf-return-draft .sf-fields { min-width: 0; grid-template-columns: minmax(0,1fr); }
+.sf-returns .sm-btn { white-space: normal; }
+.sf-return-draft textarea { resize: vertical; }
+@media (max-width:768px) {
+  .sf-returns .sm-btn { min-height: 44px; }
+  .sf-return-draft :is(input, textarea, select) { font-size: 16px; }
+}

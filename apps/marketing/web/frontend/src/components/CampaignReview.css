@@ -1,0 +1,28 @@
+.campaign-review { margin-block: 16px; overflow-wrap: anywhere; }
+.campaign-review h4, .campaign-review h5 { font-size: 16px; font-weight: 500; margin: 0; }
+.campaign-review h5 { margin-top: 24px; margin-bottom: 12px; }
+.campaign-review summary { cursor: pointer; padding-block: 12px; font-weight: 500; }
+.campaign-review .campaign-work, .campaign-review section { border-top: 1px solid var(--border); }
+.campaign-review .campaign-work > summary { display: flex; gap: 16px; align-items: baseline; }
+.campaign-review .campaign-work > summary small { margin-left: auto; color: var(--text-secondary); font-size: 13px; flex: none; font-weight: 400; }
+.campaign-review .campaign-work > summary::after { content: '›'; color: var(--text-tertiary); font-size: 16px; }
+.campaign-review .campaign-work[open] > summary::after { transform: rotate(90deg); }
+.campaign-review .campaign-work[open] { padding-bottom: 16px; }
+.campaign-review section { padding-block: 16px; }
+.campaign-review p { margin-block: 8px; font-size: 13px; color: var(--text-secondary); }
+.campaign-review .signal-fields { margin: 16px 0; }
+.campaign-review .signal-fields textarea { width: 100%; min-height: 116px; margin: 6px 0 12px; }
+.campaign-review .review-counts {
+  display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 16px;
+  border-block: 1px solid var(--border); padding-block: 16px; margin: 16px 0;
+}
+.campaign-review .review-counts dt { color: var(--text-secondary); font-size: 13px; }
+.campaign-review .review-counts dd { font-size: 21px; font-weight: 500; margin: 4px 0 0; }
+@media(max-width: 600px) {
+  .campaign-review .review-counts { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .campaign-review summary { min-height: 44px; }
+}
+.campaign-review .review-version { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; padding: 8px 0; font-size: 14px; }
+.campaign-review .review-version span, .campaign-review .review-version small { color: var(--text-secondary); font-size: 13px; }
+.campaign-review .review-version span[data-eligible=true] { color: var(--accent-end); }
+.campaign-review .review-version small { flex-basis: 100%; }

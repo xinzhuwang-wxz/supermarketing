@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "postScore",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "逐维核对原文依据和改进建议，区分编辑打分与效果实测",
+      "rework": "纠正无据分值，复算合计并重新引用对应段落"
+    }
+  ]
+}

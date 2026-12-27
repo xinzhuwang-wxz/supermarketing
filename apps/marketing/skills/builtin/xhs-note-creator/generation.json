@@ -1,0 +1,20 @@
+{
+  "scope": "primary",
+  "format": "note",
+  "requirements": [
+    {
+      "kind": "images",
+      "min": 3,
+      "max": 9
+    },
+    {
+      "kind": "file",
+      "value": "meta.json"
+    },
+    {
+      "kind": "review",
+      "value": "逐张阅读卡片与配文，确认样本范围、事实依据和图片授权",
+      "rework": "替换错误图文并重跑元数据与卡片检查，再逐张审阅"
+    }
+  ]
+}

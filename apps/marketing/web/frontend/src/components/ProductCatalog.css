@@ -1,0 +1,37 @@
+.product-catalog { border-block: 1px solid var(--border); margin-block: 16px; overflow-wrap: anywhere; }
+.product-catalog summary { cursor: pointer; font-size: 14px; font-weight: 500; padding-block: 4px; }
+.product-catalog fieldset > details, .product-catalog section { border-top: 1px solid var(--border); padding-block: 8px; }
+.product-catalog fieldset > details > summary { line-height: 1.6; min-height: 36px; display: list-item; }
+.product-catalog .catalog-summary, .product-catalog .catalog-fields {
+  display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(180px,100%),1fr)); margin-block: 12px;
+}
+.product-catalog .catalog-summary > div { background: var(--surface-2); border-radius: var(--radius); padding: 12px; font-size: 14px; }
+.product-catalog .catalog-fields label { margin: 0; }
+.product-catalog .sm-btn { white-space: normal; max-width: 100%; }
+.product-catalog [role=alert] { color: var(--red); }
+.product-catalog [role=status] { color: var(--accent-end); }
+.catalog-references { margin: 14px 0; border-block: 1px solid var(--border); padding-block: 12px; overflow-wrap: anywhere; font-size: 14px; }
+.catalog-references .sm-actions { flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+.catalog-references strong { font-weight: 500; color: var(--text); }
+.catalog-references section { padding-top: 10px; margin-top: 8px; border-top: 1px solid var(--border); }
+.catalog-references .catalog-change { color: var(--red); }
+.catalog-references a { display: inline-flex; align-items: center; text-decoration: none; }
+.catalog-references summary { margin-top: 8px; cursor: pointer; }
+@media (max-width: 540px) {
+  .pack-form .product-catalog .catalog-fields { grid-template-columns: minmax(0,1fr); }
+  .pack-form .product-catalog input[type=datetime-local] { min-inline-size: 0; appearance: none; }
+  .catalog-references .sm-btn { min-height: 44px; }
+}
+.package-workspace .product-catalog { margin-block: 16px; border-bottom: none; }
+.package-workspace .product-catalog > fieldset > .sm-actions { margin: 8px 0 12px; }
+.package-workspace .product-catalog fieldset > details { padding-block: 4px; }
+.package-workspace .product-catalog .catalog-summary {
+  align-items: start; margin: 20px 0 16px; gap: 16px;
+  padding-block: 16px; border-block: 1px solid var(--border);
+}
+.package-workspace .product-catalog .catalog-summary > div { padding: 0; background: transparent; }
+.package-workspace .product-catalog .catalog-summary strong { font-size: 14px; font-weight: 500; }
+.package-workspace .product-catalog .catalog-summary p { margin: 4px 0 0; }
+.package-workspace .product-catalog .catalog-fields { gap: 14px 16px; }
+.package-workspace .product-catalog form { margin-block: 8px 16px; }
+.package-workspace .product-catalog form > .sm-btn { margin-top: 8px; }

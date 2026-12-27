@@ -1,0 +1,15 @@
+{
+  "scope": "primary",
+  "format": "carousel",
+  "requirements": [
+    {
+      "kind": "file",
+      "value": "carousel-brief.md"
+    },
+    {
+      "kind": "review",
+      "value": "逐页比对叠字、事实来源、素材权限和相邻页衔接",
+      "rework": "退回缺少依据的页面并复查前后两页及末页引导"
+    }
+  ]
+}

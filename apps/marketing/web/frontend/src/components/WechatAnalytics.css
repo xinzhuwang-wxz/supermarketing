@@ -1,0 +1,21 @@
+.wx-analytics h4 { font-size: 15px; font-weight: 500; margin: 16px 0 4px; }
+.wx-analytics .wx-incomplete { color: var(--amber); }
+.wx-analytics .insight-windows button { min-height: var(--control-height); }
+.wx-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 136px),1fr));
+  gap: 12px;
+  margin: 12px 0 6px;
+  padding: 12px 0;
+  border-block: 1px solid var(--border);
+}
+.wx-counts dt, .wx-counts dd + dd { color: var(--text-secondary); font-size: 13px; }
+.wx-counts dd { margin: 0; }
+.wx-counts dt + dd { font-weight: 500; font-size: 20px; }
+.wx-days { overflow: auto; max-height: 45vh; }
+.wx-days table { min-width: max-content; table-layout: auto; }
+.wx-days th { white-space: nowrap; }
+.wx-days thead { position: sticky; top: 0; }
+.wx-articles { list-style: none; padding: 0; margin: 0; }
+.wx-articles > li { border-bottom: 1px solid var(--border); padding: 12px 0; }
+.wx-articles a { font-weight: 500; }

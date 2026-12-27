@@ -1,0 +1,6 @@
+.planning-fields {min-width:0;margin:12px 0;grid-column:1/-1}
+.planning-fields .field-label {margin:6px 0;display:grid;gap:5px;min-width:0;font-size:13px}
+.planning-fields .sm-field {width:100%;min-width:0;max-width:100%}
+.planning-fields .planning-visibility {margin:4px 0;font-size:13px;color:var(--text-secondary)}
+.planning-fields .sm-btn--ghost {font-size:13px;padding-inline:0;color:var(--accent-end)}
+.planning-picker {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:8px 12px}

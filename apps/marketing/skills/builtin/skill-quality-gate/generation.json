@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "quality",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "核对具体风险文本、依据、建议和质量维度，禁止以自评分替代审阅",
+      "rework": "退回无证据判定并按最新稿件重新审阅"
+    }
+  ]
+}

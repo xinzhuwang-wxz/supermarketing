@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "analytics",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "核对原作品、有效分母及报告文件",
+      "rework": "撤销将时段相关性写成因果的结论"
+    }
+  ]
+}

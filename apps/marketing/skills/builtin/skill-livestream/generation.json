@@ -1,0 +1,15 @@
+{
+  "scope": "primary",
+  "format": "live",
+  "requirements": [
+    {
+      "kind": "file",
+      "value": "livestream-plan.md"
+    },
+    {
+      "kind": "review",
+      "value": "按场次时长排练主持稿，核对备用素材和应急切换",
+      "rework": "修正超时环节并重演中断恢复及收尾"
+    }
+  ]
+}

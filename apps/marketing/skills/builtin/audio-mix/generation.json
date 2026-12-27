@@ -1,0 +1,15 @@
+{
+  "scope": "primary",
+  "format": "mix",
+  "requirements": [
+    {
+      "kind": "audio",
+      "min": 1
+    },
+    {
+      "kind": "review",
+      "value": "逐段听审旁白清晰度、背景乐闪避和片尾淡出",
+      "rework": "调低遮挡人声的轨道并复听最响及最弱段"
+    }
+  ]
+}

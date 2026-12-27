@@ -1,0 +1,6 @@
+.audio-desk > summary { color: var(--text); font-weight: 500; }
+.audio-desk fieldset { display: grid; gap: 12px; border: 0; margin: 0; padding: 8px 0; min-width: 0; }
+.audio-desk fieldset > *, .audio-desk input { min-width: 0; max-width: 100%; }
+.audio-desk audio { width: 100%; }
+.audio-desk .audio-times { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.library-production .audio-desk .audio-duck { display: flex; align-items: center; }

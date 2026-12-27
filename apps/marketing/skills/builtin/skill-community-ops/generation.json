@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "community",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "核对评论与原作品，区分待审、已转交和真实回复回执",
+      "rework": "删除个人信息及未经确认的补偿承诺，交由负责人复审"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "scope": "primary",
+  "format": "images",
+  "requirements": [
+    {
+      "kind": "images",
+      "min": 1
+    },
+    {
+      "kind": "review",
+      "value": "逐处对照原始纹理、文字和面部，检查伪影与过度锐化",
+      "rework": "降低增强强度后并排复核原图与新版"
+    }
+  ]
+}

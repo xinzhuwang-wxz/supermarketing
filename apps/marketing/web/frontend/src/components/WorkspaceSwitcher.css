@@ -1,0 +1,54 @@
+.workspace-switch .ac-mark, .mobile-workspace .ac-mark, .switcher-items .ac-mark {
+  flex: none; width: 28px; height: 28px; border-radius: var(--radius-sm);
+}
+.workspace-switch .workspace-label, .mobile-workspace .workspace-label {
+  display: grid; gap: 2px; line-height: 1.35; min-width: 0; grid-template-columns: minmax(0,1fr);
+}
+.workspace-label small { color: var(--text-secondary); font-size: 12px; }
+.mobile-workspace .workspace-label small { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.workspace-switch:has(.ac-mark) { min-height: 54px; gap: 7px; }
+.mobile-workspace:has(.ac-mark) { max-width: 52%; }
+.mobile-workspace .workspace-label > span { font-size: 14px; color: var(--text); }
+.sidebar[data-collapsed=true] .workspace-switch { flex-direction: column; gap: 1px; font-size: 12px; }
+.sidebar[data-collapsed=true] .workspace-label { display: none; }
+.account-switcher {
+  margin: auto; width: min(448px, 94vw); max-width: 100%; max-height: 92dvh; padding: 0; overflow: hidden;
+  border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg);
+  background: var(--surface); color: var(--text);
+}
+.account-switcher::backdrop { background: var(--backdrop); }
+.account-switcher > div { display: flex; flex-direction: column; max-height: 90dvh; }
+.account-switcher header, .account-switcher footer, .switcher-items h3, .switcher-row, .switcher-search {
+  display: flex; gap: 10px; align-items: center;
+}
+.account-switcher header, .account-switcher footer { justify-content: space-between; padding: 12px 16px; }
+.account-switcher h2 { font-size: 18px; font-weight: 500; }
+.account-switcher .icon-btn { width: var(--control-height); height: var(--control-height); }
+.switcher-search { margin: 0 16px 12px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--radius); }
+.switcher-search:focus-within { border-color: var(--accent-start); box-shadow: var(--glow); }
+.switcher-search input { flex: 1; min-width: 0; min-height: var(--control-height); background: transparent; color: var(--text); border: 0; outline: none; }
+.switcher-items { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 12px 12px; }
+.switcher-items section { margin-top: 8px; border-top: 1px solid var(--border); }
+.switcher-items h3 { padding: 12px 10px 6px; color: var(--text-secondary); font-size: 14px; font-weight: 500; }
+.switcher-items h3 > span:last-child { color: var(--text-tertiary); font-size: 13px; }
+.switcher-row {
+  width: 100%; min-height: 44px; background: transparent; padding: 8px 12px; color: var(--text);
+  border: none; border-radius: var(--radius); text-align: left; font-size: 15px; overflow-wrap: anywhere;
+}
+.switcher-row > svg { flex: none; }
+.switcher-row > svg:last-child { margin-left: auto; }
+.switcher-row:hover { background: var(--surface-hover); }
+.switcher-row[aria-current=true] { color: var(--accent-end); background: var(--accent-soft); font-weight: 500; }
+.switcher-row small, .account-switcher footer, .switcher-items p { color: var(--text-secondary); font-size: 13px; }
+.switcher-row small { flex: none; }
+.account-switcher p { padding: 10px 16px; }
+.account-switcher [role=alert] { color: var(--red); }
+.account-switcher footer { border-top: 1px solid var(--border); padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+.account-switcher footer button { flex: none; }
+@media (max-width: 375px) {
+  .mobile-workspace .ac-mark { display: none; }
+}
+@media (max-width:768px) {
+  .account-switcher { width: 100%; margin: auto auto 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+  .switcher-search input { font-size: 16px; }
+}

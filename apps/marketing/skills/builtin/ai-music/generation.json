@@ -1,0 +1,15 @@
+{
+  "scope": "primary",
+  "format": "audio",
+  "requirements": [
+    {
+      "kind": "audio",
+      "min": 1
+    },
+    {
+      "kind": "review",
+      "value": "逐段听审主旋律、音质、时长、结尾及许可范围",
+      "rework": "按时间码记录缺陷并保留原任务，交人工复核"
+    }
+  ]
+}

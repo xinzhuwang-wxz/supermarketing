@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "trend",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "逐项核对原始时点、变化方向及截止时间",
+      "rework": "不同时区或指标拆开，撤回无依据的峰值判断"
+    }
+  ]
+}

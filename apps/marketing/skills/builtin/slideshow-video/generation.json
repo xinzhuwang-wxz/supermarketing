@@ -1,0 +1,15 @@
+{
+  "scope": "primary",
+  "format": "videos",
+  "requirements": [
+    {
+      "kind": "videos",
+      "min": 1
+    },
+    {
+      "kind": "review",
+      "value": "逐张核对照片顺序、边缘文字、转场与背景音乐授权",
+      "rework": "调整裁切与时轴后重新导出并逐帧检查"
+    }
+  ]
+}

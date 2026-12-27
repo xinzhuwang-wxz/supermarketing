@@ -1,0 +1,9 @@
+.episode-desk > summary { color: var(--text); font-weight: 600; }
+.episode-desk :is(fieldset, article) { display: grid; gap: 10px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.episode-desk fieldset { border: 0; margin: 0; padding: 0; }
+.episode-desk fieldset fieldset { border-top: 1px solid var(--border); padding-top: 8px; }
+.episode-desk :is(video, audio) { width: 100%; max-height: 48vh; }
+.episode-desk article { margin-block: 12px; }
+.episode-desk .episode-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.episode-desk label { min-width: 0; }
+.episode-desk strong, .episode-desk legend { color: var(--text); }

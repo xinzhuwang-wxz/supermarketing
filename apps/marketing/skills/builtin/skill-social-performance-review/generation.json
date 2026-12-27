@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "monthly",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "查回两期样本和指标定义，核对月报文件",
+      "rework": "去除跨账号重复汇总，缺快照则撤回净增推算"
+    }
+  ]
+}

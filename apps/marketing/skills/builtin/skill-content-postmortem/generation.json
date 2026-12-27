@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "postmortem",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "复查原作品、观察窗和可比基线，区分结论与解释假设",
+      "rework": "去除无基线推断并补充下一次验证方式"
+    }
+  ]
+}

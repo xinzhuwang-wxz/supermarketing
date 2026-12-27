@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "algorithm",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "按条款核实版本与生效范围",
+      "rework": "撤下无原文支持的确定性变化，标明待核"
+    }
+  ]
+}

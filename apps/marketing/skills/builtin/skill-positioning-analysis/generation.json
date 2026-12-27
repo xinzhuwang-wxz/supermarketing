@@ -1,0 +1,11 @@
+{
+  "scope": "primary",
+  "format": "positioning",
+  "requirements": [
+    {
+      "kind": "review",
+      "value": "核对竞品原始观察、跨平台可比性和定位验证方法",
+      "rework": "撤回缺证的比较，重新说明差异与验证方式"
+    }
+  ]
+}

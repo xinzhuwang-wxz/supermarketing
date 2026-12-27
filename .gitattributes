@@ -1,0 +1,17 @@
+# Modified by SuperMarketing contributors. See NOTICE for changes and upstream terms.
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+# Unified patches encode an empty context line as one space.
+patches/*.patch whitespace=-blank-at-eol
+*.png binary
+*.jpg binary
+*.woff2 binary
+*.wasm binary
+pnpm-lock.yaml linguist-generated=true
+**/package-lock.json linguist-generated=true
+/vendor/** linguist-vendored
+/packages/** linguist-vendored
+/native/system/** linguist-vendored
+/apps/cli/** linguist-vendored
+/apps/web/** linguist-vendored

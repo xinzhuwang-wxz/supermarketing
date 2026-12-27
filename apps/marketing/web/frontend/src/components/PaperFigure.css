@@ -1,0 +1,7 @@
+.figure-editor { display: grid; gap: 12px; padding: 0; border: 0; margin: 0; }
+.figure-editor legend { padding: 8px 0; font-weight: 600; }
+.figure-editor > * { min-width: 0; }
+.figure-region { position: relative; touch-action: none; cursor: crosshair; user-select: none; }
+.figure-region img { display: block; width: 100%; }
+.figure-region span { position: absolute; box-shadow: inset 0 0 0 3px #d95421; pointer-events: none; }
+.figure-edges { display: grid; grid-template-columns: repeat(auto-fit, minmax(66px, 1fr)); gap: 6px; }

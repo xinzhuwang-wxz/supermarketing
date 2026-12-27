@@ -1,0 +1,15 @@
+{
+  "scope": "primary",
+  "format": "imageEdit",
+  "requirements": [
+    {
+      "kind": "images",
+      "min": 1
+    },
+    {
+      "kind": "review",
+      "value": "比较原图与成品，核对指定尺寸、裁切区域和色彩变化",
+      "rework": "恢复误裁区域并按本轮操作重验图像"
+    }
+  ]
+}

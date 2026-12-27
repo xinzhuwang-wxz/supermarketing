@@ -1,0 +1,15 @@
+{
+  "scope": "primary",
+  "format": "reframe",
+  "requirements": [
+    {
+      "kind": "videos",
+      "min": 1
+    },
+    {
+      "kind": "review",
+      "value": "逐镜检查主体焦点、字幕边界、黑边与画幅",
+      "rework": "修正裁切焦点后以目标尺寸重新验片"
+    }
+  ]
+}

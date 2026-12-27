@@ -1,0 +1,15 @@
+{
+  "scope": "primary",
+  "format": "clips",
+  "requirements": [
+    {
+      "kind": "videos",
+      "min": 1
+    },
+    {
+      "kind": "review",
+      "value": "核对语义边界、画幅、主体位置及实际字幕时间",
+      "rework": "调整切点与衬底，逐条复看导出视频并校准字幕"
+    }
+  ]
+}

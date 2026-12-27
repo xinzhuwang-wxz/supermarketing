@@ -1,0 +1,15 @@
+{
+  "scope": "primary",
+  "format": "visualizer",
+  "requirements": [
+    {
+      "kind": "videos",
+      "min": 1
+    },
+    {
+      "kind": "review",
+      "value": "核对波形与原音同步、画幅和静音段变化",
+      "rework": "校正音画时轴并回看首尾及峰值段"
+    }
+  ]
+}

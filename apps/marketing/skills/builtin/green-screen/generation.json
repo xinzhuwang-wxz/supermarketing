@@ -1,0 +1,15 @@
+{
+  "scope": "primary",
+  "format": "videos",
+  "requirements": [
+    {
+      "kind": "videos",
+      "min": 1
+    },
+    {
+      "kind": "review",
+      "value": "查看发丝边缘、溢色、运动遮挡和替换背景的使用范围",
+      "rework": "调整抠像和去溢色参数后复看运动边缘"
+    }
+  ]
+}
