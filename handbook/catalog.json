@@ -1,0 +1,1126 @@
+[
+  {
+    "id": "welcome",
+    "mode": "guides",
+    "group": "开始与协作",
+    "title": "什么是 SuperMarketing",
+    "lead": "SuperMarketing 是人与 AI Agent 共同经营多个内容账号的开源工作台。从选题到发表，再到复盘，团队可以沿同一篇作品接手，查清谁改了什么、交付了哪一版、读者如何回应。",
+    "related": [
+      "shared-desk",
+      "system-map",
+      "editorial-desk",
+      "rsi"
+    ]
+  },
+  {
+    "id": "workspace",
+    "mode": "guides",
+    "group": "开始与协作",
+    "title": "自适应工作台与任务总览",
+    "lead": "默认首页是「任务总览」。选中一项工作，就能核对账号、版本、当前状态和下一步。",
+    "related": [
+      "work-items",
+      "sessions-events",
+      "assets",
+      "shared-desk"
+    ]
+  },
+  {
+    "id": "shared-desk",
+    "mode": "guides",
+    "group": "开始与协作",
+    "title": "编辑和 Agent 如何接手同一篇稿",
+    "lead": "编辑改日期，Agent 补出处，最后由工作流整理段落。三次操作都从同一篇平台稿继续。",
+    "related": [
+      "workspace",
+      "writing",
+      "review",
+      "publication-contract"
+    ]
+  },
+  {
+    "id": "first-campaign",
+    "mode": "guides",
+    "group": "开始与协作",
+    "title": "一份访谈到三个账号",
+    "lead": "一段访谈、一组空场镜头和几张手作照片，分别交给馆讯、亲子共读和影像社团。哪两件可以先交？",
+    "related": [
+      "accounts",
+      "campaigns",
+      "review",
+      "measurement"
+    ]
+  },
+  {
+    "id": "matrix-operations",
+    "mode": "guides",
+    "group": "经营账号与目标",
+    "title": "经营账号矩阵",
+    "lead": "在经营矩阵里查一组账号的分工和进度，回到具体账号维护资料、核对授权和交付结果。",
+    "related": [
+      "accounts",
+      "routing-guide",
+      "publishing",
+      "workflow-improvement",
+      "scale"
+    ]
+  },
+  {
+    "id": "accounts",
+    "mode": "guides",
+    "group": "经营账号与目标",
+    "title": "账号与账号包",
+    "lead": "经营账号标明工作归谁，账号包说明怎样为它创作，平台绑定限定能用哪个身份做哪些事。",
+    "related": [
+      "account-model",
+      "context",
+      "skill-canvas"
+    ]
+  },
+  {
+    "id": "strategy",
+    "mode": "guides",
+    "group": "经营账号与目标",
+    "title": "策略、矩阵与活动简报",
+    "lead": "把本周能拿出的制作时间、审稿时间和费用填进去，试算哪些选题能按期完成。",
+    "related": [
+      "campaigns",
+      "measurement",
+      "brief-contract"
+    ]
+  },
+  {
+    "id": "campaigns",
+    "mode": "guides",
+    "group": "经营账号与目标",
+    "title": "活动与内容工作台",
+    "lead": "活动把多份作品放到同一个目标下。简报管共同事实，线索记录新问题，作品页用来查各账号的结果。",
+    "related": [
+      "brief-contract",
+      "work-items",
+      "creative-lineage"
+    ]
+  },
+  {
+    "id": "sources",
+    "mode": "guides",
+    "group": "发现与准备材料",
+    "title": "信息来源与素材采集",
+    "lead": "把榜单上的线索追到可以引用的原文。只拿到摘要、网页受限或订阅停更时，分别留下下一步。",
+    "related": [
+      "acquisition",
+      "research",
+      "assets"
+    ]
+  },
+  {
+    "id": "research",
+    "mode": "guides",
+    "group": "发现与准备材料",
+    "title": "热点、竞品与选题",
+    "lead": "从热点雷达找候选，在爆款拆解里核对写法，再把值得推进的问题送进选题库。",
+    "related": [
+      "strategy",
+      "routing-guide",
+      "acquisition"
+    ]
+  },
+  {
+    "id": "material-intake",
+    "mode": "guides",
+    "group": "发现与准备材料",
+    "title": "批量素材入库",
+    "lead": "一次登记多份原件，逐件核对入库和分析结果。缺一段视频时，可以保留缺件，沿原批次补交。",
+    "related": [
+      "assets",
+      "asset-knowledge",
+      "media-understanding",
+      "routing-guide",
+      "capture-planning"
+    ]
+  },
+  {
+    "id": "assets",
+    "mode": "guides",
+    "group": "发现与准备材料",
+    "title": "素材库与模板",
+    "lead": "从内容库找原件、选片段、另存派生图。判断能不能复用时，同时看素材本身、使用许可和目标作品。",
+    "related": [
+      "creative-lineage",
+      "storage",
+      "review"
+    ]
+  },
+  {
+    "id": "capture-planning",
+    "mode": "guides",
+    "group": "发现与准备材料",
+    "title": "规划下一次拍摄",
+    "lead": "从读者看不清的一步倒推镜头需求，核实实物、人员和时段，回传后按原要求逐镜验收。",
+    "related": [
+      "material-intake",
+      "resource-planning",
+      "asset-assessment",
+      "workflow-improvement",
+      "video"
+    ]
+  },
+  {
+    "id": "routing-guide",
+    "mode": "guides",
+    "group": "工作流与栏目",
+    "title": "让素材找到合适的账号",
+    "lead": "候选匹配回答哪些账号适合做。预览分配再把预算、审稿时间、频次和素材条件算进去。",
+    "related": [
+      "router",
+      "accounts",
+      "work-items"
+    ]
+  },
+  {
+    "id": "skill-canvas",
+    "mode": "guides",
+    "group": "工作流与栏目",
+    "title": "在画布上编排工作流",
+    "lead": "在自由画布上连出一条四步流程。先用一段采访手记试跑，再决定是否让它写入稿件工作室。",
+    "related": [
+      "workflow-contract",
+      "skill-runtime",
+      "context",
+      "flow-runs"
+    ]
+  },
+  {
+    "id": "flow-runs",
+    "mode": "guides",
+    "group": "工作流与栏目",
+    "title": "工作流快照与中断恢复",
+    "lead": "用馆讯简报练习三种情况。流程刚换版、运行中断、到点却没看到新稿，各有不同的查法。",
+    "related": [
+      "workflow-contract",
+      "scheduler",
+      "editorial-desk",
+      "control-invariants"
+    ]
+  },
+  {
+    "id": "editorial-desk",
+    "mode": "guides",
+    "group": "工作流与栏目",
+    "title": "从一条公告到一篇待审稿",
+    "lead": "同一场活动来了两份公告。把“提前领号”和“活动提前”分开，给家长一条能照着走的路线。",
+    "related": [
+      "sources",
+      "shared-desk",
+      "flow-runs",
+      "learning"
+    ]
+  },
+  {
+    "id": "generation-checks",
+    "mode": "guides",
+    "group": "工作流与栏目",
+    "title": "账号包、技能与成品验收",
+    "lead": "在动笔前查清采用哪版账号要求，交稿时从图表、正文与原件找出具体差错。",
+    "related": [
+      "account-model",
+      "editorial-desk",
+      "skill-runtime",
+      "review-contract"
+    ]
+  },
+  {
+    "id": "writing",
+    "mode": "guides",
+    "group": "内容制作",
+    "title": "文字、图文与长篇写作",
+    "lead": "像编辑一份排好的文档一样改稿。移动一段说明、换一张图，再回到原稿查看保存后的版本。",
+    "related": [
+      "visuals",
+      "review",
+      "skill-runtime",
+      "editorial-desk"
+    ]
+  },
+  {
+    "id": "visuals",
+    "mode": "guides",
+    "group": "内容制作",
+    "title": "图片、卡片与视觉表达",
+    "lead": "用一张方位图帮家长找到服务台，再用一组过程图教孩子标记声音远近。",
+    "related": [
+      "assets",
+      "creative-lineage",
+      "media-runtime"
+    ]
+  },
+  {
+    "id": "audio",
+    "mode": "guides",
+    "group": "内容制作",
+    "title": "声音、配音与音乐",
+    "lead": "从一段原声和一份字幕开始，定位听不清的句子，替换录音，交出可以逐段回听的版本。",
+    "related": [
+      "video",
+      "media-runtime",
+      "review"
+    ]
+  },
+  {
+    "id": "video",
+    "mode": "guides",
+    "group": "内容制作",
+    "title": "视频与短剧生产",
+    "lead": "把半分钟的示范片拆成三个镜头，挑出需要重剪的几秒，再核对整集的画面、原声和字幕。",
+    "related": [
+      "media-runtime",
+      "audio",
+      "creative-lineage"
+    ]
+  },
+  {
+    "id": "papers",
+    "mode": "guides",
+    "group": "内容制作",
+    "title": "论文与知识内容",
+    "lead": "从 PDF 原页找到一张图，把样本、结论和适用条件讲给读者，再让编辑能沿原路核对。",
+    "related": [
+      "sources",
+      "video",
+      "creative-lineage"
+    ]
+  },
+  {
+    "id": "review",
+    "mode": "guides",
+    "group": "交付与持续改进",
+    "title": "审稿与版本确认",
+    "lead": "先看当前平台稿能做什么。来稿符合确认条件就直接确认，确实缺件时再回到相应段落处理。",
+    "related": [
+      "review-contract",
+      "publishing",
+      "creative-lineage",
+      "generation-checks"
+    ]
+  },
+  {
+    "id": "publishing",
+    "mode": "guides",
+    "group": "交付与持续改进",
+    "title": "人工发布与自动提交",
+    "lead": "从已确认版本出发，分别查清交接包给了谁、平台收到了什么、读者看到了哪一版。",
+    "related": [
+      "publication-contract",
+      "platforms",
+      "schedule"
+    ]
+  },
+  {
+    "id": "schedule",
+    "mode": "guides",
+    "group": "交付与持续改进",
+    "title": "日历、排期与自动化",
+    "lead": "给一份已审作品排出交接时间。遇到迟到、重启或操作中断，按原排期查清做到哪一步。",
+    "related": [
+      "scheduler",
+      "publication-contract",
+      "runtime"
+    ]
+  },
+  {
+    "id": "community",
+    "mode": "guides",
+    "group": "交付与持续改进",
+    "title": "评论、社区与内容再利用",
+    "lead": "将一条“到了二楼还能领号吗”放回原作品，判断该回复读者、改正文，还是另写一篇。",
+    "related": [
+      "measurement",
+      "sources",
+      "publication-contract"
+    ]
+  },
+  {
+    "id": "measurement",
+    "mode": "guides",
+    "group": "交付与持续改进",
+    "title": "指标、实验与复盘",
+    "lead": "把账号曝光误填进单篇报表时，怎样更正原记录、重算互动率并保留前后依据？",
+    "related": [
+      "measurement-contract",
+      "learning",
+      "strategy"
+    ]
+  },
+  {
+    "id": "workflow-improvement",
+    "mode": "guides",
+    "group": "交付与持续改进",
+    "title": "改进自己的工作方法",
+    "lead": "把“领号说明放到第一句”变成一次可复核的试验。先用留出稿比较，再决定是否给本号试用。",
+    "related": [
+      "improvement",
+      "evaluation",
+      "versioning",
+      "skill-canvas",
+      "capture-planning",
+      "rsi"
+    ]
+  },
+  {
+    "id": "models",
+    "mode": "guides",
+    "group": "配置与运行",
+    "title": "模型与工具配置",
+    "lead": "先用一条虚构通知试通对话，再按任务分别准备检索、识图、转写和媒体工具。",
+    "related": [
+      "providers",
+      "runtime",
+      "installation"
+    ]
+  },
+  {
+    "id": "installation",
+    "mode": "guides",
+    "group": "配置与运行",
+    "title": "安装、启动与数据",
+    "lead": "从源码安装，先保存一份无需模型的待审稿，再用离线样例检查两个账号能否各自交接。",
+    "related": [
+      "runtime",
+      "storage",
+      "cli"
+    ]
+  },
+  {
+    "id": "system-map",
+    "mode": "architecture",
+    "group": "平台架构",
+    "title": "系统全景：经营、知识、决策、执行与改进",
+    "lead": "从任务总览打开一篇馆讯，沿稿件、运行和交付记录追到代码，再看读者反馈如何改变下一轮工作。",
+    "related": [
+      "domain-model",
+      "dsh-composition",
+      "sessions-events"
+    ]
+  },
+  {
+    "id": "collaboration",
+    "mode": "architecture",
+    "group": "平台架构",
+    "title": "持续运营与递归式改进",
+    "lead": "工作归属于账号和业务对象。人和 Agent 可以交替接手，每次行动都有明确的来源、授权和结果。",
+    "related": [
+      "system-map",
+      "domain-model",
+      "router"
+    ]
+  },
+  {
+    "id": "operating-day",
+    "mode": "architecture",
+    "group": "平台架构",
+    "title": "一轮运营如何推动下一轮",
+    "lead": "从已有材料开始，走到作品、经验，以及下一批值得准备的素材。",
+    "related": [
+      "collaboration",
+      "account-principle",
+      "work-principle"
+    ]
+  },
+  {
+    "id": "asset-knowledge",
+    "mode": "architecture",
+    "group": "平台架构",
+    "title": "资产、知识与持续学习",
+    "lead": "让系统既能找到可用的内容，也能理解它经历过什么、适合怎样使用。",
+    "related": [
+      "subject-catalog",
+      "media-understanding",
+      "context",
+      "learning",
+      "asset-assessment"
+    ]
+  },
+  {
+    "id": "account-principle",
+    "mode": "architecture",
+    "group": "平台架构",
+    "title": "长期经营对象与按需工作的智能体",
+    "lead": "账号积累身份与经验，工作按目标取得上下文和执行资源。",
+    "related": [
+      "account-model",
+      "context",
+      "learning"
+    ]
+  },
+  {
+    "id": "work-principle",
+    "mode": "architecture",
+    "group": "平台架构",
+    "title": "稳定的工作身份与动态的计划",
+    "lead": "目标持续存在，计划可以根据新证据改变，执行始终留下可接续的事实。",
+    "related": [
+      "work-items",
+      "sessions-events",
+      "scheduler"
+    ]
+  },
+  {
+    "id": "revision-principle",
+    "mode": "architecture",
+    "group": "平台架构",
+    "title": "版本让改进可以比较与回退",
+    "lead": "同时保存作品如何变化，以及系统采用的方法如何变化。",
+    "related": [
+      "creative-lineage",
+      "review-contract",
+      "learning"
+    ]
+  },
+  {
+    "id": "autonomy-principle",
+    "mode": "architecture",
+    "group": "平台架构",
+    "title": "动态执行与有边界的自我改进",
+    "lead": "让系统主动完成工作，也让每一次方法更新有明确的依据与作用范围。",
+    "related": [
+      "router",
+      "review-contract",
+      "evaluation",
+      "rsi"
+    ]
+  },
+  {
+    "id": "domain-model",
+    "mode": "architecture",
+    "group": "平台架构",
+    "title": "领域模型与权威关系",
+    "lead": "把内容、知识、决定、执行和改进分成可关联的事实。",
+    "related": [
+      "account-model",
+      "work-items",
+      "creative-lineage"
+    ]
+  },
+  {
+    "id": "subject-catalog",
+    "mode": "architecture",
+    "group": "经营与目标",
+    "title": "经营主体与商品目录",
+    "lead": "为持续介绍、比较和销售的对象建立稳定身份，让内容、事实与经营状态有共同参照。",
+    "related": [
+      "asset-knowledge",
+      "media-understanding",
+      "creative-lineage",
+      "context",
+      "resource-planning",
+      "publication-contract"
+    ]
+  },
+  {
+    "id": "account-model",
+    "mode": "architecture",
+    "group": "经营与目标",
+    "title": "账号身份与多模态账号包",
+    "lead": "账号提供长期经营方向，通用知识与按账号策略共同组织每一次内容决策。",
+    "related": [
+      "context",
+      "learning",
+      "publication-contract",
+      "generation-checks"
+    ]
+  },
+  {
+    "id": "brief-contract",
+    "mode": "architecture",
+    "group": "经营与目标",
+    "title": "活动简报与变更传播",
+    "lead": "持久目标给动态计划提供方向，变化通过版本与依赖传播到真正受影响的工作。",
+    "related": [
+      "campaigns",
+      "work-items",
+      "creative-lineage"
+    ]
+  },
+  {
+    "id": "acquisition",
+    "mode": "architecture",
+    "group": "感知与知识",
+    "title": "信息获取与来源契约",
+    "lead": "把外部变化与成批新素材转成可理解、可合并、可继续处理的输入。",
+    "related": [
+      "sources",
+      "router",
+      "storage"
+    ]
+  },
+  {
+    "id": "media-understanding",
+    "mode": "architecture",
+    "group": "感知与知识",
+    "title": "多模态理解与通用标注",
+    "lead": "先理解内容中可观察的东西，再让不同账号决定怎样使用。",
+    "related": [
+      "subject-catalog",
+      "asset-knowledge",
+      "acquisition",
+      "context",
+      "asset-assessment"
+    ]
+  },
+  {
+    "id": "creative-lineage",
+    "mode": "architecture",
+    "group": "感知与知识",
+    "title": "资产谱系与创意版本",
+    "lead": "原始材料、派生内容与生成作品共享资产身份，具体交付通过独立组合表达。",
+    "related": [
+      "subject-catalog",
+      "asset-knowledge",
+      "review-contract",
+      "asset-assessment"
+    ]
+  },
+  {
+    "id": "learning",
+    "mode": "architecture",
+    "group": "感知与知识",
+    "title": "记忆、反馈与遗忘",
+    "lead": "把经历转成有条件的知识，让可验证的改进持续影响经营。",
+    "related": [
+      "context",
+      "measurement-contract",
+      "evaluation",
+      "editorial-desk"
+    ]
+  },
+  {
+    "id": "context",
+    "mode": "architecture",
+    "group": "感知与知识",
+    "title": "上下文组装与检索",
+    "lead": "每个阶段重新选择所需知识，让计划随新证据前进，同时留下可重建的输入。",
+    "related": [
+      "subject-catalog",
+      "media-understanding",
+      "learning",
+      "asset-assessment"
+    ]
+  },
+  {
+    "id": "resource-planning",
+    "mode": "architecture",
+    "group": "感知与知识",
+    "title": "现实资源与素材生产计划",
+    "lead": "把表达需要转成可执行的素材准备，让系统能够改善下一次输入。",
+    "related": [
+      "subject-catalog",
+      "asset-knowledge",
+      "media-understanding",
+      "asset-assessment",
+      "brief-contract",
+      "feedback"
+    ]
+  },
+  {
+    "id": "signals",
+    "mode": "architecture",
+    "group": "决策与控制",
+    "title": "信号、批次与事件接入",
+    "lead": "让变化进入系统，同时保留发生时间、来源身份与实际可见范围。",
+    "related": [
+      "opportunities",
+      "router",
+      "storage",
+      "observability"
+    ]
+  },
+  {
+    "id": "opportunities",
+    "mode": "architecture",
+    "group": "决策与控制",
+    "title": "机会构造与组合分配",
+    "lead": "把分散变化组织成值得投入的工作，再为账号矩阵选择整体方案。",
+    "related": [
+      "signals",
+      "router",
+      "adaptive-planning",
+      "scale",
+      "versioning"
+    ]
+  },
+  {
+    "id": "router",
+    "mode": "architecture",
+    "group": "决策与控制",
+    "title": "统一路由与账号匹配",
+    "lead": "把每次变化交给合适的工作与决策范围，让连续运营保持可解释的归属。",
+    "related": [
+      "work-items",
+      "context",
+      "scheduler"
+    ]
+  },
+  {
+    "id": "adaptive-planning",
+    "mode": "architecture",
+    "group": "决策与控制",
+    "title": "动态计划与执行准入",
+    "lead": "保留稳定目标和结果合同，让实现路径随证据与条件不断形成。",
+    "related": [
+      "workflow-contract",
+      "work-items",
+      "scheduler",
+      "versioning",
+      "evaluation"
+    ]
+  },
+  {
+    "id": "workflow-contract",
+    "mode": "architecture",
+    "group": "决策与控制",
+    "title": "节点、分支与执行约束",
+    "lead": "把长期方法定义、运行中的计划和节点实际执行分别呈现与管理。",
+    "related": [
+      "skill-canvas",
+      "skill-runtime",
+      "evaluation",
+      "flow-runs"
+    ]
+  },
+  {
+    "id": "work-items",
+    "mode": "architecture",
+    "group": "决策与控制",
+    "title": "工作项与执行生命周期",
+    "lead": "持久保存经营目标与结果合同，让每次运行在明确基线下动态推进。",
+    "related": [
+      "scheduler",
+      "sessions-events",
+      "runtime"
+    ]
+  },
+  {
+    "id": "scheduler",
+    "mode": "architecture",
+    "group": "决策与控制",
+    "title": "调度、子任务与持久递交",
+    "lead": "以可执行节点为调度单位，同时协调时效、成本、账号顺序与人的处理能力。",
+    "related": [
+      "work-items",
+      "publication-contract",
+      "runtime",
+      "flow-runs"
+    ]
+  },
+  {
+    "id": "control-invariants",
+    "mode": "architecture",
+    "group": "决策与控制",
+    "title": "控制不变量与运行预算",
+    "lead": "让并发工作、外部动作和方法演进共同遵守可执行的约束。",
+    "related": [
+      "adaptive-planning",
+      "scheduler",
+      "publication-contract",
+      "versioning",
+      "evaluation",
+      "interaction-contract"
+    ]
+  },
+  {
+    "id": "dsh-composition",
+    "mode": "architecture",
+    "group": "执行与交付",
+    "title": "DSH 插件与运行组合",
+    "lead": "DSH 保存模型回合与工具事件。SuperMarketing 保存稿件、审批、执行结果和渠道回执。",
+    "related": [
+      "sessions-events",
+      "runtime",
+      "extensions",
+      "shared-desk"
+    ]
+  },
+  {
+    "id": "sessions-events",
+    "mode": "architecture",
+    "group": "执行与交付",
+    "title": "会话、事件与交互",
+    "lead": "沿原会话查模型回合，沿原请求查处理结果，沿稿件和渠道回执核实交付。",
+    "related": [
+      "work-items",
+      "scheduler",
+      "runtime"
+    ]
+  },
+  {
+    "id": "skill-runtime",
+    "mode": "architecture",
+    "group": "执行与交付",
+    "title": "技能、工具与业务服务",
+    "lead": "以馆讯补公告出处为例，区分写作方法、工具调用和稿件写入各自负责的判断。",
+    "related": [
+      "dsh-composition",
+      "providers",
+      "media-runtime"
+    ]
+  },
+  {
+    "id": "media-runtime",
+    "mode": "architecture",
+    "group": "执行与交付",
+    "title": "媒体任务与制作流水线",
+    "lead": "把媒体理解、生成与制作组织成可观察步骤，让路径随素材、用途和资源变化。",
+    "related": [
+      "video",
+      "creative-lineage",
+      "runtime"
+    ]
+  },
+  {
+    "id": "runtime",
+    "mode": "architecture",
+    "group": "执行与交付",
+    "title": "运行环境与资源生命周期",
+    "lead": "将长期业务状态、原生会话与短期计算资源分开，在明确所有权下持续运行。",
+    "related": [
+      "storage",
+      "scheduler",
+      "installation"
+    ]
+  },
+  {
+    "id": "providers",
+    "mode": "architecture",
+    "group": "执行与交付",
+    "title": "模型、凭据与能力提供方",
+    "lead": "让模型、工具和媒体供应商成为有能力描述、版本和成本观测的执行选项。",
+    "related": [
+      "models",
+      "skill-runtime",
+      "media-runtime"
+    ]
+  },
+  {
+    "id": "review-contract",
+    "mode": "architecture",
+    "group": "执行与交付",
+    "title": "审核、权限与发布准备",
+    "lead": "打开平台稿即可编辑。确认前核对当前版本、必需材料、目标账号和允许执行的动作。",
+    "related": [
+      "subject-catalog",
+      "creative-lineage",
+      "publication-contract"
+    ]
+  },
+  {
+    "id": "publication-contract",
+    "mode": "architecture",
+    "group": "执行与交付",
+    "title": "平台发布与回执",
+    "lead": "导出交接包、存入平台草稿箱、渠道受理和作品发表各有凭据。结果不明时沿原操作查回。",
+    "related": [
+      "subject-catalog",
+      "review-contract",
+      "feedback",
+      "measurement-contract"
+    ]
+  },
+  {
+    "id": "rsi",
+    "mode": "architecture",
+    "group": "评价与自主改进",
+    "title": "分级自主改进（RSI）",
+    "lead": "一段开场白反复被删，怎样判断该改一篇稿，还是试用一种新的写作方法？",
+    "related": [
+      "evaluation",
+      "improvement",
+      "versioning",
+      "flow-runs"
+    ]
+  },
+  {
+    "id": "feedback",
+    "mode": "architecture",
+    "group": "评价与自主改进",
+    "title": "反馈回流与持续对账",
+    "lead": "先把读者问题、编辑修改和平台数据关联到实际作品，再判断下一轮该改什么。",
+    "related": [
+      "measurement-contract",
+      "publication-contract",
+      "asset-assessment",
+      "learning",
+      "evaluation"
+    ]
+  },
+  {
+    "id": "asset-assessment",
+    "mode": "architecture",
+    "group": "评价与自主改进",
+    "title": "用途化评价与资产质量管理",
+    "lead": "评价一份材料在什么条件下有用，让选择、维护和改进依据同一组可检查结果。",
+    "related": [
+      "subject-catalog",
+      "media-understanding",
+      "measurement-contract",
+      "learning",
+      "resource-planning"
+    ]
+  },
+  {
+    "id": "measurement-contract",
+    "mode": "architecture",
+    "group": "评价与自主改进",
+    "title": "观测数据与内容实验",
+    "lead": "把真实作品表现、生产成本与比较条件组织为可重算的观测和实验。",
+    "related": [
+      "measurement",
+      "learning",
+      "evaluation"
+    ]
+  },
+  {
+    "id": "evaluation",
+    "mode": "architecture",
+    "group": "评价与自主改进",
+    "title": "评价系统与可重复实验",
+    "lead": "分别衡量业务结果、内容质量和系统行为，再判断一种改动是否值得采用。",
+    "related": [
+      "learning",
+      "observability",
+      "workflow-contract",
+      "rsi"
+    ]
+  },
+  {
+    "id": "improvement",
+    "mode": "architecture",
+    "group": "评价与自主改进",
+    "title": "改进控制：从差距到新的方法",
+    "lead": "让系统有依据地调整选材、上下文、制作和采集方式，并持续检查变化的后果。",
+    "related": [
+      "evaluation",
+      "versioning",
+      "asset-assessment",
+      "resource-planning",
+      "adaptive-planning",
+      "rsi"
+    ]
+  },
+  {
+    "id": "versioning",
+    "mode": "architecture",
+    "group": "评价与自主改进",
+    "title": "策略、定义与版本发布",
+    "lead": "把可审查的方法、实际运行与生效决定连接起来，支持持续改进和受控回退。",
+    "related": [
+      "adaptive-planning",
+      "evaluation",
+      "storage",
+      "providers",
+      "extensions",
+      "rsi"
+    ]
+  },
+  {
+    "id": "storage",
+    "mode": "architecture",
+    "group": "存储、运行与扩展",
+    "title": "文件、索引与持久状态",
+    "lead": "找稿件、查会话和恢复一次外部提交，需要分别核对输出目录、运行目录和经营记录。",
+    "related": [
+      "creative-lineage",
+      "learning",
+      "runtime",
+      "flow-runs"
+    ]
+  },
+  {
+    "id": "scale",
+    "mode": "architecture",
+    "group": "存储、运行与扩展",
+    "title": "规模、容量与多节点执行",
+    "lead": "从单机上的等待时间、队列和资源占用估算容量，再推演多进程与跨主机两种扩展方案。",
+    "related": [
+      "opportunities",
+      "scheduler",
+      "runtime",
+      "storage",
+      "sessions-events"
+    ]
+  },
+  {
+    "id": "observability",
+    "mode": "architecture",
+    "group": "存储、运行与扩展",
+    "title": "运行观测与问题恢复",
+    "lead": "从用户最后确认的结果开始，沿原稿、原运行和原操作定位需要恢复的一步。",
+    "related": [
+      "evaluation",
+      "sessions-events",
+      "publication-contract"
+    ]
+  },
+  {
+    "id": "extensions",
+    "mode": "architecture",
+    "group": "存储、运行与扩展",
+    "title": "插件与外部服务",
+    "lead": "先判断变化属于账号要求、技能、工作流、执行器还是渠道，再决定在哪一层扩展。",
+    "related": [
+      "evaluation",
+      "dsh-composition",
+      "design-contract"
+    ]
+  },
+  {
+    "id": "capabilities",
+    "mode": "reference",
+    "group": "能力参考",
+    "title": "能力地图",
+    "lead": "从手上的材料和下一步需要的结果，选择 108 项通用技能中的一项或几项。",
+    "related": [
+      "skill-runtime",
+      "workflow-contract",
+      "platforms"
+    ]
+  },
+  {
+    "id": "catalog-discover",
+    "mode": "reference",
+    "group": "技能目录",
+    "title": "发现能力",
+    "lead": "一份活动通知里，哪些变化值得单独写一篇？",
+    "related": [
+      "sources",
+      "research",
+      "skill-runtime"
+    ]
+  },
+  {
+    "id": "catalog-plan",
+    "mode": "reference",
+    "group": "技能目录",
+    "title": "策划能力",
+    "lead": "同一个活动，馆讯和亲子账号各要准备什么？",
+    "related": [
+      "strategy",
+      "campaigns",
+      "skill-runtime"
+    ]
+  },
+  {
+    "id": "catalog-produce",
+    "mode": "reference",
+    "group": "技能目录",
+    "title": "制作能力",
+    "lead": "按手上已有的材料选择文字、声音、图片或视频处理方法。",
+    "related": [
+      "writing",
+      "video",
+      "skill-runtime"
+    ]
+  },
+  {
+    "id": "catalog-publish",
+    "mode": "reference",
+    "group": "技能目录",
+    "title": "分发能力",
+    "lead": "交给编辑、存入草稿箱、提交平台和公开发表，各自留下什么？",
+    "related": [
+      "review",
+      "publishing",
+      "skill-runtime"
+    ]
+  },
+  {
+    "id": "catalog-attribute",
+    "mode": "reference",
+    "group": "技能目录",
+    "title": "复盘能力",
+    "lead": "把同一篇作品、同一个时间窗和同一种指标放在一起比较。",
+    "related": [
+      "measurement",
+      "learning",
+      "skill-runtime"
+    ]
+  },
+  {
+    "id": "catalog-general",
+    "mode": "reference",
+    "group": "技能目录",
+    "title": "工作支持",
+    "lead": "先确认账号与原件，再批量处理素材、转换文档或更新画像。",
+    "related": [
+      "assets",
+      "accounts",
+      "skill-runtime"
+    ]
+  },
+  {
+    "id": "platforms",
+    "mode": "reference",
+    "group": "接入参考",
+    "title": "平台与交付方式",
+    "lead": "先在稿件工作室确定平台版，再到发布中心查看当前账号能执行的动作。",
+    "related": [
+      "publication-contract",
+      "feedback",
+      "account-model"
+    ]
+  },
+  {
+    "id": "cli",
+    "mode": "reference",
+    "group": "接入参考",
+    "title": "命令行与运行配置",
+    "lead": "从项目根目录安装和启动，先用离线样例验证交付，再配置需要联网的能力。",
+    "related": [
+      "installation",
+      "models",
+      "skill-runtime"
+    ]
+  },
+  {
+    "id": "glossary",
+    "mode": "reference",
+    "group": "概念参考",
+    "title": "术语表",
+    "lead": "用账号、稿件、工作与操作的编号找回同一次业务记录。",
+    "related": [
+      "domain-model",
+      "asset-knowledge",
+      "adaptive-planning",
+      "improvement"
+    ]
+  },
+  {
+    "id": "design-contract",
+    "mode": "reference",
+    "group": "概念参考",
+    "title": "跨模块设计约定",
+    "lead": "接手一项工作时，先确认对象、版本与授权，再沿原请求查回结果。",
+    "related": [
+      "collaboration",
+      "asset-knowledge",
+      "adaptive-planning",
+      "improvement",
+      "interaction-contract"
+    ]
+  },
+  {
+    "id": "product-interface",
+    "mode": "reference",
+    "group": "交互设计参考",
+    "title": "业务工作台、Agent 与工作流",
+    "lead": "从「任务总览」接手一篇馆讯，在文档里调整图文，按需交给 Agent 或画布继续。",
+    "related": []
+  },
+  {
+    "id": "interaction-contract",
+    "mode": "reference",
+    "group": "交互设计参考",
+    "title": "前端状态与交互合同",
+    "lead": "编辑中的内容、已保存的稿件、渠道返回的结果各有状态。断线和切换账号时尤其要分清。",
+    "related": []
+  }
+]

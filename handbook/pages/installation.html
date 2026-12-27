@@ -1,0 +1,40 @@
+<p>准备 Python 3.12、Node.js 24.9 或更高版本、与 Node 匹配的开发头文件和编译工具。源码固定 pnpm 11.28.5。macOS 可用 Command Line Tools，Linux 需 C/C++ 编译器和 make。首次安装需要联网并预留数 GB 空间。</p>
+<h2>检查环境并启动</h2>
+<p>克隆仓库或下载 ZIP 解压，在包含 setup.sh 的项目根目录执行。先检查环境，按提示补齐缺项再安装。先用人工路径时可跳过 Chromium。</p>
+<pre><code>PYTHON=python3.12 ./setup.sh --check
+PYTHON=python3.12 ./setup.sh --skip-browser
+apps/marketing/.venv/bin/supermarketing web</code></pre>
+<p>浏览器打开 <code>http://127.0.0.1:7860/</code>。工作台占用 7860，DSH 默认使用 7861。前台运行时按 Ctrl+C 退出。需要浏览器功能时，在根目录运行 <code>apps/marketing/.venv/bin/python -m playwright install chromium</code>。</p>
+<h2>Windows PowerShell 入口</h2>
+<p>Windows 可从项目根目录使用以下入口。整机安装验证环境为 macOS arm64，其他平台仍需在相应环境核实。</p>
+<pre><code>.\setup.ps1 -Check
+.\setup.ps1 -SkipBrowser
+.\apps\marketing\.venv\Scripts\supermarketing.exe web</code></pre>
+<h2>确认一次真实保存</h2>
+<p>默认首页是「任务总览」。到「账号」建一个人工交付的经营账号，在「选题库」记下“一楼领号，二楼参加”，点「建待审稿」。到「稿件工作室」补上 13:30，保存平台稿。离开后重开同一账号的稿件，确认时间和修订号。这个练习无需模型密钥或平台登录。</p>
+<h2>用两个账号检查离线交接</h2>
+<p>安装后无需启动网页。在项目根目录运行下方示例，输出目录必须尚不存在，重复练习请换目录名。</p>
+<pre><code>apps/marketing/.venv/bin/python examples/library.py --output library-demo</code></pre>
+<p>分别解压 library-demo 中的 library.zip 和 family.zip，打开各自的 article.html。对照 summary.json 和两份 manifest.json。两稿的 ideaId 相同，accountId 和 variantId 各不相同，revision 均为 2。这里使用虚构资料与模拟审核，未提交到平台。</p>
+<h2>改用后台运行</h2>
+<p>先退出同一实例的前台进程。以下命令依次启动网关、查看状态与最近日志。后续管理保持相同环境变量。</p>
+<pre><code>SM=apps/marketing/.venv/bin/supermarketing
+&quot;$SM&quot; gateway start
+&quot;$SM&quot; gateway status
+&quot;$SM&quot; gateway logs --lines 30</code></pre>
+<p>到「设置 → 后台运行」核对未结操作和费用。停机用 <code>"$SM" gateway stop</code>，重启用 <code>"$SM" gateway restart</code>。若页面未打开，核对端口、运行目录权限和最近日志。</p>
+<h2>备份前先找到数据</h2>
+<p>以下为默认位置。若运行时指定了其他目录，先核实该实例实际使用的路径。</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>数据</th><th>位置</th></tr>
+</thead>
+<tbody>
+<tr><td>本机服务状态、会话和附件</td><td><code>.supermarketing/</code></td></tr>
+<tr><td>经营账号、任务、工作流与观测</td><td><code>.supermarketing/operations/</code></td></tr>
+<tr><td>原稿、成品、回执和日历</td><td><code>apps/marketing/outputs/</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>备份前先停实例，把归档放在与上述目录互不嵌套的私有位置。按 <code>docs/operations.md</code> 做快照、验证并恢复到独立目录。恢复后先核对原稿、会话、未结请求和写权限。另开实例时分开两个端口、运行目录、经营目录、输出目录与浏览器资料。详见<a href="#/runtime">运行环境</a>和<a href="#/scale">规模与容量</a>。</p>

@@ -1,0 +1,273 @@
+<h2>三种入口下的职责分工</h2>
+<p>工作台负责直接操作和人工决定，Agent 能独立查证、调用工具与提出改进，工作流把可重复的方法固定成有版本的图。工作台和画布调用业务接口，受委托的 Agent 通过授权工具访问同一批业务对象。业务服务校验账号归属、版本与权限，维护稿件、运行和回执。DSH 提供会话、子任务、工具执行与定时投递。会话可以结束，业务对象和未结的外部请求仍可查回。</p>
+<p>SuperMarketing 的架构从长期经营目标展开。外部世界不断提供变化，知识系统保存材料与经验，决策系统选择值得投入的工作，执行系统产生结果，评价系统用结果改善未来做法。经营与交互贯穿其中，提供目标、规则和人的判断。</p>
+<p>SuperMarketing 在本机启动营销应用和 DeepSeek Harness（DSH），五项职责可在同一台机器上协作。下文按各模块维护的记录和交接方式展开设计。多节点调度、共享存储和跨主机会话转交属于扩展方案。</p>
+<h2>组织总图：协作入口与五个职责域</h2>
+<p>这张图从职责和交接关系解释系统的组织方式。协作入口承接人的目标与关注范围，五个职责域围绕共享的经营状态工作。它们是逻辑边界，运行时可以组合部署。</p>
+<figure class="diagram journal system-map">
+<div class="figtitle"><span>FIG. 15</span><b>人、Agent 和工作流如何访问业务数据</b>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="人、Agent 和工作流如何访问业务数据" viewBox="0 0 720 620">
+<title>人、Agent 和工作流如何访问业务数据</title>
+<defs>
+    <pattern id="sm-89d5675086-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--rule)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="sm-89d5675086-arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--sub)"/>
+    </marker>
+    <marker id="sm-89d5675086-arrow-cyan" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--azure)"/>
+    </marker>
+    <marker id="sm-89d5675086-arrow-emerald" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--jade)"/>
+    </marker>
+  </defs>
+<rect x="0" y="0" width="720" height="620" rx="4" fill="var(--paper)" opacity="1"/>
+<rect x="0" y="0" width="720" height="620" rx="0" fill="url(#sm-89d5675086-grid)" opacity="0.55"/>
+<path d="M126 89L126 116" stroke="var(--sub)" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
+<path d="M126 382V410" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-89d5675086-arrow)"/>
+<path d="M126 455V496" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-89d5675086-arrow)"/>
+<path d="M360 89L360 116" stroke="var(--sub)" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
+<path d="M360 382V410" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-89d5675086-arrow)"/>
+<path d="M360 455V496" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-89d5675086-arrow)"/>
+<path d="M594 89L594 116" stroke="var(--sub)" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
+<path d="M594 382V410" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-89d5675086-arrow)"/>
+<path d="M594 455V496" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-89d5675086-arrow)"/>
+<path d="M126 116L594 116" stroke="var(--sub)" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
+<path d="M360 116V139" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-89d5675086-arrow)"/>
+<path d="M360 202V225" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-89d5675086-arrow)"/>
+<path d="M126 225L594 225" stroke="var(--sub)" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
+<path d="M126 225V251" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-89d5675086-arrow)"/>
+<path d="M360 225V251" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-89d5675086-arrow)"/>
+<path d="M594 225V251" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-89d5675086-arrow)"/>
+<rect x="8" y="122" width="704" height="354" rx="9" stroke="var(--honey)" fill="none" stroke-dasharray="6 5"/>
+<text x="23" y="151" font-size="15" font-weight="600" fill="var(--honey)" text-anchor="start">SM 业务边界</text><a href="#/workspace">
+<rect x="25.0" y="22" width="202" height="66" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="25.0" y="22" width="202" height="66" rx="6" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<text x="126" y="49" font-size="18" font-weight="650" fill="var(--ink)" text-anchor="middle">工作台</text>
+<text x="126" y="72" font-size="14" font-weight="500" fill="var(--sub)" text-anchor="middle">运营与编辑</text></a><a href="#/shared-desk">
+<rect x="259.0" y="22" width="202" height="66" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="259.0" y="22" width="202" height="66" rx="6" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<text x="360" y="49" font-size="18" font-weight="650" fill="var(--ink)" text-anchor="middle">Agent</text>
+<text x="360" y="72" font-size="14" font-weight="500" fill="var(--sub)" text-anchor="middle">自主执行与协作</text></a><a href="#/flow-runs">
+<rect x="493.0" y="22" width="202" height="66" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="493.0" y="22" width="202" height="66" rx="6" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<text x="594" y="49" font-size="18" font-weight="650" fill="var(--ink)" text-anchor="middle">工作流</text>
+<text x="594" y="72" font-size="14" font-weight="500" fill="var(--sub)" text-anchor="middle">编排与定时</text></a><a href="#/account-model">
+<rect x="174.0" y="137" width="372" height="66" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="174.0" y="137" width="372" height="66" rx="6" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<text x="360" y="164" font-size="18" font-weight="650" fill="var(--ink)" text-anchor="middle">经营与交互</text>
+<text x="360" y="187" font-size="14" font-weight="500" fill="var(--sub)" text-anchor="middle">账号绑定 · 对象版本 · 权限与预算</text></a><a href="#/asset-knowledge">
+<rect x="30.5" y="251" width="191" height="66" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="30.5" y="251" width="191" height="66" rx="6" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<text x="126" y="278" font-size="18" font-weight="650" fill="var(--ink)" text-anchor="middle">感知与知识</text>
+<text x="126" y="301" font-size="14" font-weight="500" fill="var(--sub)" text-anchor="middle">信号与资产</text></a>
+<path d="M126 317V333" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-89d5675086-arrow)"/><a href="#/adaptive-planning">
+<rect x="264.5" y="251" width="191" height="66" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="264.5" y="251" width="191" height="66" rx="6" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<text x="360" y="278" font-size="18" font-weight="650" fill="var(--ink)" text-anchor="middle">决策与控制</text>
+<text x="360" y="301" font-size="14" font-weight="500" fill="var(--sub)" text-anchor="middle">匹配与调度</text></a>
+<path d="M360 317V333" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-89d5675086-arrow)"/><a href="#/runtime">
+<rect x="498.5" y="251" width="191" height="66" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="498.5" y="251" width="191" height="66" rx="6" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<text x="594" y="278" font-size="18" font-weight="650" fill="var(--ink)" text-anchor="middle">执行与交付</text>
+<text x="594" y="301" font-size="14" font-weight="500" fill="var(--sub)" text-anchor="middle">审核与回执</text></a>
+<path d="M594 317V333" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-89d5675086-arrow)"/><a href="#/improvement">
+<rect x="30" y="333" width="660" height="49" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="30" y="333" width="660" height="49" rx="6" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<text x="360" y="364" font-size="17" font-weight="600" fill="var(--ink)" text-anchor="middle">评价与改进     /     反馈归因、独立评估与限域试用</text></a><a href="#/dsh-composition">
+<rect x="30" y="410" width="660" height="46" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="30" y="410" width="660" height="46" rx="6" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<text x="360" y="439" font-size="17" font-weight="600" fill="var(--ink)" text-anchor="middle">DSH     /     会话与子任务、插件调用、事件投递</text></a><a href="#/creative-lineage">
+<path d="M36 511v49a90 14 0 0 0 180 0v-49Z" stroke="var(--iris)" stroke-width="1.2" fill="var(--paper)" stroke-linecap="round" stroke-linejoin="round"/>
+<ellipse cx="126" cy="511" rx="90" ry="14" fill="var(--paper)" stroke="var(--iris)"/>
+<ellipse cx="126" cy="511" rx="90" ry="14" fill="var(--iris)" opacity=".15"/>
+<text x="126" y="553" font-size="16" font-weight="600" fill="var(--ink)" text-anchor="middle">素材与证据</text></a><a href="#/work-items">
+<path d="M270 511v49a90 14 0 0 0 180 0v-49Z" stroke="var(--iris)" stroke-width="1.2" fill="var(--paper)" stroke-linecap="round" stroke-linejoin="round"/>
+<ellipse cx="360" cy="511" rx="90" ry="14" fill="var(--paper)" stroke="var(--iris)"/>
+<ellipse cx="360" cy="511" rx="90" ry="14" fill="var(--iris)" opacity=".15"/>
+<text x="360" y="553" font-size="16" font-weight="600" fill="var(--ink)" text-anchor="middle">任务与版本</text></a><a href="#/publication-contract">
+<path d="M504 511v49a90 14 0 0 0 180 0v-49Z" stroke="var(--iris)" stroke-width="1.2" fill="var(--paper)" stroke-linecap="round" stroke-linejoin="round"/>
+<ellipse cx="594" cy="511" rx="90" ry="14" fill="var(--paper)" stroke="var(--iris)"/>
+<ellipse cx="594" cy="511" rx="90" ry="14" fill="var(--iris)" opacity=".15"/>
+<text x="594" y="553" font-size="16" font-weight="600" fill="var(--ink)" text-anchor="middle">结果与回执</text></a><a href="#/domain-model">
+<text x="360" y="606" font-size="15" font-weight="500" fill="var(--sub)" text-anchor="middle">经营记录由相应业务服务持有，DSH 通过授权工具访问</text></a>
+</svg>
+<figcaption>从上到下依次为入口、业务职责、执行环境与持久记录。连线表示调用与读写关系。点击各模块可查看其职责。</figcaption>
+</figure>
+<h2>从架构图读到源码</h2>
+<p>图书馆要为声音地图工作坊准备馆讯和亲子图卡。馆讯补一条公告出处，图卡等一张落笔的近景。两份工作引用同一活动时间，各有稿件、材料和交付记录。以下路径相对于仓库的 <code>apps/marketing/</code> 目录。</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>从哪里看</th><th>实现入口</th><th>沿哪条记录追查</th></tr>
+</thead>
+<tbody>
+<tr><td>启动与入口</td><td><code>launch.py</code><br/><code>web/app.py</code><br/><code>web/marketing_platform.py</code></td><td>启动器连接营销应用与 DSH。应用创建服务实例，注册表把请求路径和方法交给对应服务。</td></tr>
+<tr><td>找到待办</td><td><code>web/frontend/src/components/OperationsInbox.tsx</code><br/><code>easel/operations_inbox.py</code></td><td>工作台的「任务总览」与独立的「任务收件箱」共用组件。打开待办只读取摘要，修改交给对应业务服务。</td></tr>
+<tr><td>经营</td><td><code>easel/operating_accounts.py</code><br/><code>easel/account_packages.py</code></td><td>核对 accountId 和 bindingGeneration。账号包决定稿件给谁看，绑定代次用于判断这次渠道操作能否继续。</td></tr>
+<tr><td>知识</td><td><code>easel/asset_knowledge.py</code><br/><code>easel/node_context.py</code></td><td>手部近景在哪几秒？先查素材版本与标注，再查图卡节点实际取用的片段。</td></tr>
+<tr><td>决策</td><td><code>easel/work_allocation.py</code><br/><code>easel/work_run_plan.py</code></td><td>检查账号分配、审核余量和计划依赖。补拍近景时，找出依赖该画面的步骤。</td></tr>
+<tr><td>三种入口改稿</td><td><code>web/editorial_desk.py</code><br/><code>easel/manuscript_mcp.py</code><br/><code>web/skills_flow_handoff.py</code></td><td>工作台、受委托的 Agent 和画布上的人工接手各自校验权限。用 manuscriptId、variantId 和 revision 核实修改落在哪一版。</td></tr>
+<tr><td>执行</td><td><code>easel/skills_flow/runner.py</code><br/><code>easel/harnesses/dsh.py</code><br/><code>easel/editorial_flow_delivery.py</code></td><td>从 runId 查步骤。使用 Agent 时再查 DSH 回合与工具。采编交稿结果里的稿件编号指向待审稿。</td></tr>
+<tr><td>交付</td><td><code>easel/manual_deliveries.py</code><br/><code>easel/publish_operations.py</code></td><td>人工交接查具体版本与交接记录。在线提交按 operation_id 追踪平台回执。</td></tr>
+<tr><td>改进</td><td><code>easel/feedback_observations.py</code><br/><code>easel/improvement_trials.py</code><br/><code>easel/package_releases.py</code></td><td>从实发作品找到同一窗口的观测，复查比较样本、试用范围和回退版本。</td></tr>
+</tbody>
+</table>
+</div>
+<p>排查时从已知编号逆向找记录。若馆讯已经出现在待审区，却没有平台草稿，先查这版稿件是否选择了发布目标、是否发起过存稿，再沿原操作找回执。重新执行采编会另起一轮，无法确认上次存稿的结果。</p>
+<h2>持续运营关系：交付之后继续演进</h2>
+<p>圆环图从时间与业务关系解释同一套系统：结果进入观测和知识，方法与材料准备随之调整，再影响后续决定。组织总图与圆环图分别提供分工视角和持续经营视角。</p>
+<figure class="diagram journal system-map">
+<div class="figtitle"><span>FIG. 16</span><b>SuperMarketing持续运营：目标、材料、动态决定、行动、评价和方法演进连成一个持续过程</b>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 820" style="min-width:820px" role="img" aria-label="SuperMarketing持续运营：目标、材料、动态决定、行动、评价和方法演进连成一个持续过程">
+<title>一个持续演进的运营系统</title>
+<defs>
+<marker id="operating-circle-arrow" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+<path d="M0 0L7 3L0 6" fill="var(--azure)"/>
+</marker>
+</defs>
+<rect width="1000" height="820" rx="8" fill="var(--paper)"/>
+<path d="M615 61C690 61 690 231 734 231" fill="none" stroke="var(--azure)" stroke-width="2" marker-end="url(#operating-circle-arrow)"/>
+<path d="M855 272V504" fill="none" stroke="var(--azure)" stroke-width="2" marker-end="url(#operating-circle-arrow)"/>
+<path d="M740 551C675 551 680 751 621 751" fill="none" stroke="var(--azure)" stroke-width="2" marker-end="url(#operating-circle-arrow)"/>
+<path d="M385 751C310 751 330 551 266 551" fill="none" stroke="var(--azure)" stroke-width="2" marker-end="url(#operating-circle-arrow)"/>
+<path d="M145 510V278" fill="none" stroke="var(--azure)" stroke-width="2" marker-end="url(#operating-circle-arrow)"/>
+<path d="M260 231C330 231 305 61 379 61" fill="none" stroke="var(--azure)" stroke-width="2" marker-end="url(#operating-circle-arrow)"/>
+<path d="M500 102V310" stroke="#657e86" stroke-dasharray="5 6" fill="none"/>
+<path d="M740 231L650 330" stroke="#657e86" stroke-dasharray="5 6" fill="none"/>
+<path d="M740 551L650 450" stroke="#657e86" stroke-dasharray="5 6" fill="none"/>
+<path d="M500 710V490" stroke="#657e86" stroke-dasharray="5 6" fill="none"/>
+<path d="M260 551L350 450" stroke="#657e86" stroke-dasharray="5 6" fill="none"/>
+<path d="M260 231L350 330" stroke="#657e86" stroke-dasharray="5 6" fill="none"/>
+<rect x="350" y="310" width="300" height="180" rx="12" fill="#20282d" stroke="#65858d"/>
+<g text-anchor="middle" font-family="system-ui">
+<text x="500" y="348" fill="#d8c182" font-size="18">共同的经营状态</text>
+<text x="500" y="383" fill="var(--ink)" font-size="14">主体 · 资产 · 记忆 · 目标</text>
+<text x="500" y="413" fill="var(--ink)" font-size="14">版本 · 证据 · 授权 · 资源</text>
+<text x="500" y="454" fill="#a8c5cd" font-size="13">每次决定读取，每次结果沉淀</text>
+</g><a href="#/collaboration">
+<rect x="385" y="20" width="230" height="82" rx="8" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="500" y="51" text-anchor="middle" fill="var(--ink)" font-family="system-ui" font-size="16">经营目标与主体</text>
+<text x="500" y="78" text-anchor="middle" fill="var(--sub)" font-family="system-ui" font-size="13">账号 · 商品 · 活动 · 约束</text></a><a href="#/media-understanding">
+<rect x="740" y="190" width="230" height="82" rx="8" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="855" y="221" text-anchor="middle" fill="var(--ink)" font-family="system-ui" font-size="16">感知与材料准备</text>
+<text x="855" y="248" text-anchor="middle" fill="var(--sub)" font-family="system-ui" font-size="13">信号 · 拍摄 · 理解 · 知识</text></a><a href="#/adaptive-planning">
+<rect x="740" y="510" width="230" height="82" rx="8" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="855" y="541" text-anchor="middle" fill="var(--ink)" font-family="system-ui" font-size="16">机会、上下文与计划</text>
+<text x="855" y="568" text-anchor="middle" fill="var(--sub)" font-family="system-ui" font-size="13">选择 · 装配 · 预算 · 准入</text></a><a href="#/runtime">
+<rect x="385" y="710" width="230" height="82" rx="8" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="500" y="741" text-anchor="middle" fill="var(--ink)" font-family="system-ui" font-size="16">制作、交付与行动</text>
+<text x="500" y="768" text-anchor="middle" fill="var(--sub)" font-family="system-ui" font-size="13">DSH · 工具 · 审核 · 回执</text></a><a href="#/feedback">
+<rect x="30" y="510" width="230" height="82" rx="8" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="145" y="541" text-anchor="middle" fill="var(--ink)" font-family="system-ui" font-size="16">观测、评价与经验</text>
+<text x="145" y="568" text-anchor="middle" fill="var(--sub)" font-family="system-ui" font-size="13">表现 · 质量 · 成本 · 修正</text></a><a href="#/improvement">
+<rect x="30" y="190" width="230" height="82" rx="8" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="145" y="221" text-anchor="middle" fill="var(--ink)" font-family="system-ui" font-size="16">方法演进与资源安排</text>
+<text x="145" y="248" text-anchor="middle" fill="var(--sub)" font-family="system-ui" font-size="13">比较 · 发布 · 回退 · 补拍</text></a>
+</svg>
+<figcaption>交付是持续经营中的一次行动。新结果改变知识、方法或材料准备，再影响后续决定。实线表达整体关系，虚线表示各活动共享有版本的经营状态；具体事件可以按目标唤醒相应工作。</figcaption>
+</figure>
+<h2>经营层设定要优化的事情</h2>
+<p>目标、账号定位、发布方式、预算与授权由经营层表达。「画像」里的账号包组织长期资料，「选题库」里的活动组织阶段目标，「工作流」里的画布保存可重复使用的方法。用户可以从具体成果继续提出修订，操作携带明确对象身份。</p>
+<p>目标可以同时关注表达质量、触达、有效咨询和制作效率。不同目标有自己的评价窗口与优先级，资源安排据此作取舍。系统保留这些选择，复盘可以回到当时的经营目的。</p>
+<h2>知识层提供可检查的工作材料</h2>
+<p>原始媒体、派生文件和生成作品进入统一资产关系，通用标注描述内容，记忆保存有范围的事实与经验，索引帮助找到候选。现实资源登记描述当前可拍摄的物品、场地、人员与设备。</p>
+<p>上下文组装跨越这些记录，按当前决定读取所需部分。它先限定账号、共享关系与有效条件，再取固定引用和检索候选，保存实际注入清单。原件与业务记录提供权威，索引和摘要作为可重建视图。</p>
+<h2>决策层把变化变成有限的工作</h2>
+<p>事件入口处理去重、顺序和批次，机会构造将材料与主题组合，候选召回缩小账号范围，组合分配考虑目标、频次、成本、资源和多样性。选中的工作形成持久 WorkItem。</p>
+<p>规划器在方法发布版本约束内提出步骤，控制服务验证能力、预算和依赖，再保存 PlanRevision 与执行意图。调度器负责实际资源分配，模型判断与资源排队分别承担职责。</p>
+<h2>执行层提供可靠的行动</h2>
+<p>DSH worker 持有原生会话，通过技能、工具和提供方执行研究与制作。媒体步骤保存外部作业身份与本地检查点，文件登记到资产层。审核锁定内容组合，发布保存账号、动作、实际版本与回执。</p>
+<p>业务任务、原生会话和外部动作分别拥有身份。断线、重启、重复消息和不完整响应沿各自记录恢复，界面从可信状态构建可见进展。</p>
+<h2>改进层改变未来采用的方法</h2>
+<p>反馈入口同时接收平台事件、主动拉取与人工记录。评价将技术质量、用途适配、人工返工、成本和业务表现分开计算，改进器据此提出可定位的候选。</p>
+<p>评测固定案例、指标与版本，对候选进行对照及有限试用。发布清单经配置的准入后成为新运行采用的方法；退化触发暂停或回退。改进也可以产生拍摄任务，改变未来材料供给。</p>
+<h2>跨域交接依靠什么</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>合同</th><th>保证什么</th></tr>
+</thead>
+<tbody>
+<tr><td>稳定身份与版本</td><td>账号、材料、工作、计划、成果与回执能够准确关联。</td></tr>
+<tr><td>事务与持久意图</td><td>业务决定先保存，执行结果回来后可重复归并。</td></tr>
+<tr><td>当前准入与范围</td><td>每次读取、工具和外部动作核对有效资格。</td></tr>
+<tr><td>结果与诊断</td><td>正常、等待、失败、核查和取消各有可继续路径。</td></tr>
+<tr><td>可测量的预算</td><td>模型、媒体、浏览器、平台及人工容量共同约束工作。</td></tr>
+</tbody>
+</table>
+</div>
+<h2>部署是这套结构的实例</h2>
+<p>单机使用本地账本、文件与 DSH 宿主。若扩展到多个执行节点，需要共享事务服务和各节点可访问的对象存储，执行进程（worker）按资源领取工作。账号写操作的顺序和会话单写者保持明确，状态与内容的权威归属保持一致。</p>
+<p>扩展容量时先识别真正的瓶颈：候选检索、模型时延、渲染、平台配额还是审核积压。<a href="#/scale">容量与部署</a>给出测量、背压、分区和演进方式。</p>
+<h2>一千个账号怎样接住一次热点与拍摄批次</h2>
+<p>假设团队经营一千个账号。上午收到一条通勤穿搭热点和一批蓝色衬衫照片与视频。本轮目标是覆盖设计卖点和穿搭方法，人工审核窗口有三十分钟。这里的账号数和时间用于说明分配过程。</p>
+<figure class="diagram journal system-map">
+<div class="figtitle"><span>FIG. 17</span><b>千账号场景的运营过程</b>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 871" style="min-width:820px" role="img" aria-label="千账号场景的运营过程">
+<title>千账号场景的运营过程</title>
+<defs>
+<marker id="foundation-a528c4b07f" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+<path d="M0 0L6 3L0 6" fill="var(--azure)"/>
+</marker>
+</defs>
+<rect width="980" height="871" fill="var(--paper)" rx="8"/><a href="#/signals">
+<rect x="40" y="25" width="565" height="87" rx="7" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="62" y="54" fill="var(--azure)" font-family="system-ui" font-size="16">1. 双入口汇合</text>
+<text x="62" y="85" fill="var(--ink)" font-family="system-ui" font-size="13">热点核对主题与有效期；拍摄批次核对款式、变体和使用范围</text></a>
+<rect x="660" y="25" width="270" height="87" rx="7" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="680" y="54" fill="var(--jade)" font-family="system-ui" font-size="13">权威记录 / 交接产物</text>
+<text x="680" y="84" fill="var(--ink)" font-family="system-ui" font-size="13">信号 / 批次 / SKU</text>
+<path d="M605 68H654" stroke="var(--azure)" marker-end="url(#foundation-a528c4b07f)"/>
+<path d="M300 112V146" stroke="var(--azure)" marker-end="url(#foundation-a528c4b07f)"/><a href="#/opportunities">
+<rect x="40" y="151" width="565" height="87" rx="7" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="62" y="180" fill="var(--azure)" font-family="system-ui" font-size="16">2. 共享理解与机会构造</text>
+<text x="62" y="211" fill="var(--ink)" font-family="system-ui" font-size="13">原片统一拆段和标注；用同一批证据组合品牌故事、穿搭教程等角度</text></a>
+<rect x="660" y="151" width="270" height="87" rx="7" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="680" y="180" fill="var(--jade)" font-family="system-ui" font-size="13">权威记录 / 交接产物</text>
+<text x="680" y="210" fill="var(--ink)" font-family="system-ui" font-size="13">素材版本 / 机会</text>
+<path d="M605 194H654" stroke="var(--azure)" marker-end="url(#foundation-a528c4b07f)"/>
+<path d="M300 238V272" stroke="var(--azure)" marker-end="url(#foundation-a528c4b07f)"/><a href="#/opportunities">
+<rect x="40" y="277" width="565" height="87" rx="7" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="62" y="306" fill="var(--azure)" font-family="system-ui" font-size="16">3. 召回账号并做组合分配</text>
+<text x="62" y="337" fill="var(--ink)" font-family="system-ui" font-size="13">按品牌、受众、平台过滤并精排；按时效、频率和审核容量选组合</text></a>
+<rect x="660" y="277" width="270" height="87" rx="7" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="680" y="306" fill="var(--jade)" font-family="system-ui" font-size="13">权威记录 / 交接产物</text>
+<text x="680" y="336" fill="var(--ink)" font-family="system-ui" font-size="13">候选 / 分配理由</text>
+<path d="M605 320H654" stroke="var(--azure)" marker-end="url(#foundation-a528c4b07f)"/>
+<path d="M300 364V398" stroke="var(--azure)" marker-end="url(#foundation-a528c4b07f)"/><a href="#/adaptive-planning">
+<rect x="40" y="403" width="565" height="87" rx="7" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="62" y="432" fill="var(--azure)" font-family="system-ui" font-size="16">4. 按步骤装配上下文</text>
+<text x="62" y="463" fill="var(--ink)" font-family="system-ui" font-size="13">选材读片段和案例；撰稿读商品事实；检查失败则追加证据并修订计划</text></a>
+<rect x="660" y="403" width="270" height="87" rx="7" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="680" y="432" fill="var(--jade)" font-family="system-ui" font-size="13">权威记录 / 交接产物</text>
+<text x="680" y="462" fill="var(--ink)" font-family="system-ui" font-size="13">工作项 / 计划 / 上下文</text>
+<path d="M605 446H654" stroke="var(--azure)" marker-end="url(#foundation-a528c4b07f)"/>
+<path d="M300 490V524" stroke="var(--azure)" marker-end="url(#foundation-a528c4b07f)"/><a href="#/publication-contract">
+<rect x="40" y="529" width="565" height="87" rx="7" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="62" y="558" fill="var(--azure)" font-family="system-ui" font-size="16">5. 逐账号制作、审核与交付</text>
+<text x="62" y="589" fill="var(--ink)" font-family="system-ui" font-size="13">共享有效素材与步骤结果；各账号独立定稿，按策略人工交付或自动提交</text></a>
+<rect x="660" y="529" width="270" height="87" rx="7" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="680" y="558" fill="var(--jade)" font-family="system-ui" font-size="13">权威记录 / 交接产物</text>
+<text x="680" y="588" fill="var(--ink)" font-family="system-ui" font-size="13">作品版本 / 审核 / 回执</text>
+<path d="M605 572H654" stroke="var(--azure)" marker-end="url(#foundation-a528c4b07f)"/>
+<path d="M300 616V650" stroke="var(--azure)" marker-end="url(#foundation-a528c4b07f)"/><a href="#/improvement">
+<rect x="40" y="655" width="565" height="87" rx="7" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="62" y="684" fill="var(--azure)" font-family="system-ui" font-size="16">6. 反馈进入下一轮判断</text>
+<text x="62" y="715" fill="var(--ink)" font-family="system-ui" font-size="13">按作品读取表现与改稿成本；比较方法候选，按缺口安排补拍</text></a>
+<rect x="660" y="655" width="270" height="87" rx="7" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="680" y="684" fill="var(--jade)" font-family="system-ui" font-size="13">权威记录 / 交接产物</text>
+<text x="680" y="714" fill="var(--ink)" font-family="system-ui" font-size="13">观测 / 方法版本 / 补拍</text>
+<path d="M605 698H654" stroke="var(--azure)" marker-end="url(#foundation-a528c4b07f)"/>
+<path d="M40 707H20V12H320V20" stroke="var(--jade)" stroke-width="1.5" stroke-dasharray="5 4" fill="none" marker-end="url(#foundation-a528c4b07f)"/>
+<text x="45" y="851" fill="var(--jade)" font-family="system-ui" font-size="13">虚线：结果形成新信号；有效改进改变下一轮采用的方法。</text>
+</svg>
+<figcaption>回边代表反馈重新进入经营判断。补拍验收后回到素材入口，验证通过的方法版本则用于后续分配与制作。</figcaption>
+</figure>
+<p>同一原片的镜头切分和通用标注在处理指纹、使用条件一致时复用。品牌号可引用领口近景讲设计，穿搭号可组合正面和侧面照讲搭配。分配层只精排相关候选，再按审核窗口选互补内容。重复角度可延后，证据不足的角度可进入研究或补拍。热点集中到达时合并同主题研究并缩小本轮候选。</p>
+<p>穿搭号任务选图时读取可用片段和账号视觉案例，撰稿时取得已确认的 SKU 属性与措辞规则。发现关键动作被遮挡后，计划可以改取视频帧。上下文清单记录新证据，输入未变的正文继续复用。确需补拍时，根据可用样衣、场地和拍摄时段列出镜头要求。回传通过验收后，原工作可以接续。</p>
+<p>每个账号按各自策略交付，人工发表后回填链接，自动提交沿原操作核查回执。反馈通过平台推送、主动查询或人工导入，按作品与观察窗口归并。若多个教程反复因缺少动作近景返工，可比较新的选材规则和镜头清单。有效方法经过评测与试用后发布，补拍文件验收入库后继续参与匹配。运营者从工作台或对话查看入选原因、待决定事项和成果，必要时展开某个账号的计划及工具记录。</p>

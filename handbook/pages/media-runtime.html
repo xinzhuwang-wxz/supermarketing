@@ -1,0 +1,141 @@
+<p>影像社团委托生成一段短片，页面在等候时断线。剪辑师随后修好了本机成片。重新打开任务，先按原任务号核对服务商进度，再比较目标文件和提交时记录的摘要。即使远端已经完成，取回文件时也要保护剪辑师后来保存的版本。</p>
+<p>统一Asset层保存原件、派生材料和作品文件。MediaSegment定位时间或区域，AnnotationSet保存可纠正的内容理解，CreativeVersion为具体账号组合交付。共享技术处理与账号用途判断分别管理，使同一材料可以被高效而准确地使用。</p>
+<h2>步骤记录覆盖输入与外部身份</h2>
+<pre><code>MediaStep
+  work_item / run / plan_revision / node_id / attempt
+  asset_versions / segment_refs / context_manifest
+  parameters / capability_version / provider
+  operation_id / external_job_id / state
+  resource_refs / checkpoint / next_poll_at
+  outputs / measurements / assessments
+  settlement / terminal_reason</code></pre>
+<p>参数与输入摘要决定确定性复用，作业身份决定异步查询，resource_refs决定取消和恢复范围。每次输出登记为资产版本，再由下游读取。技术量测与模型理解分别记录，素材当前使用条件在调用前核对。</p>
+<h2>从共享理解到账号制作</h2>
+<p>一批视频先完成解码、元信息、转录、镜头与关键帧解析，通用标注记录对象、动作、场景和证据位置。账号制作只取得相关片段，结合账号包与目标形成用途评价。需要更精细理解时，计划追加读取或分析步骤，记录方法版本和成本。</p>
+<p>同字节文件可以复用处理结果，各来源与使用范围仍有独立关系。人工纠正标注产生新AnnotationSet，影响相关索引和待处理判断；原Run保留实际采用版本，新调用核对当前撤回和删除状态。</p>
+<h2>制作路线由差距决定</h2>
+<figure class="diagram journal sequence">
+<div class="figtitle"><span>FIG. 41</span><b>媒体观察驱动制作与补拍</b>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="媒体观察驱动制作与补拍" viewBox="0 0 720 560">
+<title>媒体观察驱动制作与补拍</title>
+<defs>
+    <pattern id="sm-0f5e3d4552-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--rule)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="sm-0f5e3d4552-arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--sub)"/>
+    </marker>
+    <marker id="sm-0f5e3d4552-arrow-cyan" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--azure)"/>
+    </marker>
+    <marker id="sm-0f5e3d4552-arrow-open" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polyline points="0 0, 10 3.5, 0 7" fill="none" stroke="var(--sub)" stroke-width="1.5"/>
+    </marker>
+  </defs>
+<rect x="0" y="0" width="720" height="560" rx="4" fill="var(--paper)" opacity="1"/>
+<rect x="0" y="0" width="720" height="560" rx="0" fill="url(#sm-0f5e3d4552-grid)" opacity="0.55"/>
+<path d="M94.5 60L94.5 531" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<text x="94.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">账号任务</text>
+<path d="M271.5 60L271.5 531" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<text x="271.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">素材与资源</text>
+<path d="M448.5 60L448.5 531" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<text x="448.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">计划控制</text>
+<path d="M625.5 60L625.5 531" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<text x="625.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">媒体执行</text>
+<path d="M98.5 109H266.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-0f5e3d4552-arrow)"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="63.58" y="75" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="93" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">01   读取目标片段与使用条件</text>
+<path d="M267.5 175H99.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-0f5e3d4552-arrow)"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="90.5" y="166" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="166" width="8" height="23" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="63.58" y="141" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="159" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">02   返回可用画面和明确缺口</text>
+<path d="M98.5 241H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-0f5e3d4552-arrow)"/>
+<rect x="90.5" y="234" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="234" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="444.5" y="232" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="232" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="136.48000000000002" y="207" width="270.03999999999996" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="271.5" y="225" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">03   比较复用、生成、取得或补拍</text>
+<path d="M444.5 307H276.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-0f5e3d4552-arrow)"/>
+<rect x="444.5" y="300" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="300" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="267.5" y="298" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="298" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="217.18" y="273" width="285.64" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="291" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">04   核对成本、时限与现实可用资源</text>
+<path d="M452.5 373H620.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-0f5e3d4552-arrow)"/>
+<rect x="444.5" y="366" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="366" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="621.5" y="364" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="364" width="8" height="23" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="409.78" y="339" width="254.44" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="537.0" y="357" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">05   准入选定路径及版本化输入</text>
+<path d="M621.5 439H99.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-0f5e3d4552-arrow)"/>
+<rect x="621.5" y="432" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="432" width="8" height="15" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="90.5" y="430" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="430" width="8" height="23" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="232.78" y="405" width="254.44" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="423" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">06   返回文件、量测与质量评价</text>
+<path d="M98.5 505H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-0f5e3d4552-arrow)"/>
+<rect x="90.5" y="498" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="498" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="444.5" y="496" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="496" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="152.07999999999998" y="471" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="271.5" y="489" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">07   修订后续镜头或完成交付</text>
+</svg>
+<ol class="seq-list">
+<li><strong>账号任务   →   素材与资源</strong>读取目标片段与使用条件</li>
+<li><strong>素材与资源   →   账号任务</strong>返回可用画面和明确缺口</li>
+<li><strong>账号任务   →   计划控制</strong>比较复用、生成、取得或补拍</li>
+<li><strong>计划控制   →   素材与资源</strong>核对成本、时限与现实可用资源</li>
+<li><strong>计划控制   →   媒体执行</strong>准入选定路径及版本化输入</li>
+<li><strong>媒体执行   →   账号任务</strong>返回文件、量测与质量评价</li>
+<li><strong>账号任务   →   计划控制</strong>修订后续镜头或完成交付</li>
+</ol>
+<figcaption>素材检查改变方法选择，补拍和生成都以实际交付验收回到统一资产层。</figcaption>
+</figure>
+<h2>异步生成的提交、观察与取得</h2>
+<p>调用外部生成服务前保存操作意图，提交后立即登记job_id。轮询按照提供方状态、预算和时效进行；完成后下载实际文件，检查类型、可解码性、时长或尺寸，再登记AssetVersion。供应商已完成而下载失败时，继续取得同一作业结果。</p>
+<p>请求受理阶段结果不完整时，节点进入核查，保存请求身份与已知信息。改提示词或换参考图属于新的制作意图，计划记录其成本与替代关系。外部作业成功与作品适用由不同评价判断，计划可以继续修订或选择其他材料。</p>
+<h2>检查点与动态依赖</h2>
+<p>本地处理指纹包含输入内容摘要、片段范围、参数、模板、字体和工具版本。恢复同时核对指纹、文件存在与实际媒体信息。匹配成果可以复用；失效输入只传播到依赖它的节点，已完成且仍有效的研究、文稿或镜头继续保留。</p>
+<p>PlanRevision保存变化原因和受影响范围。新增一段转录可以影响脚本，替换第二镜头只影响该镜头与合成；改旁白时长则重新计算对应字幕、镜头长度和后续时间位置。每次重算登记新产物，旧工程保持可读。</p>
+<h2>视频工程的时间合同</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>轨道</th><th>保存内容</th><th>变化影响</th></tr>
+</thead>
+<tbody>
+<tr><td>画面</td><td>片段引用、裁切、变换、时长、转场</td><td>镜头渲染与组合预览。</td></tr>
+<tr><td>旁白</td><td>脚本版本、音色、分段音轨和实测时长</td><td>声画节奏与字幕边界。</td></tr>
+<tr><td>字幕</td><td>转录/译文、时间戳、样式与位置</td><td>遮挡、语言与烧录检查。</td></tr>
+<tr><td>音乐音效</td><td>资产、使用条件、混音与闪避参数</td><td>响度、时长和音轨合成。</td></tr>
+</tbody>
+</table>
+</div>
+<p>设计、预览和技术检查形成阶段Review，最终交付与发表采用对应批准范围。用户可以在镜头、文字或时间段提出修改，计划据依赖更新。交付清单连接成片、封面、字幕、音轨与工程。</p>
+<h2>资源、停止和回传</h2>
+<p>渲染进程、浏览器上下文、下载、临时文件与外部作业都登记到Run。取消先停止新增提交，再中断所属资源；外部作业按能力取消或保留核查。清理或明确转交完成后结算节点，正式成果继续保存。</p>
+<p>CaptureTask回传的新文件先核对镜头覆盖、技术质量、主体动作与使用说明，再进入通用标注与资产登记。材料到达信号唤醒原工作，ContextManifest与计划形成新修订，实际采用与后续表现再进入用途评价和方法改进。</p>
+<h2>共享处理与用途评价的缓存边界</h2>
+<p>同一原片、同一转录模型和参数可以复用转录；同一AnnotationSet可供多个账号检索。账号用途评价还引用账号包、目标、片段与评价方法，因此拥有自己的指纹。账号风格更新后，可以沿原片段重新评价，通用解析继续复用。</p>
+<p>缓存命中也记录到ContextManifest。权限变化或删除使对应原记录退出新读取，缓存索引同步应用有效性过滤，下一次计划使用真正可用的材料。</p>

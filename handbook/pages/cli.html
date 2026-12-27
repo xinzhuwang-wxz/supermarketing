@@ -1,0 +1,38 @@
+<p>macOS 或 Linux 准备 Python 3.12、Node.js 24.9 或更高版本、匹配的 Node 开发头文件与编译工具。项目固定 pnpm 11.28.5。首次安装需要联网，以下命令使用同一个终端。</p>
+<pre><code>PYTHON=python3.12 ./setup.sh --check
+PYTHON=python3.12 ./setup.sh --skip-browser
+SM=apps/marketing/.venv/bin/supermarketing
+PY=apps/marketing/.venv/bin/python
+&quot;$SM&quot; web</code></pre>
+<p>打开 <code>http://127.0.0.1:7860/</code> 查看任务总览，7861 供 DSH 使用。按 Ctrl+C 结束前台服务。Windows PowerShell 可依次使用 <code>.\setup.ps1 -Check</code>、<code>.\setup.ps1 -SkipBrowser</code>、<code>.\apps\marketing\.venv\Scripts\supermarketing.exe web</code>。整机安装验证环境为 macOS arm64。</p>
+<h2>离线核对两份稿件</h2>
+<p>安装后无需启动网页。输出目录须尚不存在，再次运行请换新目录。</p>
+<pre><code>&quot;$PY&quot; -B tools/skills.py --check
+&quot;$PY&quot; examples/library.py --output library-demo</code></pre>
+<p>第一条比对技能索引。第二条用虚构活动和模拟审核导出两份包。分别解压 library.zip 和 family.zip，打开 article.html。对照 summary.json 和各自的 manifest.json，两个账号共享 ideaId，accountId 与 variantId 不同，revision 都为 2。</p>
+<h2>后台管理</h2>
+<p>前台退出后，可改用网关托管同一实例。以下命令依次启动、查看状态和最近日志。</p>
+<pre><code>&quot;$SM&quot; gateway start
+&quot;$SM&quot; gateway status
+&quot;$SM&quot; gateway logs --lines 30</code></pre>
+<p>重启用 <code>"$SM" gateway restart</code>，停机用 <code>"$SM" gateway stop</code>。操作前先查「设置 → 后台运行」中的未结请求。</p>
+<h2>环境选择</h2>
+<p>需要浏览器时执行 <code>"$PY" -m playwright install chromium</code>。音视频处理另备 FFmpeg 和 ffprobe。第二个实例应分开两个端口、运行目录、经营目录、输出目录和浏览器资料。</p>
+<pre><code>export SUPERMARKETING_RUNTIME_DIR=&quot;$HOME/sm-workspace/second&quot;
+export SUPERMARKETING_OPERATIONS_DIR=&quot;$SUPERMARKETING_RUNTIME_DIR/operations&quot;
+export SUPERMARKETING_OUTPUTS_DIR=&quot;$SUPERMARKETING_RUNTIME_DIR/outputs&quot;
+&quot;$SM&quot; web --port 8760 --dsh-port 8761</code></pre>
+<h2>按三层结果检查一次启动</h2>
+<p>第一层用 <code>"$SM" doctor</code> 查环境。第二层打开选题库，用一条笔记建待审稿，重开确认保存。第三层才检查模型。<code>"$SM" ping</code> 可能发送模型请求，先确认服务配置与费用。</p>
+<h2>技能调用的结果</h2>
+<p>可用 <code>"$SM" chat</code> 开始交互会话，或在已获准使用模型时指定单项技能。可选的 <code>--profile</code> 接受已保存画像名称。</p>
+<pre><code>&quot;$SM&quot; skill copywriting --input &quot;给图书馆写一段声音地图工作坊邀请函。周六 13:30 起在一楼服务台领号，14:00 到二楼故事室参加活动。请保留两组时间地点，只写文案，不对外发送。&quot;</code></pre>
+<h2>技能执行后的核对</h2>
+<p>按会话编号查看工具记录，再打开实际成品核对时间和地点。会话结束只说明本次对话已返回。若需继续制稿，按目标账号保存具体版本。</p>
+<h2>从本地工具到共享工作</h2>
+<p>管理员可在仓库根目录执行下列帮助命令了解读取授权与备份核验。变更前核对实例、账号和代次。停机后再做快照，恢复到独立目录，先核对原操作和写权限。</p>
+<pre><code>(cd apps/marketing &amp;&amp; .venv/bin/python -m scripts.channel_access --help)
+&quot;$SM&quot; recovery snapshot --help
+&quot;$SM&quot; recovery verify-archive --help</code></pre>
+<p>初次使用可先读<a href="#/installation">安装、启动与数据</a>。备份和恢复的完整命令见 <code>docs/operations.md</code>。逐号核对<a href="#/platforms">平台与交付方式</a>后，可按 <code>docs/channels.md</code> 预览授权范围。</p>
+<p>多台机器共同处理任务时，先核对哪台机器可以继续原操作。参见<a href="#/scale">规模、容量与多节点执行</a>。</p>

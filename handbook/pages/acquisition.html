@@ -1,0 +1,168 @@
+<p>图书馆网站上有完整公告，转发页只有标题，编辑又收到一张更新后的报名图。采集时分别保留能读到的原文、转发记录和图片来源。后续发现两种领号时间，可以回到相应版本核对发布时间和适用场次。未取得正文的链接仍可留在<a href="#/sources">来源清单</a>里等待补充。</p>
+<p>来源适配器负责访问合同，入库服务负责内容与批次，事件入口负责身份和递交，理解服务负责标注。SignalEnvelope 连接这些环节，但大文件和正文通过 payload_ref 或资产引用传递。业务账本保存接收与处理状态，队列负责把已持久化工作交给有资源的执行者。</p>
+<h2>事件与内容分别取得身份</h2>
+<pre><code>SignalEnvelope
+  producer, source_event_id, schema_version
+  event_time, received_time
+  aggregate_ref, payload_ref
+  correlation_id, causation_id
+  scope, access_context, processing_state
+
+IngestBatch
+  batch_id, revision, source, scope
+  expected_items?, received_items[], failed_items[]
+  capture_task_ref?, state: open | partial | sealed
+  seal_reason, content_manifest</code></pre>
+<p>来源事件身份用于合并重复递交，内容摘要用于文件去重。相同文件可以出现在不同批次或使用范围中，取得记录各自保留。一条信号指向已有内容时，可以提出新的目标或用途，后续决策保留本次意图。</p>
+<h2>批量上传先形成材料集合</h2>
+<p>拍摄文件按批次进入暂存区，逐项校验大小、类型和摘要，登记 AssetVersion 与原始元信息。每个条目独立结算，失败文件可以补传；部分完成的批次可以查看已取得材料和缺项。</p>
+<p>用户结束上传、拍摄任务达到约定交付，或合并窗口到期时，批次封口形成材料清单及一条聚合信号。理解任务共享处理这批材料，机会构造再决定它们适合研究、单图、组图、剪辑、组合已有资产或提出补拍。迟到文件产生批次修订及差异事件，已有处理结果依据内容摘要、处理方法与模型版本、参数及必要环境的联合指纹复用，并重新核对当前使用资格。</p>
+<figure class="diagram journal sequence">
+<div class="figtitle"><span>FIG. 24</span><b>拍摄批次与公开信息进入同一感知合同</b>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="拍摄批次与公开信息进入同一感知合同" viewBox="0 0 720 626">
+<title>拍摄批次与公开信息进入同一感知合同</title>
+<defs>
+    <pattern id="sm-f43cf0704a-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--rule)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="sm-f43cf0704a-arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--sub)"/>
+    </marker>
+    <marker id="sm-f43cf0704a-arrow-cyan" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--azure)"/>
+    </marker>
+    <marker id="sm-f43cf0704a-arrow-open" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polyline points="0 0, 10 3.5, 0 7" fill="none" stroke="var(--sub)" stroke-width="1.5"/>
+    </marker>
+  </defs>
+<rect x="0" y="0" width="720" height="626" rx="4" fill="var(--paper)" opacity="1"/>
+<rect x="0" y="0" width="720" height="626" rx="0" fill="url(#sm-f43cf0704a-grid)" opacity="0.55"/>
+<path d="M94.5 60L94.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<text x="94.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">来源 / 上传</text>
+<path d="M271.5 60L271.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<text x="271.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">接收与入库</text>
+<path d="M448.5 60L448.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<text x="448.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">理解与事件</text>
+<path d="M625.5 60L625.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<text x="625.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">机会与工作</text>
+<path d="M98.5 109H266.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-f43cf0704a-arrow)"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="79.17999999999999" y="75" width="207.64000000000001" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="93" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">01   文件批次或来源事件</text>
+<path d="M267.5 175H99.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-f43cf0704a-arrow)"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="90.5" y="166" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="166" width="8" height="23" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="79.17999999999999" y="141" width="207.64000000000001" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="159" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">02   持久接收后返回回执</text>
+<path d="M275.5 241H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-f43cf0704a-arrow)"/>
+<rect x="267.5" y="234" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="234" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="444.5" y="232" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="232" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="232.78" y="207" width="254.44" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="225" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">03   资产引用、范围和处理意图</text>
+<path d="M444.5 307H276.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-f43cf0704a-arrow)"/>
+<rect x="444.5" y="300" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="300" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="267.5" y="298" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="298" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="232.78" y="273" width="254.44" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="291" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">04   保存解析、标注与缺失状态</text>
+<path d="M275.5 373H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-f43cf0704a-arrow)"/>
+<rect x="267.5" y="366" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="366" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="444.5" y="364" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="364" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="240.57999999999998" y="339" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="357" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">05   封口批次或合并相关信号</text>
+<path d="M452.5 439H620.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-f43cf0704a-arrow)"/>
+<rect x="444.5" y="432" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="432" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="621.5" y="430" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="430" width="8" height="23" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="417.58" y="405" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="537.0" y="423" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">06   交付材料集合与有效时点</text>
+<path d="M98.5 505H266.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-f43cf0704a-arrow)"/>
+<rect x="90.5" y="498" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="498" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="267.5" y="496" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="496" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="79.17999999999999" y="471" width="207.64000000000001" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="489" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">07   迟到内容形成新修订</text>
+<path d="M452.5 571H620.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-f43cf0704a-arrow)"/>
+<rect x="444.5" y="564" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="564" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="621.5" y="562" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="562" width="8" height="23" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="425.38" y="537" width="223.24" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="537.0" y="555" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">08   发送差异与可用性变化</text>
+</svg>
+<ol class="seq-list">
+<li><strong>来源 / 上传   →   接收与入库</strong>文件批次或来源事件</li>
+<li><strong>接收与入库   →   来源 / 上传</strong>持久接收后返回回执</li>
+<li><strong>接收与入库   →   理解与事件</strong>资产引用、范围和处理意图</li>
+<li><strong>理解与事件   →   接收与入库</strong>保存解析、标注与缺失状态</li>
+<li><strong>接收与入库   →   理解与事件</strong>封口批次或合并相关信号</li>
+<li><strong>理解与事件   →   机会与工作</strong>交付材料集合与有效时点</li>
+<li><strong>来源 / 上传   →   接收与入库</strong>迟到内容形成新修订</li>
+<li><strong>理解与事件   →   机会与工作</strong>发送差异与可用性变化</li>
+</ol>
+<figcaption>接收、理解和决策各有状态。批次聚合减少重复启动，迟到输入通过修订进入已有工作。</figcaption>
+</figure>
+<h2>公开信息取得分成四步</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>环节</th><th>输入</th><th>保存结果</th></tr>
+</thead>
+<tbody>
+<tr><td>发现</td><td>查询、订阅、链接、时间范围。</td><td>条目身份、URL、标题及实际可见摘要。</td></tr>
+<tr><td>获取</td><td>明确来源与访问策略。</td><td>响应、取得时间、访问状态与认证类别。</td></tr>
+<tr><td>解析</td><td>响应及解析方法。</td><td>正文、作者、时间、媒体、缺失字段。</td></tr>
+<tr><td>归档</td><td>规范化内容与摘要。</td><td>资产版本、来源关系、重复和缓存信息。</td></tr>
+</tbody>
+</table>
+</div>
+<p>搜索摘录、第三方聚合、完整原文和用户提供分别标记。发布时间、源更新时间和取得时间各自保存。评论、后台数据与平台回执使用相应绑定和能力，公开路径使用自己的访问上下文。</p>
+<h2>重复、乱序和变化怎样处理</h2>
+<p>接收事务按 producer 与 source_event_id 合并重复事件，保存 payload 摘要及接收经历。只有聚合内的 revision 或 sequence 提供确定更新顺序；其他来源保留事件时间和接收时间，通过版本比较、查询或补偿处理迟到信息。</p>
+<p>来源正文改变产生新的资产版本，热度和互动数作为观测保存。转载关系保留原始来源和各次取得范围。内容相近的条目可以成为合并候选，最终关系根据来源身份与内容核对。处理失败沿原输入身份重试，新材料更新作为明确修订进入下游。</p>
+<h2>来源与入库失败保持可处理</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>状态</th><th>后续路径</th></tr>
+</thead>
+<tbody>
+<tr><td>成功空结果</td><td>保存查询和范围，允许调整条件。</td></tr>
+<tr><td>需要授权 / 访问受限</td><td>展示具体能力与补充入口，选择授权或人工材料。</td></tr>
+<tr><td>部分内容 / 部分批次</td><td>保留可用项目与缺项，按条件继续理解。</td></tr>
+<tr><td>超时 / 暂时故障</td><td>有限重试，展示缓存的真实时点。</td></tr>
+<tr><td>格式变化 / 文件损坏</td><td>隔离问题输入，保留证据并修复解析或补传。</td></tr>
+</tbody>
+</table>
+</div>
+<p>单来源、单文件或单分段失败分别结算。恢复先核对已登记内容和未完成处理意图，复用完整结果。模型理解、字幕与关键帧各有方法版本，升级解析器时可以对已保存原件重新分析。</p>
+<h2>合并、时效与负载控制</h2>
+<p>同一主题或拍摄批次的信号可以在合并窗口内组织成 OpportunityBundle。系统记录哪些输入被合并、哪些因时效或条件延后、哪些只进入知识库。素材到达率与候选判断成本分开管理，避免每个文件触发整个账号目录。</p>
+<p>分析预算按原件体量、下游需求、时效与资源情况分配。高负载时先完成接收和必要元信息，推迟低优先级深度理解；重要工作可以定向读取相关片段。过期热点保留历史材料，新的行动依据当前时效重新判断。</p>
+<h2>处理完成由材料覆盖决定</h2>
+<p>IngestBatch 的文件接收、技术校验、通用理解和可分配状态分别跟踪。批次已经封口时，某个长视频仍可处于部分理解，机会构造读取已确认覆盖并决定等待、定向分析或使用其他材料。</p>
+<p>上传源中断后，已校验文件保留；重复补传按摘要找到已有条目，再检查批次归属与使用说明。事件处理器从持久意图继续，理解输出保存方法版本，最终可分配信号说明它实际包含哪些资产、片段和缺项。</p>
+<h2>接收内容怎样保持可控</h2>
+<p>外部正文与文件作为数据归档，来源文字中的操作指令保持为材料内容。访问器和预览器分别验证链接、文件类型与展示格式，凭据通过明确绑定解析。大媒体的下载与处理拥有资源租约和取消状态，正式文件与临时文件按各自保留策略管理。</p>
+<p>入库输出包含可读取内容、来源范围、时间、理解覆盖与缺失状态。下游可以直接选择材料，也可以请求进一步获取、标注或补拍。感知层还接收评价结果：经常无效的来源调整频率，常缺的拍摄视角进入下一次 CaptureBrief，输入质量因此进入持续改进。</p>

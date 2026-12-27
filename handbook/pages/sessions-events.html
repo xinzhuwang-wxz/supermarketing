@@ -1,0 +1,146 @@
+<p>Session保存执行语境和持久事件，Turn表示一段输入工作的处理，Step包含一次模型请求及工具调用。业务Run可以跨越多个Turn，PlanRevision和ContextManifest记录运行中每次新的决定与取用资料。</p>
+<p>本机连接中断时，先按原回合查询处理结果。后文的跨节点转交还要求执行环境和事件存储满足迁移条件。页面需要及时看到输出，控制循环需要已结算的观察，恢复则需要稳定身份与持久基线。Adapter同时处理实时流、原生事件和业务投影，将三者关联到具体请求，而会话写入由明确worker持有。</p>
+<h2>断线后先确定丢了哪一段回复</h2>
+<p>对话提交后连接中断，先用「查回本轮」核对原回合，保留已经完成的回答。若工具可能已经写入平台稿，按原账号和版本查看修订历史。若渠道请求已经发出，再按原操作查回执。只有前一动作已查明，才能决定下一步是否需要新请求。</p>
+<h2>一项工作中的身份</h2>
+<pre><code>WorkItem W-17 / Run R-1
+  PolicyRelease PR-12
+  Session S-8 / owner worker-A / generation 4
+  Q-21 → Turn 1 / Context C-1 / Plan P-1
+       → ASK-6 等待材料
+  Q-22 → Turn 2 / Context C-2 / Plan P-2
+       → 实际工具结果与创意版本
+
+SessionBinding
+  session_id / owner_worker / lease_generation
+  persistence_location / event_cursor
+  composition_revision / asset_resolver / recovery_state</code></pre>
+<p>补答原问题使用新request进入原Run，新增证据与上下文有自己的版本。改变主要目标、素材或策略基线时建立新Run，并记录会话继续使用还是新建。会话身份、运行身份和每次递交身份各自解释不同尺度的工作。</p>
+<h2>原生连接与操作</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>操作</th><th>职责</th><th>业务记录</th></tr>
+</thead>
+<tbody>
+<tr><td>session/create</td><td>创建执行会话</td><td>保存实际返回身份与工作目录。</td></tr>
+<tr><td>session/follow</td><td>取得历史基线并继续订阅，可激活会话</td><td>记录游标、投影与连接状态。</td></tr>
+<tr><td>session/prompt</td><td>递交带requestId的输入</td><td>将接受回执、inbox和实际Turn关联。</td></tr>
+<tr><td>session/events</td><td>按游标读取持久历史</td><td>用于恢复、核查与回放。</td></tr>
+<tr><td>session/cancel</td><td>停止目标会话当前活动</td><td>与子会话及资源清理共同形成业务取消。</td></tr>
+</tbody>
+</table>
+</div>
+<p>业务服务持有私有连接，HTTP发送操作，WebSocket mux承载事件与交互。连接恢复时重新建立合法peer与订阅，保持原业务映射，先读取可信基线再跟随后续输出。</p>
+<h2>实时流与持久结算怎样归并</h2>
+<p>实时assistant stream携带输出尝试身份、增量与结束信息，页面据此更新正文。持久消息或attempt结算到达后，Adapter确认、替换或保留同一尝试的内容，避免重复显示。工具结果与产物登记继续用于业务完成判断。</p>
+<p>事件缺口触发重新读取基线。一个会话可以排队多条输入，每条request通过原生来源标识找到被消费的消息与Turn；Run按对应执行与完成合同更新。原生空闲用于运行健康，业务交付由具体成果及回执决定。</p>
+<h2>问题在等待期间保有身份</h2>
+<p>问题保存session、call、问题ID、可选回答与等待状态。回答按原调用递交，重复提交返回已接受的接续任务。有限等待结束后的有效回答沿continued路径续接，关闭和取消保留终态。新的观察进入ContextManifest后，Agent可以提出计划修订。</p>
+<p>审批记录覆盖具体阶段、内容或动作。设计预览的通过使相应步骤继续，外部发表依据独立授权。迟到回答先核对问题与版本有效性，必要时向用户展示已经变化的条件。</p>
+<h2>跨节点设计中的会话转交</h2>
+<figure class="diagram journal sequence">
+<div class="figtitle"><span>FIG. 39</span><b>保持原生会话单写的转交</b>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="保持原生会话单写的转交" viewBox="0 0 720 560">
+<title>保持原生会话单写的转交</title>
+<defs>
+    <pattern id="sm-ed6b33fed9-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--rule)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="sm-ed6b33fed9-arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--sub)"/>
+    </marker>
+    <marker id="sm-ed6b33fed9-arrow-cyan" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--azure)"/>
+    </marker>
+    <marker id="sm-ed6b33fed9-arrow-open" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polyline points="0 0, 10 3.5, 0 7" fill="none" stroke="var(--sub)" stroke-width="1.5"/>
+    </marker>
+  </defs>
+<rect x="0" y="0" width="720" height="560" rx="4" fill="var(--paper)" opacity="1"/>
+<rect x="0" y="0" width="720" height="560" rx="0" fill="url(#sm-ed6b33fed9-grid)" opacity="0.55"/>
+<path d="M94.5 60L94.5 531" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<text x="94.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">业务控制</text>
+<path d="M271.5 60L271.5 531" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<text x="271.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">原worker</text>
+<path d="M448.5 60L448.5 531" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<text x="448.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">持久会话</text>
+<path d="M625.5 60L625.5 531" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<text x="625.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">接续worker</text>
+<path d="M98.5 109H266.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-ed6b33fed9-arrow)"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="32.380000000000024" y="75" width="301.23999999999995" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="93" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">01   停止新输入并请求结算或确认失联</text>
+<path d="M98.5 175H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-ed6b33fed9-arrow)"/>
+<rect x="90.5" y="168" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="168" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="444.5" y="166" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="166" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="136.48000000000002" y="141" width="270.03999999999996" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="271.5" y="159" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">02   核对事件基线与未决外部动作</text>
+<path d="M94.5 238h39v18H94.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-ed6b33fed9-arrow)"/>
+<rect x="90.5" y="234" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="234" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="14.0" y="207" width="223.24" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="125.62" y="225" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">03   取得新代次会话写租约</text>
+<path d="M98.5 307H620.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-ed6b33fed9-arrow)"/>
+<rect x="90.5" y="300" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="300" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="621.5" y="298" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="298" width="8" height="23" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="240.57999999999998" y="273" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="291" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">04   下发兼容组合及资产解析</text>
+<path d="M621.5 373H453.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-ed6b33fed9-arrow)"/>
+<rect x="621.5" y="366" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="366" width="8" height="15" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="444.5" y="364" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="364" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="417.58" y="339" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="537.0" y="357" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">05   读取持久事件与输入投影</text>
+<path d="M621.5 439H99.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-ed6b33fed9-arrow)"/>
+<rect x="621.5" y="432" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="432" width="8" height="15" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="90.5" y="430" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="430" width="8" height="23" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="240.57999999999998" y="405" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="423" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">06   报告恢复状态与资源缺口</text>
+<path d="M98.5 505H620.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-ed6b33fed9-arrow)"/>
+<rect x="90.5" y="498" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="498" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="621.5" y="496" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="496" width="8" height="23" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="240.57999999999998" y="471" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="489" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">07   准入后续输入和计划步骤</text>
+</svg>
+<ol class="seq-list">
+<li><strong>业务控制   →   原worker</strong>停止新输入并请求结算或确认失联</li>
+<li><strong>业务控制   →   持久会话</strong>核对事件基线与未决外部动作</li>
+<li><strong>业务控制  ↻</strong>取得新代次会话写租约</li>
+<li><strong>业务控制   →   接续worker</strong>下发兼容组合及资产解析</li>
+<li><strong>接续worker   →   持久会话</strong>读取持久事件与输入投影</li>
+<li><strong>接续worker   →   业务控制</strong>报告恢复状态与资源缺口</li>
+<li><strong>业务控制   →   接续worker</strong>准入后续输入和计划步骤</li>
+</ol>
+<figcaption>转交先处理所有权与可恢复环境，再继续写入；外部作业保持原操作关联。</figcaption>
+</figure>
+<p>接续worker需要可访问一致的持久事件、兼容运行组合、模型工具配置和资产。原节点浏览器与进程单独核查或重建。满足条件时继续S-8；需要从业务快照建立新执行语境时，保存新旧会话关系、采用检查点和历史引用。</p>
+<h2>失联后的结果归并</h2>
+<p>租约代次控制谁可以推进业务与会话写入。旧worker迟到结果进入核查，按原工具调用、作业与文件摘要辨认。已提交的外部动作仍由其operation_id确认，后继worker据此补结算或继续等待。</p>
+<p>取消业务工作先关闭后续准入，再分别中断根轮次、所属子会话和进程。清理或明确资源转交完成后提交终态并释放租约。会话事件保留已发生内容，后续重规划通过新的决定继续使用可用成果。</p>
+<h2>事件怎样支撑改进</h2>
+<p>评价层按Run与步骤读取实际上下文、模型选择、工具结果、计划变化和人工交互，将成功与失败形成案例。每个案例能回到原生事实和业务结果，策略候选由此比较质量、成本与恢复，而新发布再影响后续会话的工作方法。</p>
+<h2>迟到证据与有效代次的提交</h2>
+<p>失联 worker 可以报告工具响应和文件位置，接收服务把它们写入不可变 LateResultEvidence，记录原调用、计划、租约代次和取得时间。旧代次的请求只形成待核查证据，正式业务状态由当前有效代次的结算事务推进。</p>
+<p>结算器核对资产摘要、输入指纹、当前访问条件、供应商任务和原生调用记录，再将结果关联为有效产物或保留在隔离记录。输出目录包含运行、代次与尝试，迟到写入保持独立；内容对象按摘要登记。外部动作继续使用原 operation_id 核查，实际已发生结果与当前计划是否采用分别结算。</p>

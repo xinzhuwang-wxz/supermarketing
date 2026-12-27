@@ -1,0 +1,160 @@
+<p>排查定时任务时，先查 DSH 的投递记录，再按轮次查关联运行。运行完成后，用稿件编号和平台版本核实是否入库。若还要向渠道交付，另查原操作及回执。扩展到多个执行进程时，调度层需要决定何时、由哪个 worker、在什么资源条件下执行已获准的步骤。业务队列保存等待与理由，DSH管理获准运行的会话和子任务。</p>
+<p>账号数量与活跃计算解耦。队列关注有效到达、节点耗时、截止时间、资源预算和审核负担；机会层控制进入工作的总量，执行层只领取与自身能力匹配的步骤。</p>
+<h2>可执行节点的合同</h2>
+<pre><code>RunnableStep
+  work_item / run / plan_revision / node_id
+  admission_revision / policy_release
+  resolved_inputs / completion_rule
+  priority / deadline / earliest_start
+  resource_classes / provider_limits / account_order_key
+  budget_reservation / retry_policy
+  lease: owner / expires_at / generation</code></pre>
+<p>领取前重新确认节点仍属于有效计划，依赖已满足、素材可读、权限有效。计划修订撤下的节点退出待派发集合；正在执行的节点按新的影响决定继续、取消或先取得结果。调度记录这种决定，保留已发生事实。</p>
+<h2>按资源取得租约</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>资源</th><th>调度约束</th><th>等待时处理</th></tr>
+</thead>
+<tbody>
+<tr><td>模型与检索</td><td>并发、token、费用与速率</td><td>按额度和截止重新排队。</td></tr>
+<tr><td>媒体渲染</td><td>CPU/GPU、内存、临时空间</td><td>保留检查点，按能力worker领取。</td></tr>
+<tr><td>浏览器</td><td>实例容量与账号绑定</td><td>按账号和动作类型取得租约。</td></tr>
+<tr><td>平台写操作</td><td>平台、account_id顺序键及外部结果状态</td><td>未知结果先核查，保持写资源受控。</td></tr>
+<tr><td>人工审核</td><td>所需时间、审阅窗口与积压</td><td>影响上游准入与交付安排。</td></tr>
+</tbody>
+</table>
+</div>
+<p>多资源步骤按固定顺序取得，暂时取不到时释放临时占用并回队。等待人工释放可释放计算资源，原问题、计划与成果保持可读。资源配额按实际负载调整，调度解释每项等待原因。</p>
+<h2>公平性与截止共同参与排序</h2>
+<p>品牌或项目scope拥有可配置份额，账号与资源类别分别观察等待。优先级表达经营目标，aging为长期排队项提升机会，临近截止任务使用有限保留容量。新的探索和低频账号有明确预算，覆盖指标帮助发现长期饥饿。</p>
+<p>当估计“排队＋制作＋审核＋提交”已经超过有效窗口时，控制服务重新选择轻量表达、延后研究、合并或结束机会。调度返回容量与时效观察，计划据此调整，而非持续累积失去价值的工作。</p>
+<h2>递交意图与实际执行</h2>
+<figure class="diagram journal sequence">
+<div class="figtitle"><span>FIG. 37</span><b>动态计划节点的持久递交</b>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="动态计划节点的持久递交" viewBox="0 0 720 626">
+<title>动态计划节点的持久递交</title>
+<defs>
+    <pattern id="sm-e114157a9e-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--rule)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="sm-e114157a9e-arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--sub)"/>
+    </marker>
+    <marker id="sm-e114157a9e-arrow-cyan" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--azure)"/>
+    </marker>
+    <marker id="sm-e114157a9e-arrow-open" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polyline points="0 0, 10 3.5, 0 7" fill="none" stroke="var(--sub)" stroke-width="1.5"/>
+    </marker>
+  </defs>
+<rect x="0" y="0" width="720" height="626" rx="4" fill="var(--paper)" opacity="1"/>
+<rect x="0" y="0" width="720" height="626" rx="0" fill="url(#sm-e114157a9e-grid)" opacity="0.55"/>
+<path d="M94.5 60L94.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<text x="94.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">计划事务</text>
+<path d="M271.5 60L271.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<text x="271.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">递交器</text>
+<path d="M448.5 60L448.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<text x="448.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">DSH worker</text>
+<path d="M625.5 60L625.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<text x="625.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">结算服务</text>
+<path d="M94.5 106h39v18H94.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-e114157a9e-arrow)"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="14.0" y="75" width="277.528" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="152.764" y="93" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">01   保存准入节点、预算和outbox</text>
+<path d="M267.5 175H99.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-e114157a9e-arrow)"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="90.5" y="166" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="166" width="8" height="23" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="63.58" y="141" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="159" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">02   领取仍有效的节点及租约</text>
+<path d="M275.5 241H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-e114157a9e-arrow)"/>
+<rect x="267.5" y="234" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="234" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="444.5" y="232" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="232" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="187.852" y="207" width="344.296" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="225" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">03   递交稳定request_id与PlanRevision</text>
+<path d="M444.5 307H276.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-e114157a9e-arrow)"/>
+<rect x="444.5" y="300" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="300" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="267.5" y="298" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="298" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="263.98" y="273" width="192.04" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="291" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">04   返回输入接受结果</text>
+<path d="M452.5 373H620.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-e114157a9e-arrow)"/>
+<rect x="444.5" y="366" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="366" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="621.5" y="364" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="364" width="8" height="23" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="409.78" y="339" width="254.44" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="537.0" y="357" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">05   工具观察、文件与轮次结算</text>
+<path d="M625.5 436h-39v18H625.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-e114157a9e-arrow)"/>
+<rect x="621.5" y="432" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="432" width="8" height="15" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="498.35999999999996" y="405" width="207.64000000000001" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="602.18" y="423" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">06   清理或转交所属资源</text>
+<path d="M621.5 505H99.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-e114157a9e-arrow)"/>
+<rect x="621.5" y="498" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="498" width="8" height="15" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="90.5" y="496" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="496" width="8" height="23" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="240.57999999999998" y="471" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="489" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">07   提交节点终态并释放租约</text>
+<path d="M98.5 571H266.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-e114157a9e-arrow)"/>
+<rect x="90.5" y="564" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="564" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="267.5" y="562" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="562" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="63.58" y="537" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="555" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">08   唤醒依赖或下一决策步骤</text>
+</svg>
+<ol class="seq-list">
+<li><strong>计划事务  ↻</strong>保存准入节点、预算和outbox</li>
+<li><strong>递交器   →   计划事务</strong>领取仍有效的节点及租约</li>
+<li><strong>递交器   →   DSH worker</strong>递交稳定request_id与PlanRevision</li>
+<li><strong>DSH worker   →   递交器</strong>返回输入接受结果</li>
+<li><strong>DSH worker   →   结算服务</strong>工具观察、文件与轮次结算</li>
+<li><strong>结算服务  ↻</strong>清理或转交所属资源</li>
+<li><strong>结算服务   →   计划事务</strong>提交节点终态并释放租约</li>
+<li><strong>计划事务   →   递交器</strong>唤醒依赖或下一决策步骤</li>
+</ol>
+<figcaption>先保存决定，再派发；结算完成资源清理后释放写资源和唤醒后续工作。</figcaption>
+</figure>
+<h2>租约过期并不抹去外部工作</h2>
+<p>执行者A持有第4代租约，提交媒体作业后失联。执行者B取得第5代前，恢复任务读取job_id与资源状态，查询原作业。A迟到的结果按旧代次进入核对，B根据实际回执和文件完成一次业务结算。</p>
+<p>平台提交结果未知时，账号写控制保持待核查状态，后继者优先查询原operation。租约控制状态写权，操作身份解释外部事实；两者共同防止失联后并行开启新的提交。原进程恢复联系时按转交记录收尾。</p>
+<h2>时间触发也有版本与错过策略</h2>
+<p>排期记录schedule_id、revision、时区、预定时刻和错过处理方式。每次发生派生独立occurrence身份，重复扫描找到同一触发。重启后按策略补最近一次、补指定窗口、合并或跳过，保留选择依据。</p>
+<p>到期任务在递交前重读有效排期、计划、创意与审核。用户改变安排形成新revision，旧意图在领取时被识别。周期取数、机会重评和改进实验也按明确预算与时间窗口触发，真实发表仍由发布合同确认。</p>
+<h2>负载反馈回到前端决策</h2>
+<p>调度暴露各资源的等待分布、完成率、过期率、失败与审核积压。机会分配读取这些观测，减少低价值工作，合并共同研究或改变制作路线。改进层可以提出预算、节点方法或资源配置的候选，评测后形成新的PolicyRelease。</p>
+<h2>审核容量怎样约束上游</h2>
+<p>假设一组候选预计需要八十分钟审阅，而当前窗口只有三十分钟。分配层先选择最能覆盖目标的组合，也可以合并重复研究、减少不必要变体，或把部分结果安排为下一窗口草稿。调度将审阅预算作为资源预约，新的制作准入同时考虑预期下游负担。</p>
+<p>实际审阅耗时回流后修正估计，保持按账号类型、媒体格式和检查范围的分布。持续低估会触发策略改进；已有积压则由即时控制处理。模型生成速度、作品质量与人的处理能力共同决定有效吞吐。</p>
+<p>实际调度决定保存参与排序的目标、截止、份额与资源状态。运营可以解释一次延后，评测也能比较调整配额前后是否改善覆盖和有效交付。</p>
+<h2>迟到证据与有效代次的提交</h2>
+<p>失联 worker 可以报告工具响应和文件位置，接收服务把它们写入不可变 LateResultEvidence，记录原调用、计划、租约代次和取得时间。旧代次的请求只形成待核查证据，正式业务状态由当前有效代次的结算事务推进。</p>
+<p>结算器核对资产摘要、输入指纹、当前访问条件、供应商任务和原生调用记录，再将结果关联为有效产物或保留在隔离记录。输出目录包含运行、代次与尝试，迟到写入保持独立；内容对象按摘要登记。外部动作继续使用原 operation_id 核查，实际已发生结果与当前计划是否采用分别结算。</p>
+<h2>执行租约与账号写屏障</h2>
+<pre><code>AccountWriteBarrier
+  scope: account_id + binding_id + action_class
+  operation_id, reason: reconciliation_required
+  source_generation, revision, created_at
+  allowed: 查询原操作 / 有授权的原操作终止
+  resolution: 平台确证 / 明确人工裁定 / 已记录补偿</code></pre>
+<p>执行资源完成清理后，可以释放计算租约；外部结果仍未知时，同一结算事务保留账号写屏障与原操作核查状态。任何新的相关写意图都先读取屏障，恢复者取得核查权后查询原 operation。</p>
+<p>屏障仅在取得明确平台结果、按授权完成有依据的人工裁定，或记录允许的补偿处置后解除。人工裁定保存证据、责任、剩余不确定性与允许的后续范围。查询、读取与其他独立账号继续进行，界面同时显示执行已停止和外部结果待核查。平台提供 fencing 或幂等能力时传递相应标识，缺少这些能力时通过原执行资源核查和持久屏障约束新的动作。</p>
+<h2>漏跑与重复投递</h2>
+<p>收件时间、执行时间和结算时间分别记录。按来源保留覆盖范围，个别来源失败时不推进它的查新位置。 <a href="#/flow-runs">工作流快照与中断恢复</a></p>

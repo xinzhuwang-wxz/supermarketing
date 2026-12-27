@@ -1,0 +1,102 @@
+<p>一份资产会经历多种用途：原始照片被裁成封面，封面成为优秀案例，案例又帮助制作另一套内容；一段生成视频可以是本次成品，也可以成为后续剪辑的输入。统一资产模型保存这些内容与变化，创意版本则表达某个账号在某次目标下选择的实际组合。</p>
+<p>Asset 与 AssetVersion 管理内容身份，Blob 保存字节，MediaSegment 定位局部，Transformation 记录加工，CreativeVersion 组合正文、图像、音轨、字幕、样式和工程。raw、derived、creative 是可组合的角色，查询可以按用途过滤，底层关系保持一致。</p>
+<h2>从稿件反查交付内容</h2>
+<p>在「稿件工作室」展开「版本回看」，从来源原稿、初稿、已确认终稿和发表记录中选取需要比较的内容。正文插图和封面各有用途。重新排图后保存平台稿，核对图片所在段落和图注。人工发表时若又改了标题，按实际发表内容登记。</p>
+<h2>对象的所有权</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>对象</th><th>权威内容</th><th>重要关系</th></tr>
+</thead>
+<tbody>
+<tr><td>AssetVersion</td><td>确定内容、来源与使用条件、角色。</td><td>引用 Blob，关联原始或父资产。</td></tr>
+<tr><td>AssetLink</td><td>主体、款式或变体适用范围、位置与画面角色。</td><td>关联经营目录，保存确认方式及有效条件。</td></tr>
+<tr><td>MediaSegment</td><td>原件时间或区域、坐标系统与表示。</td><td>把标注、评价和剪辑回到具体片段。</td></tr>
+<tr><td>Transformation</td><td>输入、参数、方法与模型、运行及输出。</td><td>解释派生结果和重算范围。</td></tr>
+<tr><td>CreativeVersion</td><td>目标账号、具体资产组合、呈现配置。</td><td>关联阶段审核、发表批准和 Publication。</td></tr>
+<tr><td>Annotation / Assessment</td><td>内容描述与用途化评价。</td><td>引用资产版本，随方法与目的独立演变。</td></tr>
+</tbody>
+</table>
+</div>
+<figure class="diagram journal creative-lineage">
+<div class="figtitle"><span>FIG. 26</span><b>同一资产在不同账号中形成独立交付</b>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 745" style="min-width:620px" role="img" aria-label="同一资产在不同账号中形成独立交付">
+<title>同一资产在不同账号中形成独立交付</title>
+<defs>
+<marker id="adaptive-map-lineage" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+<path d="M0,0 L6,3 L0,6" fill="var(--azure)"/>
+</marker>
+</defs>
+<rect width="800" height="745" rx="7" fill="var(--paper)"/>
+<path d="M240,57.5 C262.5,57.5 262.5,57.5 285,57.5" fill="none" stroke="var(--azure)" stroke-width="1.4" marker-end="url(#adaptive-map-lineage)"/>
+<text x="262.5" y="50.5" text-anchor="middle" font-size="12" fill="var(--sub)">加工</text>
+<path d="M510,57.5 C532.5,57.5 532.5,57.5 555,57.5" fill="none" stroke="var(--azure)" stroke-width="1.4" marker-end="url(#adaptive-map-lineage)"/>
+<text x="532.5" y="50.5" text-anchor="middle" font-size="12" fill="var(--sub)">理解</text>
+<path d="M130.0,95 C130.0,140.0 130.0,140.0 130.0,185" fill="none" stroke="var(--azure)" stroke-width="1.4" marker-end="url(#adaptive-map-lineage)"/>
+<text x="130.0" y="133.0" text-anchor="middle" font-size="12" fill="var(--sub)">引用</text>
+<path d="M400.0,95 C400.0,140.0 400.0,140.0 400.0,185" fill="none" stroke="var(--azure)" stroke-width="1.4" marker-end="url(#adaptive-map-lineage)"/>
+<text x="400.0" y="133.0" text-anchor="middle" font-size="12" fill="var(--sub)">引用</text>
+<path d="M670.0,95 C670.0,140.0 670.0,140.0 670.0,185" fill="none" stroke="var(--azure)" stroke-width="1.4" marker-end="url(#adaptive-map-lineage)"/>
+<text x="670.0" y="133.0" text-anchor="middle" font-size="12" fill="var(--sub)">检索选择</text>
+<path d="M130.0,270 C130.0,312.5 400.0,312.5 400.0,355" fill="none" stroke="var(--azure)" stroke-width="1.4" marker-end="url(#adaptive-map-lineage)"/>
+<path d="M400.0,270 C400.0,312.5 400.0,312.5 400.0,355" fill="none" stroke="var(--azure)" stroke-width="1.4" marker-end="url(#adaptive-map-lineage)"/>
+<path d="M670.0,270 C670.0,312.5 400.0,312.5 400.0,355" fill="none" stroke="var(--azure)" stroke-width="1.4" marker-end="url(#adaptive-map-lineage)"/>
+<path d="M400.0,435 C400.0,465.0 400.0,465.0 400.0,495" fill="none" stroke="var(--azure)" stroke-width="1.4" marker-end="url(#adaptive-map-lineage)"/>
+<text x="400.0" y="458.0" text-anchor="middle" font-size="12" fill="var(--sub)">有效批准与当前资格</text>
+<path d="M400.0,575 C400.0,605.0 400.0,605.0 400.0,635" fill="none" stroke="var(--azure)" stroke-width="1.4" marker-end="url(#adaptive-map-lineage)"/>
+<text x="400.0" y="598.0" text-anchor="middle" font-size="12" fill="var(--sub)">实际作品与反馈</text><a href="#/asset-knowledge" aria-label="阅读统一资产版本">
+<rect x="20" y="20" width="220" height="75" rx="7" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="130.0" y="51.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="15" fill="var(--ink)">统一资产版本</text>
+<text x="130.0" y="73.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="var(--sub)">原件 / 生成片段 / 旧作品</text></a><a href="#/media-understanding" aria-label="阅读片段与变换">
+<rect x="290" y="20" width="220" height="75" rx="7" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="400.0" y="51.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="15" fill="var(--ink)">片段与变换</text>
+<text x="400.0" y="73.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="var(--sub)">裁切 · 时间映射 · 参数</text></a><a href="#/context" aria-label="阅读标注与索引">
+<rect x="560" y="20" width="220" height="75" rx="7" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="670.0" y="51.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="15" fill="var(--ink)">标注与索引</text>
+<text x="670.0" y="73.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="var(--sub)">内容描述 / 语义表示</text></a><a href="#/account-model" aria-label="阅读账号 A 组合">
+<rect x="20" y="190" width="220" height="80" rx="7" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="130.0" y="224.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="15" fill="var(--ink)">账号 A 组合</text>
+<text x="130.0" y="246.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="var(--sub)">单图 + 文案 + 样式</text></a><a href="#/account-model" aria-label="阅读账号 B 组合">
+<rect x="290" y="190" width="220" height="80" rx="7" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="400.0" y="224.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="15" fill="var(--ink)">账号 B 组合</text>
+<text x="400.0" y="246.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="var(--sub)">多图 + 说明 + 排版</text></a><a href="#/account-model" aria-label="阅读账号 C 组合">
+<rect x="560" y="190" width="220" height="80" rx="7" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="670.0" y="224.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="15" fill="var(--ink)">账号 C 组合</text>
+<text x="670.0" y="246.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="var(--sub)">镜头 + 配音 + 字幕</text></a><a href="#/review-contract" aria-label="阅读逐账号各自审核">
+<rect x="80" y="360" width="640" height="75" rx="7" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="400.0" y="391.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="15" fill="var(--ink)">逐账号各自审核</text>
+<text x="400.0" y="413.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="var(--sub)">Review A / Review B / Review C · 范围各自固定</text></a><a href="#/publication-contract" aria-label="阅读逐账号交付">
+<rect x="80" y="500" width="640" height="75" rx="7" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="400.0" y="531.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="15" fill="var(--ink)">逐账号交付</text>
+<text x="400.0" y="553.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="var(--sub)">Publication A / B / C · 各自采用人工、草稿或自动策略</text></a><a href="#/asset-assessment" aria-label="阅读用途评价与后续经营">
+<rect x="80" y="640" width="640" height="75" rx="7" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="400.0" y="671.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="15" fill="var(--ink)">用途评价与后续经营</text>
+<text x="400.0" y="693.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="var(--sub)">Assessment A / B / C · 作品结果、素材贡献与下一步</text></a>
+</svg>
+<figcaption>三份创意都经历审核、交付与用途评价。横向框表示共同流程职责，每个账号保存独立的 Review、Publication 和 Assessment 记录；评价继续影响后续经营。</figcaption>
+</figure>
+<h2>字节共享与业务身份分别管理</h2>
+<p>相同内容摘要可以复用一个 Blob，AssetVersion 仍保存自己的取得记录、使用范围和业务角色。某张图片由两个来源提供时，系统保留各自来源和条件，文件存储去重与权限解析分别完成。</p>
+<p>原拍、人工修图、工作流派生和生成结果都登记为资产。确知的父版本记录声明与依据，图像相似返回待确认候选；外部编辑只保存已知方法，未取得的参数明确为未知。生成结果保存所用模型、参数、输入及操作来源。后续任务可以直接召回该结果，也可以打开它的工程和原材料。优秀与失败评价附在具体用途记录上，资产本身继续保留可检查内容。</p>
+<h2>片段和变换让局部引用可解释</h2>
+<p>视频片段引用原资产版本、起止时间及时间基准，图片区域使用归一化坐标并保存原尺寸。裁切、变速、拼接和字幕对齐记录映射关系，使新成片中的位置可以回到原素材。转录与关键帧是派生资产，保留生成方法与对应区间。</p>
+<p>一次制作可以使用多个原片的局部，原素材也可以进入多个作品。依赖边保存角色与范围，例如首图、第三镜、旁白或背景。评价可以据此观察素材的实际使用贡献，保持组合与上下文信息。</p>
+<h2>创意版本怎样固定实际呈现</h2>
+<p>CreativeVersion 固定账号、商品及变体事实版本、AssetLink 适用范围和所用商业观察，内容摘要覆盖正文及有序媒体引用，呈现摘要覆盖模板、字体、尺寸、裁切、布局、音轨和渲染参数。源工程、预览与最终导出各自登记，组合关系说明它们属于同一次创意。</p>
+<p>保存先校验引用、文件与使用条件，再在事务中登记组合及派生关系。渲染阶段以明确组合取得输入，输出量测通过后登记成品。发布操作固定实际交付件和审核覆盖，观测关联到真实发表版本。</p>
+<h2>改变一处材料，如何决定重做范围</h2>
+<p>换一张封面产生新的资产引用和创意组合，依赖查询找到预览、尺寸检查、相关审核和导出。正文输入保持一致时可以复用。商品事实更正则沿 CatalogVersion 和字段引用定位使用该说法的正文、图中文字和旁白，再向下传播影响。价格与库存变化先标记相关资格和断言，按重要性重新检查实际依赖。</p>
+<p>动态计划可以选择重做、换素材、缩小表达或等待补充。PlanRevision 保存这次决定与原因，Run 保留主输入与方法基线，步骤 Manifest 记录新证据。主要基线改变建立新 Run，已有成果通过明确关系继续引用。</p>
+<h2>谱系支持评价和改进</h2>
+<p>作品取得的表现先归到 Publication 与 CreativeVersion。原素材的贡献通过 used_in、片段范围、变换和实际修改关系分析，评价保留目标账号、内容角度、曝光和时间窗口。系统可以发现某类镜头常被采用，也能看到它需要多少修复和人工返工。</p>
+<p>这些结果进入用途评价与改进建议，可能调整召回排序、剪辑规则或下次拍摄要求。单个作品的结果保持其组合条件，正反案例都保留，方便比较其他解释。</p>
+<h2>归档、失效与删除</h2>
+<p>外链、已取得元数据和本地副本分别显示可用性。失效材料列出受影响引用，任务可以补充副本或选择替代。技术损坏进入隔离和修复队列，过时标注触发重分析，低用途相关性由相应评价降低排序。</p>
+<p>确认删除后，业务服务处理内容、派生索引、缓存和记忆引用，并保存 tombstone。历史运行展示允许保留的操作元数据和已删除状态。备份恢复、索引重建和版本回退继续应用删除记录；归档清单保有仍可使用的内容与关系。</p>
+<h2>变换记录还原时间与空间关系</h2>
+<p>一个十五秒成片可能由原片第 12–18 秒变速后加上另一张图片构成。Transformation 保存源区间、目标区间、裁切坐标、速度与叠加轨道，字幕和旁白也引用对应版本。点击成片中的意见时，可以沿映射回到原始证据。</p>
+<p>复杂生成过程的关系记录明确实际输入和已知参数，评价可以检查最终效果及影响范围。相同输入与方法的缓存复用仍核对文件摘要和当前使用条件，生成与手工编辑的差异分别记录。</p>
+<h2>持久化与恢复</h2>
+<p>文件先写入受控对象位置、校验摘要，再由账本事务登记资产与关系。中断后，已落位对象可以按摘要检查并补登记，已提交关系可重建目录与检索视图。单机文件和多节点对象存储使用相同稳定引用，执行器按配置解析可访问位置。</p>
+<p>谱系查询的输出是一份可执行的材料清单与影响解释。它让运营能够回到原件，也让动态计划知道哪些成果可继续用、哪些判断需要重评、哪些实际资源需要重新取得。</p>

@@ -1,0 +1,184 @@
+<p>动态计划发现缺少一个关键画面时，可以寻找已有资产、改变表达、生成补充材料，也可以组织一次拍摄。选择补拍需要知道现实条件：产品样品在哪里、谁能出镜、场地何时可用、手边有什么设备，以及这次投入能改善什么。资源规划把内容缺口与这些现实条件连接起来。</p>
+<p>ResourceItem 描述物品、人物、地点、设备或技能；可拍实物 PhysicalResource 作为其中的实例，可关联 Product 或 Variant，Availability 记录可用状态和时间，CaptureBrief 说明需要取得的材料，CaptureTask 承接实际准备、交付与验收。计算资源由执行层管理，现实资源在这个领域中保有自己的身份和确认。</p>
+<h2>补拍怎样接回原任务</h2>
+<p>在「拍摄单」核对资源预约。把“落笔特写”写成可验收的动作，例如纸面和笔尖同时入画，两个点都清晰可见。到「逐镜回传与验收」查看原片，遮挡就选「需补拍」。合格后查回关联工作，必要时在原分配选择「用新素材复评本号」。下文讨论如何进一步按条件唤醒等待中的步骤。</p>
+<h2>从历史画面到现实资源</h2>
+<p>媒体理解可以发现一只红色杯子、一处工作台或一个出镜人物，并将 EntityMention 定位到原片。这为资源目录提供线索。运营确认具体实例、责任人和现状后，才建立 ResourceItem 与有效 Availability 的关联。历史资产继续表达过去的画面，当前可用性由新的确认记录表达。可售 InventorySnapshot 与可拍样品分别记录：店铺有货表达销售条件，现场样品的持有人、位置和时间决定能否安排拍摄。</p>
+<p>同类物品与具体实例分别组织：计划可以要求某类器具，再由资源目录匹配具体可用实例；涉及产品型号或人物身份时，明确实例与使用条件。替代资源需要重新检查表达目的与确认事实。</p>
+<h2>资源账本的结构</h2>
+<pre><code>ResourceItem
+  resource_id, kind, scope, category, confirmed_identity
+  description, entity_mentions[], evidence_refs[]
+  owner_or_contact, location, capabilities
+  usage_conditions, revision
+
+Availability
+  resource_id, state, window, location
+  confirmed_at, confirmed_by, valid_until
+  reservation_ref?, quantity_or_capacity
+  constraints, revision</code></pre>
+<p>可用、待确认、占用、停用和过期分别记录。可用窗口还可以包含运输、准备、人员技能和场景条件。信息变更产生修订，引用它的拍摄计划收到受影响条件，实际预约或确认从同一资源身份继续。</p>
+<figure class="diagram journal sequence">
+<div class="figtitle"><span>FIG. 29</span><b>素材缺口到合格回传的生产闭环</b>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="素材缺口到合格回传的生产闭环" viewBox="0 0 720 692">
+<title>素材缺口到合格回传的生产闭环</title>
+<defs>
+    <pattern id="sm-dd7181fcae-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--rule)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="sm-dd7181fcae-arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--sub)"/>
+    </marker>
+    <marker id="sm-dd7181fcae-arrow-cyan" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--azure)"/>
+    </marker>
+    <marker id="sm-dd7181fcae-arrow-open" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polyline points="0 0, 10 3.5, 0 7" fill="none" stroke="var(--sub)" stroke-width="1.5"/>
+    </marker>
+  </defs>
+<rect x="0" y="0" width="720" height="692" rx="4" fill="var(--paper)" opacity="1"/>
+<rect x="0" y="0" width="720" height="692" rx="0" fill="url(#sm-dd7181fcae-grid)" opacity="0.55"/>
+<path d="M94.5 60L94.5 663" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<text x="94.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">动态工作</text>
+<path d="M271.5 60L271.5 663" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<text x="271.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">资源与方案</text>
+<path d="M448.5 60L448.5 663" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<text x="448.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">拍摄任务</text>
+<path d="M625.5 60L625.5 663" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<text x="625.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">资产与理解</text>
+<path d="M98.5 109H266.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-dd7181fcae-arrow)"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="71.38" y="75" width="223.24" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="93" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">01   表达目标、缺口与预算</text>
+<path d="M267.5 175H99.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-dd7181fcae-arrow)"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="90.5" y="166" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="166" width="8" height="23" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="71.38" y="141" width="223.24" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="159" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">02   比较复用、生成和补拍</text>
+<path d="M98.5 241H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-dd7181fcae-arrow)"/>
+<rect x="90.5" y="234" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="234" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="444.5" y="232" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="232" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="135.544" y="207" width="271.912" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="271.5" y="225" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">03   确认 CaptureBrief 与资源</text>
+<path d="M444.5 307H276.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-dd7181fcae-arrow)"/>
+<rect x="444.5" y="300" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="300" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="267.5" y="298" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="298" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="256.18" y="273" width="207.64000000000001" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="291" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">04   核对窗口并登记占用</text>
+<path d="M452.5 373H620.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-dd7181fcae-arrow)"/>
+<rect x="444.5" y="366" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="366" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="621.5" y="364" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="364" width="8" height="23" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="415.86400000000003" y="339" width="242.272" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="537.0" y="357" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">05   按批次与 shot_id 回传</text>
+<path d="M621.5 439H453.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-dd7181fcae-arrow)"/>
+<rect x="621.5" y="432" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="432" width="8" height="15" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="444.5" y="430" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="430" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="425.38" y="405" width="223.24" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="537.0" y="423" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">06   覆盖、质量与条件验收</text>
+<path d="M444.5 505H99.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-dd7181fcae-arrow)"/>
+<rect x="444.5" y="498" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="498" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="90.5" y="496" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="496" width="8" height="23" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="159.88" y="471" width="223.24" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="271.5" y="489" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">07   合格素材满足等待条件</text>
+<path d="M621.5 571H99.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-dd7181fcae-arrow)"/>
+<rect x="621.5" y="564" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="564" width="8" height="15" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="90.5" y="562" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="562" width="8" height="23" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="256.18" y="537" width="207.64000000000001" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="555" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">08   通用标注与用途评价</text>
+<path d="M98.5 637H266.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-dd7181fcae-arrow)"/>
+<rect x="90.5" y="630" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="630" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="267.5" y="628" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="628" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="55.78" y="603" width="254.44" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="621" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">09   实际返工与效果改善下一批</text>
+</svg>
+<ol class="seq-list">
+<li><strong>动态工作   →   资源与方案</strong>表达目标、缺口与预算</li>
+<li><strong>资源与方案   →   动态工作</strong>比较复用、生成和补拍</li>
+<li><strong>动态工作   →   拍摄任务</strong>确认 CaptureBrief 与资源</li>
+<li><strong>拍摄任务   →   资源与方案</strong>核对窗口并登记占用</li>
+<li><strong>拍摄任务   →   资产与理解</strong>按批次与 shot_id 回传</li>
+<li><strong>资产与理解   →   拍摄任务</strong>覆盖、质量与条件验收</li>
+<li><strong>拍摄任务   →   动态工作</strong>合格素材满足等待条件</li>
+<li><strong>资产与理解   →   动态工作</strong>通用标注与用途评价</li>
+<li><strong>动态工作   →   资源与方案</strong>实际返工与效果改善下一批</li>
+</ol>
+<figcaption>拍摄建议拥有资源、交付与验收合同。回传材料先成为统一资产，再按原工作条件继续执行。</figcaption>
+</figure>
+<h2>素材缺口要表达为可验证需要</h2>
+<p>缺口记录说明它服务哪个目标、账号、镜头或内容段落，需要展示什么事实或动作，已有材料在哪些条件下不足。可以是产品细节不清、动作缺结尾、环境声音干扰、缺少某个方向的画面，或关键说法缺少可信证据。</p>
+<p>缺口同时记录影响与期限：哪些工作在等待，替代方案能否满足目标，以及迟到后是否仍值得执行。多个账号需要相似画面时，可以合并为共同 CaptureBrief，交付后各账号仍独立选择与加工。</p>
+<h2>规划先比较可行路径</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>路径</th><th>主要检查</th><th>计划结果</th></tr>
+</thead>
+<tbody>
+<tr><td>复用已有资产</td><td>内容覆盖、使用范围、质量和当前目标。</td><td>选择明确资产与片段。</td></tr>
+<tr><td>加工与组合</td><td>裁切、修复、字幕、拼接能否满足表达。</td><td>工具、参数、成本与预期结果。</td></tr>
+<tr><td>生成材料</td><td>事实要求、参考输入、质量与供应商条件。</td><td>生成意图、检查门与费用预算。</td></tr>
+<tr><td>外部取得</td><td>可访问来源、使用条件和时效。</td><td>获取任务与缺失处理。</td></tr>
+<tr><td>实际补拍</td><td>资源、人员、时间、地点、使用条件。</td><td>CaptureBrief、任务与验收要求。</td></tr>
+</tbody>
+</table>
+</div>
+<p>比较记录预期收益、等待、成本和不确定条件。系统可以在既定预算内准备方案、复用材料和执行可逆处理；涉及新的资源承诺或授权范围时，按相应策略取得决定。选择依据进入计划修订，后续用实际结果复核估计。</p>
+<h2>拍摄简报怎样变得可执行</h2>
+<p>CaptureBrief 固定需要服务的目标和素材缺口，逐镜列出 shot_id、主体及变体引用、动作、构图、声音、时长、规格、参考例子与完成标准。必拍和可选镜头分开，资源实例、地点、时间、负责人、使用条件和替代方案明确引用。</p>
+<p>给人执行的说明使用可检查语言，例如“完整记录打开盖子到放稳的动作，主体保持在画面中，保留动作前后余量”。示例图与旧片段可帮助理解，实际拍摄条件仍由资源目录与确认记录提供。</p>
+<h2>资源变化与并发占用</h2>
+<p>安排任务时按资源 revision 核对可用窗口，登记明确预留或预约关系。人员改期、样品借出或场地变化使相关条件进入待复核，调度可以选择替代资源、调整顺序或等待。多个 CaptureTask 共享资源时，由容量与时间约束处理冲突。</p>
+<p>资源确认过期后，新安排重新核对。已完成拍摄记录实际使用的实例、时间与条件，历史作品引用当时材料。单机或多节点部署都通过同一账本维护资源身份与修订，界面查询可以是派生视图。</p>
+<h2>回传与验收连接到镜头</h2>
+<p>上传批次关联 CaptureTask 和 shot_id，系统可根据文件信息与内容理解提出归类建议，执行者确认实际归属。每项回传登记原件、拍摄信息与使用说明，先检查文件、清晰度、声音和时长，再核对主体、动作及镜头覆盖。</p>
+<p>合格条目进入资产库并获得通用标注；缺项返回具体重拍要求与定位证据。部分交付可以满足部分工作，未完成镜头保持待处理。验收记录覆盖的是素材生产合同，作品进入制作后仍按目标账号完成自己的检查和发表批准。</p>
+<h2>怎样唤醒原工作</h2>
+<p>材料到达事件引用 CaptureTask、缺口和合格资产版本。回传记录核对实际拍摄的主体和变体，确认 AssetLink 适用范围后入库。补足既定等待条件时，原 Run 追加 ContextManifest，控制服务验证并接纳新的 PlanRevision，已有成果按依赖继续复用。主体、主要目标或策略基线改变时，建立新 Run 并保留关联。</p>
+<p>任务取消或机会过期后，回传素材仍可按其范围入库；决策服务重新判断它能否形成其他机会。资源预留和计算活动各自释放，实际已发生的拍摄、费用与文件保留记录。</p>
+<h2>拍摄任务的状态与恢复</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>状态</th><th>保存的事实</th><th>恢复或继续方式</th></tr>
+</thead>
+<tbody>
+<tr><td>拟定</td><td>镜头需求与可选资源。</td><td>补齐条件或比较替代方案。</td></tr>
+<tr><td>已确认</td><td>简报版本、资源与交付要求。</td><td>核对时间与有效条件后执行。</td></tr>
+<tr><td>执行 / 部分回传</td><td>实际拍摄记录及已取得文件。</td><td>按 shot_id 补传，复用已验收条目。</td></tr>
+<tr><td>需返修</td><td>未满足的覆盖或质量条件。</td><td>按明确意见重拍或采用替代。</td></tr>
+<tr><td>已验收 / 已结算</td><td>合格资产、缺项处置和实际成本。</td><td>发送材料到达事件，释放相关预留。</td></tr>
+</tbody>
+</table>
+</div>
+<p>服务重启后，从任务、批次和验收记录恢复进度，重复回传按内容摘要及镜头关联归并。资源条件变化会产生新的修订与待处理事项，已发生的拍摄和费用保持实际记录。</p>
+<h2>素材准备怎样持续改进</h2>
+<p>系统观察哪些镜头反复被请求、哪些拍摄经常返工、哪些资源限制影响交付，以及补拍后的质量与制作成本。评价可以提出更好的取景示例、批次命名、镜头覆盖、设备选择或采集顺序。</p>
+<p>改进提议关联过去的缺口、拍摄、实际使用和结果，通过样例比较与有限执行检验。新的 CaptureBrief 模板或资源建议发布为方法版本，后续拍摄采用并继续反馈。持续改进因此可以到达内容生产的起点。</p>

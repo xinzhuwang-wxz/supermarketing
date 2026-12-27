@@ -1,0 +1,115 @@
+<p>前端同时面对持久业务对象、正在发生的执行和用户尚未提交的编辑。把三种状态清楚分开，页面才能在断线、切换、并发修改和部分成功之后继续准确显示。用户看到的完成状态由业务记录决定，输入框与展开位置属于本地阅读状态。</p>
+<p>以下是界面与业务服务之间的交互约定。工作台、Agent 或工作流接收任务后，应显示接收结果及工作归属。后续摘要、成果、待决定和追踪都带稳定引用。界面可以乐观展示本地草稿，提交成功、执行完成和平台发表则分别等待对应权威结果。</p>
+<h2>用一次移图检查界面状态</h2>
+<p>在公众号文章里把一张图移到下一段。<code>ArticleCanvas.tsx</code> 处理图文块和移动操作，<code>ManuscriptLivePreview.tsx</code> 切换编辑、预览和原稿对照，<code>ManuscriptStudio.tsx</code> 协调保存和定稿。三者位于 <code>web/frontend/src/components/</code>。界面标为未保存时，刷新前先保存当前修改。</p>
+<p>确认入口读取最新检查结果。<code>web/frontend/src/lib/approval.ts</code> 要求服务明确返回 <code>directConfirmation</code>，检查报告带有摘要，状态符合要求且没有返工记录，才允许走直接确认路径。还须核对当前账号、版本、素材和目标。存稿请求未得到明确回复时，界面保留「查回定稿结果」。下文给出其他面板也可采用的状态同步设计。</p>
+<h2>状态放在哪一层</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>状态层</th><th>拥有的内容</th><th>前端处理</th></tr>
+</thead>
+<tbody>
+<tr><td>服务端权威</td><td>账号版本、工作阶段、计划、创意、审核、发布、观测与问题终态。</td><td>读取修订号与来源时间，按领域事件更新投影。</td></tr>
+<tr><td>运行投影</td><td>实时文本、工具活动、节点进度与连接健康。</td><td>与持久基线归并，缺口触发重新读取。</td></tr>
+<tr><td>本地交互</td><td>未提交字段、筛选、排序、关注集合视图与阅读位置。</td><td>按用户和对象恢复，保存失败有明确反馈。</td></tr>
+<tr><td>操作回执</td><td>一次提交、批量修改或问题回答的接收结果。</td><td>按操作身份追踪，重复请求沿原身份查询。</td></tr>
+</tbody>
+</table>
+</div>
+<figure class="diagram journal interaction-contract">
+<div class="figtitle"><span>FIG. 59</span><b>一次范围订阅的读取与恢复</b>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 490" style="min-width:760px" role="img" aria-label="一次范围订阅的读取与恢复">
+<title>一次范围订阅的读取与恢复</title>
+<defs>
+<marker id="ui-projection" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+<path d="M0 0L6 3L0 6" fill="var(--azure)"/>
+</marker>
+</defs>
+<rect width="940" height="490" rx="8" fill="var(--paper)"/>
+<rect x="30" y="20" width="545" height="74" rx="6" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="49" y="48" fill="var(--azure)" font-family="system-ui" font-size="16">请求选定范围</text>
+<text x="49" y="73" fill="var(--ink)" font-family="system-ui" font-size="13">账号、任务组、对象版本和阅读权限</text>
+<path d="M575 57H619" stroke="var(--azure)" marker-end="url(#ui-projection)"/>
+<rect x="630" y="20" width="280" height="74" rx="6" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="649" y="62" fill="var(--jade)" font-family="system-ui" font-size="13">服务端过滤后的基线 + cursor</text>
+<path d="M300 94V118" stroke="var(--azure)" marker-end="url(#ui-projection)"/>
+<rect x="30" y="120" width="545" height="74" rx="6" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="49" y="148" fill="var(--azure)" font-family="system-ui" font-size="16">订阅后续事件</text>
+<text x="49" y="173" fill="var(--ink)" font-family="system-ui" font-size="13">只跟随关注集合和当前展开分支</text>
+<path d="M575 157H619" stroke="var(--azure)" marker-end="url(#ui-projection)"/>
+<rect x="630" y="120" width="280" height="74" rx="6" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="649" y="162" fill="var(--jade)" font-family="system-ui" font-size="13">聚合 revision / 事件 sequence</text>
+<path d="M300 194V218" stroke="var(--azure)" marker-end="url(#ui-projection)"/>
+<rect x="30" y="220" width="545" height="74" rx="6" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="49" y="248" fill="var(--azure)" font-family="system-ui" font-size="16">用户编辑或回答</text>
+<text x="49" y="273" fill="var(--ink)" font-family="system-ui" font-size="13">提交基线版本、对象身份和明确动作</text>
+<path d="M575 257H619" stroke="var(--azure)" marker-end="url(#ui-projection)"/>
+<rect x="630" y="220" width="280" height="74" rx="6" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="649" y="262" fill="var(--jade)" font-family="system-ui" font-size="13">操作回执 / 冲突 / 终态</text>
+<path d="M300 294V318" stroke="var(--azure)" marker-end="url(#ui-projection)"/>
+<rect x="30" y="320" width="545" height="74" rx="6" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="49" y="348" fill="var(--azure)" font-family="system-ui" font-size="16">断线或切换</text>
+<text x="49" y="373" fill="var(--ink)" font-family="system-ui" font-size="13">重读基线并归并，离开只取消订阅</text>
+<path d="M575 357H619" stroke="var(--azure)" marker-end="url(#ui-projection)"/>
+<rect x="630" y="320" width="280" height="74" rx="6" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="649" y="362" fill="var(--jade)" font-family="system-ui" font-size="13">工作执行与观察连接分别管理</text>
+<text x="32" y="466" fill="#a7b3a1" font-family="system-ui" font-size="13">逐层展开的是选定业务范围；后台执行保持自己的生命周期。</text>
+</svg>
+<figcaption>基线、事件与操作回执有不同职责；重连后的状态由可验证记录重建。</figcaption>
+</figure>
+<h2>从结果到追踪的分层读取设计</h2>
+<p>默认消息返回结果摘要和下一步。展开任务组时取得账号成果与版本，再展开计划时读取候选理由、预算和材料引用，最后按节点读取结构化工具事件。追踪呈现可读的决策依据、输入引用、状态与结果，不展示模型内部思维链。</p>
+<p>服务端先核对账号与共享范围，再进行过滤和分页。游标绑定查询条件与数据版本，切换范围重新建立基线。事件顺序在同一聚合内有意义，不同账号之间按发生时间展示，并保留迟到更新标识。大媒体和长日志通过明确引用按需读取。</p>
+<h2>基线与订阅共用一个读取水位</h2>
+<p>服务端在同一次一致读中生成 snapshot 与 watermark，或先建立事件保留屏障再读取基线，保证基线与后续事件之间无缺口。cursor 绑定授权 scope、查询条件和 branch；摘要流与每个展开分支分别保存 cursor。客户端先应用基线，仅消费高于本流水位的事件，按事件身份忽略重复；缺口、游标过期或权限范围变化时重新同步。不同账号没有共同的全局总序，聚合修订号只在各自范围比较。</p>
+<p>例如用户打开知识号 W-17 的封面分支，基线水位是 128，随后接收 129 和 130；重复的 129 被忽略。品牌号摘要使用自己的游标，不能用封面分支的 130 覆盖。若 131 缺失而收到 132，界面保留最后可信结果并补同步该分支，其他已连续的订阅照常更新。</p>
+<h2>实时文本和持久状态怎样归并</h2>
+<p>每个观察通道有范围、游标与订阅身份。实时回答按输出尝试和修订位置更新，持久消息到达后确认同一内容，避免重复拼接。节点进度可以持续刷新，成功状态要等成果登记与相应执行结算。</p>
+<p>序号缺口或连接恢复时，客户端重新读取可信基线，再接后续事件。当前页面显示上次取得时间与连接状态。切换账号、关闭追踪或离开页面只解除该范围订阅，后台工作继续；取消业务工作通过独立操作表达，并明确选择一个节点、工作项或整个任务组。</p>
+<h2>编辑草稿与版本冲突</h2>
+<p>编辑器保存对象身份、采用的基线 revision 和本地差异。提交时服务比较基线，成功返回新版本与影响范围；冲突时保留草稿，展示双方变化。不同字段可逐项合并，相同事实或素材替换需要选择依据。用户能够先保存自己的修改，再决定哪些工作采用它。</p>
+<p>账号包、方法定义和本次计划使用不同版本标识。PolicyRelease 表达启用方法，PlanRevision 表达本次执行中的调整，CreativeVersion 表达具体成果。差异视图按这几种对象展示字段、节点、材料与作用范围，布局坐标变化单独列出。</p>
+<h2>回答和批准精确到对象</h2>
+<p>问题卡包含工作归属、原问题身份、需要的输入、可见材料和回答状态。多次推送同一问题合并为一个待办；客户端在提交期间显示已发送，收到回执后绑定接续工作，重复点击按原操作身份处理。超时仍保持等待或可恢复状态，任何超时都不会自动生成批准。</p>
+<p>设计确认、预览确认与最终发表批准分别标明阶段和覆盖对象。批量查看可以减少重复阅读，批准仍为每个账号与版本保存独立记录。当前权限或使用条件已撤回时，卡片显示具体受影响动作，重新准备后取得新的合法决定。</p>
+<h2>批量批准冻结集合，逐项生效</h2>
+<p>批量请求先冻结显式 item ID 集合。每项 approval_scope_id 绑定账号、动作、内容摘要、版本、有效期限和权限主体，并携带准备时的权限 revision 与稳定幂等 ID。服务端对每项重新核对当前权限、对象 revision、摘要、批准有效期和动作条件；相同幂等 ID 的重复请求沿原记录返回，内容变化使用新的批准范围。返回值逐项区分成功、已处理、冲突、失效、无权和失败，用户可只处理需要修正的条目。</p>
+<p>例如一次批准只包含知识号创意 v2 与品牌号创意 v1。提交前知识号更新为 v3，则该项返回冲突，品牌号仍可成功。筛选列表此时新出现的视频号不会自动加入；重试品牌号返回已处理，重新确认知识号 v3 则生成新的 approval_scope_id。批量阅读减少重复操作，批准仍精确覆盖每个内容与动作。</p>
+<h2>取消与部分成功如何展示</h2>
+<p>用户选择取消后，页面先显示结算中：停止新派发、清理所属活动、核查已发出的外部操作。清理结果回来后再显示业务终态。正式成果继续可读，某个平台已发生的动作保留原操作与后续处理入口。</p>
+<p>三个账号中两个完成、一个等待时，任务组分别显示它们的结果。批量编辑也逐项返回成功、冲突和错误，用户可只重做失败项。平台受理异步任务、保存草稿、确认发表和人工确认使用不同状态；通知失败显示在投递记录，作品成果和发表事实保持原值。</p>
+<h2>认知容量与事件容量一起控制</h2>
+<p>关注集合表达用户主动想持续了解的工作，待决定集合表达确实需要人处理的事项。系统按影响和时效排序，把同一对象的连续低价值进度合并为阶段摘要，重要结果和阻断保留独立入口。暂缓提醒记录恢复时点，历史变化可以在摘要里重新查阅。</p>
+<p>客户端只保留当前可见窗口和有限事件缓存，列表使用分页或虚拟化，媒体缩略图延迟加载。服务器对所选分支过滤、限流和聚合，慢连接返回新的摘要与游标，而不是持续堆积整个账号矩阵的实时日志。停止观察不改变任务优先级或运行状态。</p>
+<h2>错误需要给出可以继续的动作</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>情况</th><th>保留的信息</th><th>用户可执行动作</th></tr>
+</thead>
+<tbody>
+<tr><td>材料不可读</td><td>原资产引用、实际缺项、所用版本。</td><td>补传、选择替代或调整计划。</td></tr>
+<tr><td>提交发生冲突</td><td>本地草稿、基线与远端差异。</td><td>合并字段，重新确认采用范围。</td></tr>
+<tr><td>权限或绑定失效</td><td>账号、动作、操作阶段和原回执。</td><td>重新授权或选择人工交付。</td></tr>
+<tr><td>外部结果未知</td><td>已发出的操作身份及最后可信事实。</td><td>沿原操作核查，补充平台结果。</td></tr>
+<tr><td>观察连接断开</td><td>最后状态、取得时间和游标。</td><td>重连后重建当前范围。</td></tr>
+</tbody>
+</table>
+</div>
+<h2>访问、脱敏与保留</h2>
+<p>对象详情、搜索、事件订阅和文件下载使用同一服务端范围校验。前端隐藏一个按钮只是呈现选择，真实写入仍由服务端判断。追踪默认展示关联ID、阶段、错误类别和产物引用，密钥、Cookie和无关私密内容不进入事件正文。</p>
+<p>缓存按对象版本和访问范围区分，账号切换清理不再允许读取的数据。删除与撤回事件使本地预览和搜索结果更新，历史引用显示其可用状态。诊断数据按用途和期限保留，导出前选择范围并脱敏。</p>
+<h2>可以用键盘和窄屏完成的工作</h2>
+<p>图文块手柄获得焦点后，可用上、下方向键移动，也可展开菜单选择移动操作。窄屏上的关键操作应有可读名称，避免只能通过拖动完成。对话框管理焦点并在关闭后回到来源；状态变化使用简短播报，错误与标签同时使用文字。窄屏先保留结果、待决定与当前作品，技术追踪按需展开。</p>
+<p>从桌面换到手机，先确认自己接手的是哪一篇。下面的馆讯已经改到第 2 版，仍在等待审核。核对右上角的账号，再在「发布预览」里对照正文与方位图。读者按图走，能否先到一楼领号，再去二楼参加活动？如果方位图还写着旧地点，回到「编辑文档」换图。</p>
+<figure class="diagram journal phone-example">
+<div class="figtitle"><span>FIG. 60</span><b>在手机上核对馆讯的时间、地点和配图</b></div>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="稿件工作室手机预览，河湾馆讯第 2 版，正文和示意图都写明 13:30 在一楼领号、14:00 在二楼参加活动" viewBox="0 0 780 1688">
+<title>手机上的稿件工作室与图文预览</title>
+<image width="780" height="1688" href="assets/work-mobile.png"/>
+</svg>
+<figcaption>这里显示「发布目标：无（仅人工交接）」。完成审校后仍需编辑到平台交接，再登记已发表作品。阅读<a href="#/publishing">人工发布与自动提交</a>了解两种交付路径。</figcaption>
+</figure>
+<p>改完后用「对照原稿」查看变化，再回到预览。离开页面后，接手者应能从同一篇稿件读到已保存的版本。若另一位编辑刚刚更新正文，先比较两次修改，保留双方仍然需要的部分。详见<a href="#/shared-desk">编辑和 Agent 如何接手同一篇稿</a>。</p>

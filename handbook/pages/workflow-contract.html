@@ -1,0 +1,151 @@
+<p>画布上保存的是可重复执行的方法。试运行读取草稿，正式运行读取启用版。逐号工作的计划可以单独修订，例如补拍一个镜头，让依赖它的步骤等待，同时保留已经完成的文案。定义视图保存节点合同、提示模板、检查和决策规则；运行视图展示某个 Run 的当前计划、观察与状态。两者由明确的版本关系连接。</p>
+<p>PolicyRelease 是经过校验、评测和授权后启用的方法组合。PlanRevision 是系统在这套方法下，根据输入和结果形成的具体安排。定义可以容纳研究、选择、补材料和结束等决策，执行计划在每次新观察后继续形成。</p>
+<h2>区分布局、流程和单次改稿</h2>
+<p>在「工作流」中，拖动卡片改变布局，连线、端口、条件和输入映射决定运行关系。保存草稿后到「运行」选择「试运行草稿」，检查步骤结果再启用。正式运行使用启用版。启用或回退后要重新委托。画布里的「接手已有稿件」只改这一次选中的稿件。</p>
+<h2>定义中保存稳定的能力与约束</h2>
+<pre><code>WorkflowDefinition
+  inputs / output_contract / eligible_scopes
+  capability_nodes / typed_ports / decision_points
+  checks / review_gates / budget_and_stop_rules
+  prompt_templates / examples / configuration_schema
+
+PlanRevision
+  run_id / policy_release / prior_revision
+  selected_nodes / resolved_inputs / dependencies
+  proposed_delta / observation_refs / admission_record
+
+Layout
+  positions / viewport / collapsed_groups</code></pre>
+<p>节点合同说明动作需要什么、可能产生哪些结果、如何取消与结算。类型端口支持资产版本、结构化观察、候选列表或交互结果。布局独立于执行含义，运营移动节点可以保持语义，修改方法或准入规则则形成新的定义候选。</p>
+<h2>计划形成与执行准入</h2>
+<figure class="diagram journal sequence">
+<div class="figtitle"><span>FIG. 35</span><b>从方法定义到动态执行计划</b>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="从方法定义到动态执行计划" viewBox="0 0 720 560">
+<title>从方法定义到动态执行计划</title>
+<defs>
+    <pattern id="sm-fcdc7ee577-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--rule)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="sm-fcdc7ee577-arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--sub)"/>
+    </marker>
+    <marker id="sm-fcdc7ee577-arrow-cyan" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--azure)"/>
+    </marker>
+    <marker id="sm-fcdc7ee577-arrow-open" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polyline points="0 0, 10 3.5, 0 7" fill="none" stroke="var(--sub)" stroke-width="1.5"/>
+    </marker>
+  </defs>
+<rect x="0" y="0" width="720" height="560" rx="4" fill="var(--paper)" opacity="1"/>
+<rect x="0" y="0" width="720" height="560" rx="0" fill="url(#sm-fcdc7ee577-grid)" opacity="0.55"/>
+<path d="M94.5 60L94.5 531" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<text x="94.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">策略发布</text>
+<path d="M271.5 60L271.5 531" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<text x="271.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">Agent 决策</text>
+<path d="M448.5 60L448.5 531" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<text x="448.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">控制服务</text>
+<path d="M625.5 60L625.5 531" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<text x="625.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">节点执行</text>
+<path d="M98.5 109H266.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-fcdc7ee577-arrow)"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="71.38" y="75" width="223.24" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="93" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">01   提供方法、能力和约束</text>
+<path d="M275.5 175H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-fcdc7ee577-arrow)"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="444.5" y="166" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="166" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="256.18" y="141" width="207.64000000000001" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="159" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">02   提出本次节点与依赖</text>
+<path d="M448.5 238h39v18H448.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-fcdc7ee577-arrow)"/>
+<rect x="444.5" y="234" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="234" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="286.336" y="207" width="324.328" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="448.5" y="225" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">03   核对schema、预算、范围与停止条件</text>
+<path d="M452.5 307H620.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-fcdc7ee577-arrow)"/>
+<rect x="444.5" y="300" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="300" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="621.5" y="298" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="298" width="8" height="23" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="401.98" y="273" width="270.03999999999996" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="537.0" y="291" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">04   保存计划修订并派发准入节点</text>
+<path d="M621.5 373H276.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-fcdc7ee577-arrow)"/>
+<rect x="621.5" y="366" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="366" width="8" height="15" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="267.5" y="364" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="364" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="313.48" y="339" width="270.03999999999996" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="448.5" y="357" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">05   返回实际结果、错误或新材料</text>
+<path d="M275.5 439H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-fcdc7ee577-arrow)"/>
+<rect x="267.5" y="432" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="432" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="444.5" y="430" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="430" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="224.98000000000002" y="405" width="270.03999999999996" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="423" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">06   提出保留、增删、改换或结束</text>
+<path d="M452.5 505H620.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-fcdc7ee577-arrow)"/>
+<rect x="444.5" y="498" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="498" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="621.5" y="496" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="496" width="8" height="23" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="401.98" y="471" width="270.03999999999996" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="537.0" y="489" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">07   按新修订继续满足条件的步骤</text>
+</svg>
+<ol class="seq-list">
+<li><strong>策略发布   →   Agent 决策</strong>提供方法、能力和约束</li>
+<li><strong>Agent 决策   →   控制服务</strong>提出本次节点与依赖</li>
+<li><strong>控制服务  ↻</strong>核对schema、预算、范围与停止条件</li>
+<li><strong>控制服务   →   节点执行</strong>保存计划修订并派发准入节点</li>
+<li><strong>节点执行   →   Agent 决策</strong>返回实际结果、错误或新材料</li>
+<li><strong>Agent 决策   →   控制服务</strong>提出保留、增删、改换或结束</li>
+<li><strong>控制服务   →   节点执行</strong>按新修订继续满足条件的步骤</li>
+</ol>
+<figcaption>定义提供决策空间，运行计划随观察更新；每条执行路径都有具体准入记录。</figcaption>
+</figure>
+<h2>节点状态与决策状态</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>节点状态</th><th>含义</th><th>可继续的条件</th></tr>
+</thead>
+<tbody>
+<tr><td>blocked</td><td>依赖或材料未齐</td><td>相关输入或决定到达。</td></tr>
+<tr><td>ready</td><td>输入已解析且计划准入</td><td>取得资源租约。</td></tr>
+<tr><td>running</td><td>持有执行资源，实际调用中</td><td>收到工具或供应商结算。</td></tr>
+<tr><td>waiting</td><td>保存问题、外部作业或拍摄关联</td><td>原问题回答或事件唤醒。</td></tr>
+<tr><td>succeeded</td><td>输出登记并满足节点检查</td><td>依赖方可读取成果。</td></tr>
+<tr><td>failed / cancelled</td><td>保存具体结束原因与成果</td><td>重试、计划修订或结束。</td></tr>
+<tr><td>retired / stale</td><td>被新计划撤下或输入失效</td><td>保留历史，重新准入新节点。</td></tr>
+</tbody>
+</table>
+</div>
+<p>计划修订记录“为什么改变”，节点尝试记录“实际做了什么”。一个工具暂时失败可以在原节点重试；决定改用另一种制作方法时，由新 PlanRevision 明确替换及影响范围。</p>
+<h2>教程图文的动态分支</h2>
+<p>一项教程最初安排正文与封面并行，组合后审核。读取素材后，系统发现原片缺少一个操作动作，于是提出三种路径：复用现有近景配文字解释、寻找已授权材料，或发起补拍。控制服务比较事实支持、成本、时限和资源可用性，准入其中一条或交给运营选择。</p>
+<p>补拍被选择后，计划增加 CaptureTask 等待节点，同时保留已经确认的正文。新素材回传完成验收，工作追加 ContextManifest 并形成下一版计划，继续封面或镜头制作。最终输出仍按原目标与审核合同检查。</p>
+<h2>局部返工怎样复用有效成果</h2>
+<p>节点指纹包括输入版本、选定范围、参数、上下文规则、能力与相关模板。计划变化时先计算影响集合：输入一致且检查有效的节点可以保留；依赖改变的节点标为 stale；尚未开始且已失去价值的节点撤下。已执行结果始终留在历史中。</p>
+<p>外部生成已经受理时，替换计划先核查原 job，分别记录继续取得、取消或另起作业。平台提交拥有 Publication 身份，计划历史保留实际发生的外部动作。复用决定与新成本计入本次运行。</p>
+<h2>试跑、编辑与发布</h2>
+<p>运营可以用样例在画布中逐步查看输入、上下文、候选决定、工具结果和变化原因。试跑采用明确的副作用策略，成果进入预览或受控测试环境。人提出的定义修改和系统的改进提案都形成可比较候选，通过评测后进入 ReleaseManifest。</p>
+<p>启用指针按作用范围事务切换，新 Run 读取有效发布。运行中的临时计划修订保持在该 Run 内，经过评价的程序经验再成为下一次定义改进。画布由此既能解释当前工作，也能帮助持续改善制作方法。</p>
+<h2>计划图中的一次竞争</h2>
+<p>计划v4已经把封面生成节点派发，随后用户选择只交付文字，系统提出v5撤下封面和预览。控制服务检查节点实际状态：未启动的意图退出队列，已经受理的生成作业保存查询与取消决定，已登记文件进入可用资产。v5的完成合同采用文字稿，v4仍记录当时的选择和成本。</p>
+<p>画布显示这条变化的因果链。旧worker提交结果时携带v4及租约代次，接收服务将其保存为不可变迟到证据。当前有效代次的结算器核对调用、文件摘要、权限和外部作业后，才登记正式成果，由v5决定是否采用。</p>
+<h2>迟到证据与有效代次的提交</h2>
+<p>失联 worker 可以报告工具响应和文件位置，接收服务把它们写入不可变 LateResultEvidence，记录原调用、计划、租约代次和取得时间。旧代次的请求只形成待核查证据，正式业务状态由当前有效代次的结算事务推进。</p>
+<p>结算器核对资产摘要、输入指纹、当前访问条件、供应商任务和原生调用记录，再将结果关联为有效产物或保留在隔离记录。输出目录包含运行、代次与尝试，迟到写入保持独立；内容对象按摘要登记。外部动作继续使用原 operation_id 核查，实际已发生结果与当前计划是否采用分别结算。</p>
+<h2>运行如何跨越重启</h2>
+<p>分支路径、迭代序号和子流程调用共同确定一个节点实例。重试属于同一业务动作，不能重新申请一次已发生的费用。 <a href="#/flow-runs">工作流快照与中断恢复</a></p>

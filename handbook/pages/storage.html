@@ -1,0 +1,141 @@
+<p>持续运营同时产生账号资料、动态计划、媒体资产、平台回执和策略版本。它们需要不同的写入和恢复方式。SuperMarketing 用经营目录中的 SQLite 数据库和文件保存账号、工作、流程、调度与观测。输出目录保留稿件、成品、发布回执和日历。DSH 单独保存会话与执行事件。</p>
+<p>以下设计将业务账本、内容对象和可重建索引分开。跨主机部署可考虑共享 PostgreSQL 与对象存储，需另行验证事务、文件访问和恢复条件。队列和缓存帮助处理工作，关键状态以事务记录为依据。</p>
+<h2>先查目录，再选恢复方式</h2>
+<p>默认运行目录为 <code>.supermarketing/</code>，经营目录为 <code>.supermarketing/operations/</code>，成品与稿件在 <code>apps/marketing/outputs/</code>。部署如有覆盖，分别核对 <code>SUPERMARKETING_RUNTIME_DIR</code>、<code>SUPERMARKETING_OPERATIONS_DIR</code> 和 <code>SUPERMARKETING_OUTPUTS_DIR</code>。</p>
+<p>正常重启后先按原账号和修订查回任务。需要归档时，先停止写入，把快照放在三类目录之外。依次用 <code>recovery snapshot</code>、<code>recovery verify-archive</code> 和 <code>recovery restore</code> 在独立目录验证和恢复。核实原实例的写入权、平台身份和未结请求后再接管。</p>
+<h2>权威状态的分布</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>持久层</th><th>主要内容</th><th>写入责任</th></tr>
+</thead>
+<tbody>
+<tr><td>事务业务账本</td><td>Signal、Opportunity、Allocation、WorkItem、Run、PlanRevision、Review、Publication、Observation、租约与outbox</td><td>各领域服务以短事务和revision检查更新。</td></tr>
+<tr><td>资产对象层</td><td>原件、派生、工程、作品文件与内容摘要</td><td>文件服务校验后落位，账本登记引用。</td></tr>
+<tr><td>原生会话存储</td><td>输入、消息、工具、轮次与结算</td><td>持有单写权的DSH worker。</td></tr>
+<tr><td>定义版本库</td><td>策略、提示、图定义、规则和评测定义</td><td>候选提交与审阅，发布服务选择生效版本。</td></tr>
+<tr><td>派生读模型</td><td>词法/语义/关系索引、缩略图、汇总</td><td>按已提交事实重建与追赶。</td></tr>
+</tbody>
+</table>
+</div>
+<h2>事件、版本与聚合顺序</h2>
+<p>对象拥有稳定ID与聚合内revision或sequence。跨来源事件保留event_time、received_time、correlation和causation，消费方按所属对象检查顺序与有效性。计划修订、观测更正、标注纠正和规则撤回分别形成自己的版本，读取服务明确选择当前有效或历史版本。</p>
+<p>Run固定主基线并追加每步ContextManifest，PlanRevision保留根据哪条观察作出的变更。Git commit进入ReleaseManifest后，业务active指针通过事务切换。实际运行、指标和租约保持账本语义，定义历史与运行事实通过引用连接。</p>
+<h2>文件与业务事务怎样衔接</h2>
+<figure class="diagram journal sequence">
+<div class="figtitle"><span>FIG. 52</span><b>内容落位与资产公布</b>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="内容落位与资产公布" viewBox="0 0 720 494">
+<title>内容落位与资产公布</title>
+<defs>
+    <pattern id="sm-5b8b6f0d19-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--rule)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="sm-5b8b6f0d19-arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--sub)"/>
+    </marker>
+    <marker id="sm-5b8b6f0d19-arrow-cyan" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--azure)"/>
+    </marker>
+    <marker id="sm-5b8b6f0d19-arrow-open" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polyline points="0 0, 10 3.5, 0 7" fill="none" stroke="var(--sub)" stroke-width="1.5"/>
+    </marker>
+  </defs>
+<rect x="0" y="0" width="720" height="494" rx="4" fill="var(--paper)" opacity="1"/>
+<rect x="0" y="0" width="720" height="494" rx="0" fill="url(#sm-5b8b6f0d19-grid)" opacity="0.55"/>
+<path d="M94.5 60L94.5 465" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<text x="94.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">制作 / 入库</text>
+<path d="M271.5 60L271.5 465" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<text x="271.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">对象层</text>
+<path d="M448.5 60L448.5 465" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<text x="448.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">事务账本</text>
+<path d="M625.5 60L625.5 465" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<text x="625.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">查询投影</text>
+<path d="M98.5 109H266.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-5b8b6f0d19-arrow)"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="47.98000000000002" y="75" width="270.03999999999996" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="93" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">01   上传或写临时内容，计算摘要</text>
+<path d="M271.5 172h39v18H271.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-5b8b6f0d19-arrow)"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="159.88" y="141" width="223.24" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="271.5" y="159" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">02   校验完整性并稳定落位</text>
+<path d="M98.5 241H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-5b8b6f0d19-arrow)"/>
+<rect x="90.5" y="234" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="234" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="444.5" y="232" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="232" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="105.59200000000001" y="207" width="331.816" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="271.5" y="225" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">03   登记AssetVersion、关系与后续意图</text>
+<path d="M452.5 307H620.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-5b8b6f0d19-arrow)"/>
+<rect x="444.5" y="300" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="300" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="621.5" y="298" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="298" width="8" height="23" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="409.78" y="273" width="254.44" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="537.0" y="291" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">04   发布已提交版本与索引事件</text>
+<path d="M621.5 373H276.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-5b8b6f0d19-arrow)"/>
+<rect x="621.5" y="366" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="366" width="8" height="15" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="267.5" y="364" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="364" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="329.08" y="339" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="448.5" y="357" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">05   取得预览或分析所需字节</text>
+<path d="M621.5 439H453.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-5b8b6f0d19-arrow)"/>
+<rect x="621.5" y="432" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="432" width="8" height="15" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="444.5" y="430" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="430" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="394.18" y="405" width="285.64" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="537.0" y="423" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">06   读取使用范围、版本和删除状态</text>
+</svg>
+<ol class="seq-list">
+<li><strong>制作 / 入库   →   对象层</strong>上传或写临时内容，计算摘要</li>
+<li><strong>对象层  ↻</strong>校验完整性并稳定落位</li>
+<li><strong>制作 / 入库   →   事务账本</strong>登记AssetVersion、关系与后续意图</li>
+<li><strong>事务账本   →   查询投影</strong>发布已提交版本与索引事件</li>
+<li><strong>查询投影   →   对象层</strong>取得预览或分析所需字节</li>
+<li><strong>查询投影   →   事务账本</strong>读取使用范围、版本和删除状态</li>
+</ol>
+<figcaption>文件校验在前，正式引用提交在后；内容摘要支持复用，权限与来源关系分别保存。</figcaption>
+</figure>
+<p>重复字节可以共享Blob，AssetVersion保留来源、用途和使用条件。部分上传归属IngestBatch，批次封口生成组合信号。文件落位而事务中断时保留未引用对象，恢复可按摘要重新登记，超过保留窗口后回收。</p>
+<h2>outbox和inbox连接可靠交接</h2>
+<p>业务决定、对象状态和待执行意图在同一事务中保存。递交器领取已提交outbox，带稳定请求身份发送；接收端inbox按来源事件或操作身份去重，再将处理结果与对象关联。响应丢失时查询原交接，保留已受理与未结算的区别。</p>
+<p>PlanRevision变更后，领取器检查意图是否仍有效。节点执行返回观察和成果，先完成所属资源清理或转交，再提交终态、释放写租约并唤醒依赖。网络和模型调用始终在短事务之外进行，代次控制迟到写入。</p>
+<h2>中断点与恢复动作</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>中断位置</th><th>保存的事实</th><th>恢复</th></tr>
+</thead>
+<tbody>
+<tr><td>对象上传中</td><td>批次与临时对象</td><td>续传或清理，展示实际可用集合。</td></tr>
+<tr><td>对象已落位、引用未提交</td><td>摘要对应未引用Blob</td><td>重新登记或按策略回收。</td></tr>
+<tr><td>业务提交后、索引落后</td><td>账本已有有效版本</td><td>从权威记录读取并重建索引。</td></tr>
+<tr><td>意图已发送、回执未记</td><td>请求身份与发送状态</td><td>沿原身份核查接收或外部结果。</td></tr>
+<tr><td>worker租约失联</td><td>会话、资源与操作登记</td><td>核查后转交，账号外部写保持受控。</td></tr>
+</tbody>
+</table>
+</div>
+<h2>查询索引怎样演进</h2>
+<p>结构化过滤确定scope、账号、类型、有效期与使用条件，多路索引帮助召回。Embedding记录确定资产或记忆版本、表示方法和模型版本，AnnotationSet保留标签体系与证据。索引升级双版本构建和样本比较，通过后切换查询指针，保留回退窗口。</p>
+<p>删除tombstone、撤回和权限变化进入每次读取过滤，应用到旧索引、重建和备份恢复。历史记录可以说明当时依据，但新的调用使用当前有效条件。读模型更新失败时，关键对象读取回到账本，界面显示索引时点。</p>
+<h2>单机与共享账本的转换</h2>
+<p>SQLite文件与WAL保留在本机存储边界，由业务写入者管理短事务。多节点通过共享PostgreSQL保持唯一键、revision、租约和outbox合同，对象层提供可访问字节。跨节点DSH会话另外维护持久化位置、单写所有权和恢复条件。</p>
+<p>转换使用schema版本、身份映射、一致性清单和受控写入切换。检查账本对象、文件摘要、活跃意图和删除记录，再逐步开放worker。恢复演练覆盖未结算外部操作，确保旧写入者退出后新持有者继续同一业务事实。</p>
+<h2>备份与保留</h2>
+<p>备份包含一致账本快照、引用对象集合、定义发布清单与相关DSH会话，凭据独立保护。恢复先核对完整性、应用删除和撤回，再重建索引并核查运行。原件、正式成果、失败现场和缓存按不同期限管理，回收前检查引用及活动租约。</p>
+<h2>稿件与回执的恢复顺序</h2>
+<p>先冻结对外操作，恢复至共同确认水位，核对已采用的字节和事务记录。逐笔查回水位之后的请求与费用，确认旧写者失效后再接管。 <a href="#/flow-runs">工作流快照与中断恢复</a></p>

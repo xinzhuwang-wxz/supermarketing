@@ -1,0 +1,119 @@
+<p>打开工作台，从「任务总览」找到一篇待审稿，核对账号和平台版本。编辑可以直接修改，也可以把这一版委托给 Agent 补充出处，或在工作流画布通过「接手已有稿件」预览并应用修改。接手前都要核对当前版本与授权。</p>
+<p>「与 Agent 讨论此稿」用于只读讨论。需要它写入时，到「协作改稿」明确授权。工作流画布接手已有稿件时，先「试运行改稿」，看过差异再「提交改稿，交由人工复审」。三条路径都回到同一个平台版本。</p>
+<h2>主界面首先回答三个问题</h2>
+<p>对话按业务意义组织更新：目标现在走到哪里，什么发生了值得关注的变化，以及接下来需要人决定什么。已经清楚的制作和检查可以持续推进，汇报合并同一任务组里的重复状态，将可读成果和具体待办放在消息旁。</p>
+<p>处理一项工作时，可以从工作台看「任务总览」，也可以进入「任务收件箱」查找原任务。若要同时跟踪多个项目，界面设计还可按关注对象合并重复更新，暂缓提醒时保留原任务进度。</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>信息</th><th>默认呈现</th><th>深入以后</th></tr>
+</thead>
+<tbody>
+<tr><td>结果</td><td>可打开的作品、关键结论与交付状态。</td><td>采用版本、审核覆盖和实际回执。</td></tr>
+<tr><td>需要决定</td><td>原因、对象、可选动作及各自影响。</td><td>材料、差异、预算与授权范围。</td></tr>
+<tr><td>正在进行</td><td>任务组阶段、重要阻断和下一步。</td><td>账号分支、计划修订、节点事件。</td></tr>
+</tbody>
+</table>
+</div>
+<figure class="diagram journal product-interface">
+<div class="figtitle"><span>FIG. 57</span><b>从结果逐层展开工作依据</b>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 490" style="min-width:760px" role="img" aria-label="从结果逐层展开工作依据">
+<title>从结果逐层展开工作依据</title>
+<defs>
+<marker id="ui-attention" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+<path d="M0 0L6 3L0 6" fill="var(--azure)"/>
+</marker>
+</defs>
+<rect width="940" height="490" rx="8" fill="var(--paper)"/>
+<rect x="30" y="20" width="545" height="74" rx="6" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="49" y="48" fill="var(--azure)" font-family="system-ui" font-size="16">协作入口</text>
+<text x="49" y="73" fill="var(--ink)" font-family="system-ui" font-size="13">目标、汇总、关键变化、待决定和成果</text>
+<path d="M575 57H619" stroke="var(--azure)" marker-end="url(#ui-attention)"/>
+<rect x="630" y="20" width="280" height="74" rx="6" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="649" y="62" fill="var(--jade)" font-family="system-ui" font-size="13">Router / 关注集合</text>
+<path d="M300 94V118" stroke="var(--azure)" marker-end="url(#ui-attention)"/>
+<rect x="30" y="120" width="545" height="74" rx="6" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="49" y="148" fill="var(--azure)" font-family="system-ui" font-size="16">任务组与账号成果</text>
+<text x="49" y="173" fill="var(--ink)" font-family="system-ui" font-size="13">选择一组活动或一份创意，读取明确归属</text>
+<path d="M575 157H619" stroke="var(--azure)" marker-end="url(#ui-attention)"/>
+<rect x="630" y="120" width="280" height="74" rx="6" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="649" y="162" fill="var(--jade)" font-family="system-ui" font-size="13">WorkItem / CreativeVersion</text>
+<path d="M300 194V218" stroke="var(--azure)" marker-end="url(#ui-attention)"/>
+<rect x="30" y="220" width="545" height="74" rx="6" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="49" y="248" fill="var(--azure)" font-family="system-ui" font-size="16">计划与决策依据</text>
+<text x="49" y="273" fill="var(--ink)" font-family="system-ui" font-size="13">查看候选、材料片段、方法发布和计划修订</text>
+<path d="M575 257H619" stroke="var(--azure)" marker-end="url(#ui-attention)"/>
+<rect x="630" y="220" width="280" height="74" rx="6" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="649" y="262" fill="var(--jade)" font-family="system-ui" font-size="13">Decision / PolicyRelease / PlanRevision</text>
+<path d="M300 294V318" stroke="var(--azure)" marker-end="url(#ui-attention)"/>
+<rect x="30" y="320" width="545" height="74" rx="6" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="49" y="348" fill="var(--azure)" font-family="system-ui" font-size="16">节点与结构化事件</text>
+<text x="49" y="373" fill="var(--ink)" font-family="system-ui" font-size="13">仅展开选定分支的输入引用、调用状态与结果</text>
+<path d="M575 357H619" stroke="var(--azure)" marker-end="url(#ui-attention)"/>
+<rect x="630" y="320" width="280" height="74" rx="6" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="649" y="362" fill="var(--jade)" font-family="system-ui" font-size="13">ContextManifest / 工具事件</text>
+<text x="32" y="466" fill="#a7b3a1" font-family="system-ui" font-size="13">逐层展开的是选定业务范围；后台执行保持自己的生命周期。</text>
+</svg>
+<figcaption>追踪围绕用户选定的对象展开，提供可读依据与真实调用记录。</figcaption>
+</figure>
+<h2>对象导航与协作入口如何配合</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>视图</th><th>主对象与人能做的事</th><th>回到统一工作的关系</th></tr>
+</thead>
+<tbody>
+<tr><td>账号与画像</td><td>在「账号」核对主体和授权，到「画像」查看账号包。</td><td>账号编号、绑定代次和内容规则分别追踪。</td></tr>
+<tr><td>内容库</td><td>打开文件查看原件或下载成品。</td><td>复盘时核对作品实际使用的素材和版本。</td></tr>
+<tr><td>选题库</td><td>在活动中查看线索、匹配与分配，或从选题建待审稿。</td><td>从分配记录或建稿回执回到原对象。</td></tr>
+<tr><td>稿件工作室</td><td>选平台稿，编辑正文、替换图片和核对目标。</td><td>保存修订后，版本回看可追溯原稿与终稿。</td></tr>
+<tr><td>工作流</td><td>编排步骤，试运行草稿，检查结果后启用。</td><td>本次运行保留实际使用的流程版本。</td></tr>
+<tr><td>发布中心</td><td>查看渠道条件、下载交接包、核对目标与版本。</td><td>真实操作和回执按原账号查回。</td></tr>
+<tr><td>方法改进</td><td>核实作品观测和运行反馈，比较候选，查看试用结果。</td><td>返工和费用与读者反馈分开判断。</td></tr>
+</tbody>
+</table>
+</div>
+<h2>创作账号与发布目标分别核对</h2>
+<p>图中的「河湾馆讯」是创作账号。稿件属性显示「发布目标 · 无（仅人工交接）」，表示这次交接由人完成。即使平台栏已选公众号，也要另行确定存稿所用的公众号和授权。</p>
+<p>需要在线交付时，到「账号」核对连接与授权，再到「发布中心」检查渠道条件。换绑或改选目标后，回稿件工作室重新确认。</p>
+<h2>跨页示例：从封面追到补拍任务</h2>
+<p>馆讯和亲子图卡共用一份活动公告。编辑在工作室核对馆讯的领号时间，发现亲子图卡还缺手部近景。打开活动里的「作品」，查看图卡所用的材料和待补位置。</p>
+<p>在「拍摄单」核对要拍的动作、场地和时段。从「逐镜回传与验收」打开原片，确认手移开后两个点都看得清。回原分配按需复评这一账号，选取最清晰的画面放在步骤旁。</p>
+<p>若同类教程反复返工，可在「方法改进」比较新的选材规则。通过后限定版本和轮次试用，核对下一批作品的实际采用、返工时间和成本。</p>
+<h2>跨页导航的设计目标</h2>
+<p>页面路由保留对象类型、ID、版本、当前分支与阅读位置。作品页发出的“这里再改一下”自动携带作品引用；进入新的目标时，界面先展示将要建立的归属。多个浏览器标签可以观察同一工作，各自保存阅读范围，写操作仍按服务端修订号检查。</p>
+<p>浏览器返回恢复原筛选与滚动，临时比较打开侧栏或对话框，深层编辑有独立可分享地址。界面里的面包屑显示活动、账号和作品版本，让用户知道自己正在改变哪一层。编辑新草稿、查看旧结果和切换采用版本是清楚分开的动作。</p>
+<h2>注意力也需要容量管理</h2>
+<p>待处理列表按业务时效、阻塞范围、影响和用户关注排序。多个相似问题可以聚成一组查看，但每项批准仍保留自己的账号、版本与动作范围。用户可以批量作出同一种决定，界面先冻结显式条目集合，再列出各项对象、差异和批准范围。后续筛选刷新增加的内容保持未选择；批量操作逐项返回结果，原有批准范围始终可查。</p>
+<p>大量账号主要增加服务端检索与调度工作。前端按范围请求摘要、分页列表和所选分支事件，搜索帮助找对象，关注集合限制持续阅读量。系统合并重复更新、保留重要异常，采用摘要和待办支持人的判断。</p>
+<h2>容器与功能面板的职责</h2>
+<p>应用容器持有当前逻辑对话、关注集合、对象路由、连接状态与通知中心。内容区域提供对话、对象列表、作品预览和专业编辑面板；侧栏承接局部追踪、材料证据和版本比较。流式观察在独立数据层管理，页面按范围订阅，切换视图可以释放观察资源。</p>
+<p>每个面板通过领域对象与服务通信，素材预览、问题卡、版本差异和错误状态采用共同组件。这样可以调整页面布局或更换画布呈现，同时保持业务身份、编辑合同和连续工作体验。</p>
+<h2>稿件工作室中的版本与素材</h2>
+<p>下图选中「周六来馆里，画一张声音地图」。在「编辑文档」中点击文字修改，拖动段落左侧的手柄或正文图片调整次序。也可点开手柄菜单选择「上移一格」或「下移一格」。切到「发布预览」检查图文位置，用「对照原稿」核实活动时间。封面单独更换。</p>
+<p>改好后点「保存平台稿」，在「版本回看」查初稿和终稿。图中的稿件仍待审核，按人工交接方式处理。若另选了有存稿权限的公众号，按当前版本提示确认，存稿后再查回执。</p>
+<figure class="diagram journal product-interface">
+<div class="figtitle"><span>FIG. 58</span><b>稿件工作室中的版本与素材</b>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="稿件工作室中的版本与素材" viewBox="0 0 2760 1632">
+<title>稿件工作室中的版本与素材</title>
+<image width="2760" height="1632" href="assets/studio.png"/>
+</svg>
+<figcaption>选择原稿后，中间显示公众号版本的封面和正文。右侧可展开协作改稿、版本回看和封面与配图，核对这次编辑涉及的内容。</figcaption>
+</figure>
+<h2>桌面与窄屏的交互设计目标</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>任务</th><th>桌面</th><th>手机</th></tr>
+</thead>
+<tbody>
+<tr><td>处理待办</td><td>按对象、账号和状态筛选，侧边展开详情</td><td>先看对象与下一步，返回原列表保留位置</td></tr>
+<tr><td>修改公众号稿</td><td>在编辑文档与发布预览间切换，按需对照原稿</td><td>首屏看见标题和正文开头，切换预览保留光标位置</td></tr>
+<tr><td>登记人工发表</td><td>按审核版本核对目标账号和作品链接</td><td>长标题换行，链接可展开，保存与返回稿件分开</td></tr>
+<tr><td>排查模型不可用</td><td>从失败节点打开对应设置，区分保存与连接测试</td><td>逐层进入配置项，返回时恢复原任务输入</td></tr>
+<tr><td>编排工作</td><td>节点库、画布和选中节点属性联动</td><td>用有序列表选择节点和上下游，保留完整画布查看路径</td></tr>
+</tbody>
+</table>
+</div>

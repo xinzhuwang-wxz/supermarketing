@@ -1,0 +1,153 @@
+<p>持续改进会改变提示模板、账号规则、召回方法、工作流定义和评价方式。系统需要保存这些变化，也需要明确哪一组定义正在影响新的工作。SuperMarketing 在应用内保存工作流草稿、启用版本和运行快照。若要跨模块统一审查和发布，可采用下述方案。Git 保存可审查定义的历史，ReleaseManifest 将相互兼容的版本组成发布，业务生效指针决定使用范围。</p>
+<p>PolicyRelease 定义稳定的决策方法和自动更新权限。每次 Run 记录实际采用的发布，执行中的 PlanRevision 保留临时路径变化。评价发现有效方法后，形成新的定义候选，再通过发布流程影响后续运行。</p>
+<h2>四类版本各自管理什么</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>内容</th><th>存放与版本</th><th>使用方式</th></tr>
+</thead>
+<tbody>
+<tr><td>策略、图定义、提示模板、规则声明、评测定义</td><td>Git中的可读文件与提交</td><td>审阅差异，构成候选发布。</td></tr>
+<tr><td>原件、作品、工程、媒体派生</td><td>内容寻址对象与资产版本</td><td>按摘要引用，范围与使用条件由业务记录管理。</td></tr>
+<tr><td>运行、计划、租约、指标与发布回执</td><td>事务账本和原生会话日志</td><td>保存实际经过与状态，按事件和修订查询。</td></tr>
+<tr><td>密钥、登录与访问材料</td><td>独立凭据服务</td><td>按调用范围解析，发布清单只引用身份。</td></tr>
+</tbody>
+</table>
+</div>
+<p>定义文件便于比较和合并，大文件通过资产清单连接。运行结果和平台观测持续产生，保留自己的事务与时间语义。发布组合读取这些版本引用，把一个明确的方法集合交给运行。</p>
+<h2>ReleaseManifest 的组成</h2>
+<pre><code>ReleaseManifest
+  release_id / scope / parent_release
+  git_commit / definition_hashes
+  decision_policy / workflow_definitions / prompt_templates
+  account_rule_versions / shared_brand_rule_versions
+  capability_requirements / model_and_tool_selection
+  taxonomy_version / index_representation_versions
+  evaluation_set_digest / evaluator_version
+  authorization_policy / budget_and_rollback_rules</code></pre>
+<p>清单固定兼容条件与验证依据，运行时解析实际凭据和当前授权。评测标准单独版本化，修改被优化策略与修改评价标准分别审阅。这样的关联可以解释一项改善究竟来自方法、模型、资料，还是判定标准的变化。</p>
+<h2>从候选到生效</h2>
+<figure class="diagram journal sequence">
+<div class="figtitle"><span>FIG. 51</span><b>定义历史与业务发布的交接</b>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="定义历史与业务发布的交接" viewBox="0 0 720 626">
+<title>定义历史与业务发布的交接</title>
+<defs>
+    <pattern id="sm-f1f8943c77-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--rule)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="sm-f1f8943c77-arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--sub)"/>
+    </marker>
+    <marker id="sm-f1f8943c77-arrow-cyan" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--azure)"/>
+    </marker>
+    <marker id="sm-f1f8943c77-arrow-open" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polyline points="0 0, 10 3.5, 0 7" fill="none" stroke="var(--sub)" stroke-width="1.5"/>
+    </marker>
+  </defs>
+<rect x="0" y="0" width="720" height="626" rx="4" fill="var(--paper)" opacity="1"/>
+<rect x="0" y="0" width="720" height="626" rx="0" fill="url(#sm-f1f8943c77-grid)" opacity="0.55"/>
+<path d="M94.5 60L94.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<text x="94.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">改进提案 / Git</text>
+<path d="M271.5 60L271.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<text x="271.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">评测与授权</text>
+<path d="M448.5 60L448.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<text x="448.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">事务发布服务</text>
+<path d="M625.5 60L625.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<text x="625.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">后续Run</text>
+<path d="M98.5 109H266.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-f1f8943c77-arrow)"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="40.18000000000001" y="75" width="285.64" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="93" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">01   提交候选定义、假设和版本清单</text>
+<path d="M271.5 172h39v18H271.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-f1f8943c77-arrow)"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="136.48000000000002" y="141" width="270.03999999999996" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="271.5" y="159" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">02   固定样例、留出集与比较标准</text>
+<path d="M275.5 241H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-f1f8943c77-arrow)"/>
+<rect x="267.5" y="234" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="234" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="444.5" y="232" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="232" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="240.57999999999998" y="207" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="225" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">03   登记验证结果和允许范围</text>
+<path d="M448.5 304h39v18H448.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-f1f8943c77-arrow)"/>
+<rect x="444.5" y="300" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="300" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="286.18" y="273" width="324.64" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="448.5" y="291" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">04   candidate→validated→limited</text>
+<path d="M452.5 373H620.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-f1f8943c77-arrow)"/>
+<rect x="444.5" y="366" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="366" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="621.5" y="364" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="364" width="8" height="23" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="425.38" y="339" width="223.24" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="537.0" y="357" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">05   受控范围读取候选发布</text>
+<path d="M621.5 439H276.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-f1f8943c77-arrow)"/>
+<rect x="621.5" y="432" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="432" width="8" height="15" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="267.5" y="430" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="430" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="321.28" y="405" width="254.44" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="448.5" y="423" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">06   回流质量、成本和退化信号</text>
+<path d="M275.5 505H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-f1f8943c77-arrow)"/>
+<rect x="267.5" y="498" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="498" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="444.5" y="496" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="496" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="256.18" y="471" width="207.64000000000001" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="489" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">07   允许扩大或触发回退</text>
+<path d="M452.5 571H620.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-f1f8943c77-arrow)"/>
+<rect x="444.5" y="564" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="564" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="621.5" y="562" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="562" width="8" height="23" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="429.43600000000004" y="537" width="215.128" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="537.0" y="555" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">08   原子切换active指针</text>
+</svg>
+<ol class="seq-list">
+<li><strong>改进提案 / Git   →   评测与授权</strong>提交候选定义、假设和版本清单</li>
+<li><strong>评测与授权  ↻</strong>固定样例、留出集与比较标准</li>
+<li><strong>评测与授权   →   事务发布服务</strong>登记验证结果和允许范围</li>
+<li><strong>事务发布服务  ↻</strong>candidate→validated→limited</li>
+<li><strong>事务发布服务   →   后续Run</strong>受控范围读取候选发布</li>
+<li><strong>后续Run   →   评测与授权</strong>回流质量、成本和退化信号</li>
+<li><strong>评测与授权   →   事务发布服务</strong>允许扩大或触发回退</li>
+<li><strong>事务发布服务   →   后续Run</strong>原子切换active指针</li>
+</ol>
+<figcaption>Git提交保存定义历史，业务发布结合验证与授权决定何时、在哪些工作中生效。</figcaption>
+</figure>
+<h2>发布状态与作用范围</h2>
+<p>candidate 保存可检查候选，validated 表示完成指定验证，limited 将它用于明确账号、任务类型或份额，active 供范围内新运行采用。retired 保留退出使用的版本与原因。回退记录选择的有效发布、触发条件和受影响范围，并事务更新相应生效指针。</p>
+<p>一个品牌可以为不同内容类型采用不同发布；继承规则和账号覆盖在清单中明确展开。指针更新检查基线 revision，避免并发发布互相覆盖。切换之后，新 Run 固定解析结果，已有 Run 继续保存原发布；安全撤回与删除始终影响后续读取和动作准入。</p>
+<h2>自动更新按影响分级</h2>
+<p>可逆低影响的索引排序、模板参数或局部方法可在政策范围内自动试跑、比较和有限升级。扩大适用范围、改变重要品牌事实、授权或真实外部发表的策略，按配置进入明确的决定流程。每类变更有费用、样本、时间和停止条件。</p>
+<p>持续方法演进自己也有预算。连续试验无收益、评价退化、覆盖缩小或成本异常会停止扩展并保留稳定发布。运行记录说明哪些建议被采用，哪些因证据、资源或风险留在候选。</p>
+<h2>索引与标签体系的升级</h2>
+<p>标签体系和表示模型影响检索与解释。新版本在独立空间构建，使用同一批资产与标注样例比较覆盖、准确性、账号范围和成本。通过后切换查询指针，保留回退窗口；新旧版本都应用删除tombstone和权限过滤。</p>
+<p>重建索引读取权威资产、标注和记忆记录。原件保持同一身份，AnnotationSet 和 Embedding 记录生成方法、版本及证据。运行 ContextManifest 保存当次索引表示与实际取得的原记录，方便解释策略前后的差异。</p>
+<h2>回退改变哪些东西</h2>
+<p>回退使未来运行采用选定发布，正在进行的工作按策略选择继续、重规划或建立后续Run。已经生成的资产、已经发生的观测与外部发表保留真实历史。需要调整公开作品时，另建明确的业务操作，引用原发布与新决定。</p>
+<p>发现撤回规则被旧索引召回时，先使撤回记录在所有在线路径生效，再处理索引与缓存。恢复备份、重建或重新启用历史发布都核对当前删除和授权条件。版本历史负责解释，当前准入负责决定下一动作。</p>
+<h2>如何查明一次方法选择</h2>
+<p>从作品打开运行记录，查找当时生效的账号包、技能和流程版本。若该次运行参加了限域试用，继续查看试验依据、适用账号和实际采用的候选。方法回退后，历史作品仍能查到原来的选择。</p>
+<h2>一份发布清单怎样被采用</h2>
+<p>PR-12引用策略提交C-18、教程图定义W-3、账号规则包A-4和评测集E-7。运行R-1在创建时解析这些版本，随后产生计划P-1、P-2和P-3；计划修改保存本次证据与选择，PR-12本身保持稳定。</p>
+<p>候选PR-13调整片段召回与补拍阈值，先在固定样例和留出任务上比较，再限于明确账号范围启用。发布服务以active revision为基线切换指针，新的R-2采用PR-13。若退化触发回退，后续运行重新采用有效发布，R-1和R-2继续说明各自真实结果。</p>
+<h2>发布冲突与失效依赖</h2>
+<p>两个提案同时基于同一生效版本准备发布，后提交者读取新的active revision后重新比较兼容关系。清单中引用的能力、规则或索引在启用前失效时，发布停在具体检查项，保留候选与评测，修复后重新验证。</p>
+<p>依赖校验、评测通过和授权范围分别记录，使工程合并、方法质量与可采用范围都有明确判断。历史发布可用于比较，重新启用时重新检查当前删除、访问条件及资源能力。</p>
+<h2>如何确认新方法已经启用</h2>
+<p>回到适用账号，核对启用版本、覆盖范围和新运行引用的版本号。旧运行保留原来的快照。L5、L6 提案通过后，批准记录说明谁同意了哪项改动，启用情况还要查发布结果。参见<a href="#/rsi">分级自主改进（RSI）</a>。</p>

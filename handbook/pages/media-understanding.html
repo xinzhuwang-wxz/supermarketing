@@ -1,0 +1,157 @@
+<p>在一段工作坊录像的第 12 至 18 秒，孩子在地图上画了一个圆点。标注应写清画面里发生的动作和能看清它的时间段。若第 12 秒手掌遮住笔尖，第 16 秒刚好露出，编辑就知道从哪一帧开始找。这个片段能否用于教程，还要看读者、构图和许可。</p>
+<p>理解结果先面向内容本身：物体、人物提及、动作、场景、构图、画面文字、声音与技术特征。账号的风格与目标在用途评价阶段加入。通用标注因此可以被不同账号复用，账号定位变化主要影响匹配和选择。</p>
+<h2>从入库文件到可定位的片段</h2>
+<p>入库先保存原件与内容摘要，读取媒体类型、时长、分辨率、帧率、音轨和编码等确定性元信息。视频按镜头与动作变化切分，音频按语音与静音等特征分段，图像建立整体与区域表示。系统保留原始时间和区域坐标，每个派生片段都能回到原件。</p>
+<p>模型读取代表帧、连续片段、音轨和转录，生成描述与结构化标签。复杂动作需要连续画面时，增加相应片段读取；文字密集材料结合 OCR，口播结合 ASR 和说话片段。解析方法、采样策略和实际输入共同记录在分析运行中。</p>
+<figure class="diagram journal sequence">
+<div class="figtitle"><span>FIG. 25</span><b>批次理解、标注纠正与索引更新</b>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="批次理解、标注纠正与索引更新" viewBox="0 0 720 626">
+<title>批次理解、标注纠正与索引更新</title>
+<defs>
+    <pattern id="sm-ce853625cd-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--rule)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="sm-ce853625cd-arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--sub)"/>
+    </marker>
+    <marker id="sm-ce853625cd-arrow-cyan" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--azure)"/>
+    </marker>
+    <marker id="sm-ce853625cd-arrow-open" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polyline points="0 0, 10 3.5, 0 7" fill="none" stroke="var(--sub)" stroke-width="1.5"/>
+    </marker>
+  </defs>
+<rect x="0" y="0" width="720" height="626" rx="4" fill="var(--paper)" opacity="1"/>
+<rect x="0" y="0" width="720" height="626" rx="0" fill="url(#sm-ce853625cd-grid)" opacity="0.55"/>
+<path d="M94.5 60L94.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<text x="94.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">入库批次</text>
+<path d="M271.5 60L271.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<text x="271.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">媒体理解</text>
+<path d="M448.5 60L448.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<text x="448.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">标注账本</text>
+<path d="M625.5 60L625.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<text x="625.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">检索索引</text>
+<path d="M98.5 109H266.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-ce853625cd-arrow)"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="55.78" y="75" width="254.44" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="93" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">01   资产版本、批次与分析预算</text>
+<path d="M275.5 175H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-ce853625cd-arrow)"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="444.5" y="166" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="166" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="224.98000000000002" y="141" width="270.03999999999996" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="159" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">02   片段、转录、区域和模型描述</text>
+<path d="M452.5 241H620.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-ce853625cd-arrow)"/>
+<rect x="444.5" y="234" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="234" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="621.5" y="232" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="232" width="8" height="23" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="408.844" y="207" width="256.312" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="537.0" y="225" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">03   发布有效 AnnotationSet</text>
+<path d="M621.5 307H99.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-ce853625cd-arrow)"/>
+<rect x="621.5" y="300" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="300" width="8" height="15" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="90.5" y="298" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="298" width="8" height="23" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="248.38" y="273" width="223.24" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="291" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">04   可检索内容与覆盖状态</text>
+<path d="M98.5 373H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-ce853625cd-arrow)"/>
+<rect x="90.5" y="366" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="366" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="444.5" y="364" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="364" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="152.07999999999998" y="339" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="271.5" y="357" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">05   人工纠正标签或片段边界</text>
+<path d="M444.5 439H276.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-ce853625cd-arrow)"/>
+<rect x="444.5" y="432" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="432" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="267.5" y="430" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="430" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="248.38" y="405" width="223.24" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="423" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">06   指定需要重分析的范围</text>
+<path d="M275.5 505H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-ce853625cd-arrow)"/>
+<rect x="267.5" y="498" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="498" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="444.5" y="496" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="496" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="248.38" y="471" width="223.24" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="489" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">07   提交新标注及替代关系</text>
+<path d="M452.5 571H620.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-ce853625cd-arrow)"/>
+<rect x="444.5" y="564" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="564" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="621.5" y="562" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="562" width="8" height="23" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="433.18" y="537" width="207.64000000000001" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="537.0" y="555" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">08   更新文本与向量表示</text>
+</svg>
+<ol class="seq-list">
+<li><strong>入库批次   →   媒体理解</strong>资产版本、批次与分析预算</li>
+<li><strong>媒体理解   →   标注账本</strong>片段、转录、区域和模型描述</li>
+<li><strong>标注账本   →   检索索引</strong>发布有效 AnnotationSet</li>
+<li><strong>检索索引   →   入库批次</strong>可检索内容与覆盖状态</li>
+<li><strong>入库批次   →   标注账本</strong>人工纠正标签或片段边界</li>
+<li><strong>标注账本   →   媒体理解</strong>指定需要重分析的范围</li>
+<li><strong>媒体理解   →   标注账本</strong>提交新标注及替代关系</li>
+<li><strong>标注账本   →   检索索引</strong>更新文本与向量表示</li>
+</ol>
+<figcaption>原件、分析产物与有效标注分别保存。纠正更新标注和派生索引，既有运行仍保留采用过的版本。</figcaption>
+</figure>
+<h2>标注的结构</h2>
+<pre><code>AnnotationSet
+  annotation_set_id, asset_version, revision
+  taxonomy_version, method_release, model_version
+  preprocessing, sampled_segments, language
+  annotations[]:
+    kind, label_id, value
+    segment_ref / time_range / region
+    evidence_refs, confidence, verification_state
+    created_by, corrected_from?
+  coverage, state, supersedes?</code></pre>
+<p>标注区分对象、动作、场景、构图、文字、声音和技术属性。证据定位到实际帧、时间段、区域或转录。置信度表达模型在该方法下的判断强度，人工确认与纠正有独立字段。产品型号、品牌归属与使用授权由对应权威资料提供。模型识别先形成带区域或时间的 SubjectMention，可以匹配经营主体目录中的候选；确认后建立 AssetLink，使用 Product/Variant 和 CatalogVersion 解释业务身份。</p>
+<h2>标签体系是可演进的公共语言</h2>
+<p>Taxonomy 保存稳定标签 ID、名称、定义、父子关系、同义词与适用媒体。新增“近景”或细分“倒水”时记录体系版本及转换关系。标签名称可以调整，历史标注仍能按原 ID 与定义解释。账号包引用自己的主题和风格条件，使用公共标签表达素材需求。</p>
+<p>模型可以生成开放描述并提出新的标签候选。高频、含义稳定的候选通过标注样本评测纳入体系；低频描述继续作为可检索文字保留。别名归一、层级变化和标签合并都形成有记录的更新，受影响查询与索引同步重建。</p>
+<h2>一个片段可以有什么描述</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>类型</th><th>示例内容</th><th>定位方式</th></tr>
+</thead>
+<tbody>
+<tr><td>对象与实体提及</td><td>红色杯子、手持产品、桌面上的包装。</td><td>帧、区域及跨帧轨迹。</td></tr>
+<tr><td>动作与场景</td><td>倒水、打开盖子、室内桌面演示。</td><td>起止时间与代表片段。</td></tr>
+<tr><td>构图与视觉</td><td>主体居右、左侧留白、近景、逆光。</td><td>画面区域与镜头段。</td></tr>
+<tr><td>语言与声音</td><td>画面型号文字、讲解原句、背景噪声。</td><td>OCR 区域、转录时间与音轨。</td></tr>
+<tr><td>技术特征</td><td>清晰度、晃动、音量、横竖比例。</td><td>量测方法、具体区间与数值。</td></tr>
+</tbody>
+</table>
+</div>
+<p>同一片段既可以满足“红色物体”查询，也可以满足“可展示完整操作”查询。其适合哪个账号、应当怎样裁切、是否值得花时间修复，由目标相关评价继续判断。</p>
+<h2>分析覆盖和成本怎样安排</h2>
+<p>批次先取得基础元信息与可用性，再共享执行通用理解。长视频采用分段处理，记录已分析范围和仍待分析片段；需要精确判断的候选可以触发定向重读。完整片段、关键帧和低分辨率预览各有适用读取阶段，原件保持可取得。</p>
+<p>调度按新素材价值、引用需求、时效和资源预算安排分析。一次素材理解结果可以被多个账号召回，逐账号阶段集中计算用途相关性与表达选择。新产物重新进入同一分析路径，形成可再次使用的资产知识。</p>
+<h2>Embedding 记录具体表示</h2>
+<p>Embedding 索引引用 asset_version、segment、representation、标注版本、预处理与模型版本。文本摘要、转录片段、图像和视频片段可以拥有不同表示，各路召回分别检索，再融合候选。跨模型的相似度按各自排序与校准处理。</p>
+<p>索引升级先并行构建新版本，使用标注查询、实际选择与失败样本比较召回和成本。切换 active 索引引用后保留回退窗口。原件、标注和删除记录提供重建依据，索引损坏时可以重新生成。</p>
+<h2>人工纠正与重分析</h2>
+<p>运营发现“杯子”其实是某种配件，可以在画面区域改标签、补充说明或关联已确认实体。纠正生成新 AnnotationSet，保留原判断与修改证据。受影响的关键词索引、embedding 表示、用途评价和待执行计划被标记重评。</p>
+<p>变更按照局部锚点确定范围：修正一个动作时间段可以只更新该段及依赖它的判断；更换解码或转录方法时比较更广范围。失败分析保存原因与已完成片段，恢复时核对输入摘要和方法版本，继续尚需处理的部分。</p>
+<h2>标注状态和实体关联的确定性</h2>
+<p>分析作业保存 queued、running、partial、ready、failed 和 superseded 状态，已完成片段拥有独立结果。部分完成的标注可以用于范围明确的查询，返回结果携带覆盖区间；缺失片段继续排队，候选精排可以要求定向补分析。</p>
+<p>EntityMention 先保存画面可观察对象及证据。关联到产品、人物或现实 ResourceItem 时，记录确认方式和修订，避免把相似外观直接合并为同一实例。人工修正实体关联会标记相关评价与资源线索重核，原画面和既有描述继续保留。一张穿搭图可以包含多个主体，各区域记录主商品、搭配或背景角色；可见颜色、无法辨认的尺码和已确认商家变体分别表达，视觉推断保持自己的证据身份。</p>
+<h2>理解质量怎样被检验</h2>
+<p>评测样本覆盖图片、视频、文字、声音及不同拍摄条件，检查标签准确性、片段定位、检索命中、人工纠正量和成本。技术检测与语义判断分别记录，模型置信阈值依据校准样本设置，低置信或高影响条目进入复核。</p>
+<p>质量报告能够回到原始画面和声音。失败样本保留为反例，优秀案例提供方法比较。标注的价值最终体现在能否找到正确材料、减少重复观看，并帮助后续计划作出更好的选择。</p>

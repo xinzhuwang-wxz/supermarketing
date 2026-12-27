@@ -1,0 +1,146 @@
+<p>“准备一篇待审馆讯”和“把馆讯存进公众号草稿箱”有不同的完成条件。前者要能在稿库里打开具体版本，后者还要核对目标账号与平台草稿号。工作项（WorkItem）保存交付目标和归属。一次运行可以结束在缺件或等待人工决定，接手时仍按原目标继续。</p>
+<p>Run 固定主要输入、策略发布和模型工具选择，连接 DSH 会话、计划修订、步骤上下文与资源。一个 Run 可以跨越多个 Turn、等待与消息。新证据使计划继续演进，主动改变主要基线则建立后续 Run。</p>
+<h2>工作、运行和计划的关系</h2>
+<pre><code>WorkItem W-17
+  goal_contract / scope / completion_conditions
+  Run R-1
+    primary_inputs / policy_release / execution_selection
+    Session S-8
+      request Q-21 → Turn 1 → question ASK-6
+      request Q-22 → Turn 2
+    ContextManifest C-1 → C-2
+    PlanRevision P-1 → P-2 → P-3
+    resources / assets / assessments / delivery_refs
+  Run R-2
+    supersedes_or_continues R-1
+    new_primary_baseline</code></pre>
+<p>工作项是用户继续讨论的对象，运行说明采用哪组主要条件，计划说明当时决定如何做。后续输入、观察和工具产生的材料通过因果引用加入，保留每个步骤真正读取的上下文。</p>
+<h2>生命周期以完成条件为中心</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>业务阶段</th><th>进入依据</th><th>后续选择</th></tr>
+</thead>
+<tbody>
+<tr><td>待准备</td><td>目标已明确，输入与范围待解析</td><td>研究、补充或形成初始计划。</td></tr>
+<tr><td>就绪 / 排队</td><td>存在可准入步骤和预算</td><td>取得合适worker及资源。</td></tr>
+<tr><td>执行中</td><td>节点正在调用工具或进行决策</td><td>观察后继续、重规划或进入等待。</td></tr>
+<tr><td>等待</td><td>问题、材料、现实资源或外部结果有明确关联</td><td>相关信号唤醒并重新检查条件。</td></tr>
+<tr><td>待审阅</td><td>阶段成果及检查可读</td><td>确认、修订或选择替代路径。</td></tr>
+<tr><td>结算</td><td>完成条件满足或选择延后/结束</td><td>保存结果及后续机会。</td></tr>
+</tbody>
+</table>
+</div>
+<p>取消与失败记录具体原因和资源结算。业务阶段表达用户需要关心的事情，节点和外部操作保留更细状态。阶段通过覆盖其声明的对象，最终发表仍依据独立授权与发布合同。</p>
+<h2>一个运行中的两次变化</h2>
+<p>R-1 采用一份访谈和教程策略，第一次上下文发现演示镜头不足，计划 P-2 提出补拍。运营回答 ASK-6，确认可使用一段已授权片段，Q-22 将回答递交到原 Session，C-2 记录新增材料，P-3 调整镜头步骤。主要目标与策略保持相同，工作继续在 R-1 下推进。</p>
+<p>如果运营决定将活动目标改成另一类受众，或采用新发布的策略，建立 R-2 并固定新基线。系统计算可以继承的资产与检查，保存复用理由。权限撤回、删除和现实资源失效在每次新读取或动作前重新核对，历史快照继续说明过去的执行。</p>
+<h2>决定和执行在何处提交</h2>
+<figure class="diagram journal sequence">
+<div class="figtitle"><span>FIG. 36</span><b>一次计划修订的业务提交</b>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="一次计划修订的业务提交" viewBox="0 0 720 494">
+<title>一次计划修订的业务提交</title>
+<defs>
+    <pattern id="sm-a91cd1996a-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--rule)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="sm-a91cd1996a-arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--sub)"/>
+    </marker>
+    <marker id="sm-a91cd1996a-arrow-cyan" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--azure)"/>
+    </marker>
+    <marker id="sm-a91cd1996a-arrow-open" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polyline points="0 0, 10 3.5, 0 7" fill="none" stroke="var(--sub)" stroke-width="1.5"/>
+    </marker>
+  </defs>
+<rect x="0" y="0" width="720" height="494" rx="4" fill="var(--paper)" opacity="1"/>
+<rect x="0" y="0" width="720" height="494" rx="0" fill="url(#sm-a91cd1996a-grid)" opacity="0.55"/>
+<path d="M94.5 60L94.5 465" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<text x="94.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">Run 决策</text>
+<path d="M271.5 60L271.5 465" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<text x="271.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">事务账本</text>
+<path d="M448.5 60L448.5 465" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<text x="448.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">DSH worker</text>
+<path d="M625.5 60L625.5 465" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<text x="625.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">成果服务</text>
+<path d="M98.5 109H266.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-a91cd1996a-arrow)"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="19.588000000000022" y="75" width="326.82399999999996" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="93" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">01   提交观察、计划差异及基线revision</text>
+<path d="M271.5 172h39v18H271.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-a91cd1996a-arrow)"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="109.648" y="141" width="323.704" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="271.5" y="159" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">02   验证并保存PlanRevision与outbox</text>
+<path d="M275.5 241H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-a91cd1996a-arrow)"/>
+<rect x="267.5" y="234" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="234" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="444.5" y="232" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="232" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="224.98000000000002" y="207" width="270.03999999999996" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="225" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">03   派发准入节点和稳定请求身份</text>
+<path d="M452.5 307H620.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-a91cd1996a-arrow)"/>
+<rect x="444.5" y="300" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="300" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="621.5" y="298" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="298" width="8" height="23" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="394.18" y="273" width="285.64" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="537.0" y="291" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">04   执行并登记实际文件或外部作业</text>
+<path d="M621.5 373H276.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-a91cd1996a-arrow)"/>
+<rect x="621.5" y="366" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="366" width="8" height="15" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="267.5" y="364" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="364" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="321.28" y="339" width="254.44" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="448.5" y="357" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">05   提交资产、检查与节点结算</text>
+<path d="M267.5 439H99.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-a91cd1996a-arrow)"/>
+<rect x="267.5" y="432" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="432" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="90.5" y="430" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="430" width="8" height="23" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="47.98000000000002" y="405" width="270.03999999999996" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="423" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">06   唤醒下一决策，检查目标差距</text>
+</svg>
+<ol class="seq-list">
+<li><strong>Run 决策   →   事务账本</strong>提交观察、计划差异及基线revision</li>
+<li><strong>事务账本  ↻</strong>验证并保存PlanRevision与outbox</li>
+<li><strong>事务账本   →   DSH worker</strong>派发准入节点和稳定请求身份</li>
+<li><strong>DSH worker   →   成果服务</strong>执行并登记实际文件或外部作业</li>
+<li><strong>成果服务   →   事务账本</strong>提交资产、检查与节点结算</li>
+<li><strong>事务账本   →   Run 决策</strong>唤醒下一决策，检查目标差距</li>
+</ol>
+<figcaption>运行在每次新事实后继续判断，已完成结果通过稳定引用参与下一步。</figcaption>
+</figure>
+<h2>依赖和并发保持具体所有权</h2>
+<p>同一工作可以有并行研究或制作节点，每个节点拥有输入、资源和结果。共享原件只读引用，账号专属创意独立登记。汇合条件由计划声明，某个分支等待材料时，其余具备条件的分支可以继续。</p>
+<p>并发修改携带基线修订号，控制服务决定哪些观察可合并，哪些目标变化需要新运行。用户修改某个成稿产生新版本，相关预览和审核按实际依赖重新处理。计划变化保持已有结果的因果历史。</p>
+<h2>恢复与取消完成什么</h2>
+<p>恢复读取工作、Run、计划、DSH事件、资源与外部操作。会话已经结算时补齐业务结果，文件完整时登记或复用，仍在运行的作业恢复观察。跨worker接续先取得会话单写权并验证运行环境，失联外部动作沿原身份核查。</p>
+<p>取消先持久化意图，停止新节点准入，再枚举所属子会话、进程、浏览器和轮询进行清理。结算先完成资源清理或明确转交，再提交终态、释放写租约并唤醒依赖。可用成果保留，后续工作通过新的决定继续采用。</p>
+<h2>工作如何参与系统改进</h2>
+<p>每次结束保存目标是否达成、采用路径、人工修改、资源成本和失败位置。评价层把这些记录转成案例和改进提案，可能调整规划策略、工具选择、资料召回或采集方式。新策略经过发布后供后续 Run 使用，工作项历史因此能够解释方法怎样逐步改变。</p>
+<h2>同一目标可以有不同的结算结果</h2>
+<p>一次机会研究发现素材缺少关键依据，可以交付研究结论与具体采集缺口；一次制作在截止前选择交付平台草稿，后续发表归独立操作；一次分配因重复内容选择延后，工作保留下一评估时间。完成合同和结算类型使这些结果都可以被检查。</p>
+<p>活动汇总读取每项工作的真实目标与结果，分别展示已交付、等待决定、计划延后和已结束。评价也按原目标衡量，持续改进从这些选择中学习何时值得扩大投入。</p>
+<h2>执行租约与账号写屏障</h2>
+<pre><code>AccountWriteBarrier
+  scope: account_id + binding_id + action_class
+  operation_id, reason: reconciliation_required
+  source_generation, revision, created_at
+  allowed: 查询原操作 / 有授权的原操作终止
+  resolution: 平台确证 / 明确人工裁定 / 已记录补偿</code></pre>
+<p>编辑取消了馆讯的存稿任务，服务可以停止后续步骤、释放占用的执行资源。若存稿请求已经发出，工作项还要保留原操作编号，明确显示“执行已停止，平台结果待核实”。</p>
+<p>暂时拦住同一账号可能重复的写入。按原操作查回平台结果，或在授权内记录有依据的人工决定与补偿操作。其他账号的工作照常进行。恢复执行前再核对当前绑定和稿件修订。</p>

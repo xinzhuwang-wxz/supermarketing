@@ -37,6 +37,10 @@ apps/marketing/.venv/bin/python examples/library.py
 - 新增技能时写明触发场景、输入、可操作步骤和交付条件，再运行 `apps/marketing/.venv/bin/python -B tools/skills.py` 刷新目录。
 - 依赖和媒体变更须说明用途、来源、许可和替代方案。提交应用代码时保留原作者声明及各自许可。
 
+## 更新设计与技术文档
+
+在线阅读和离线文件共用[一套章节与插图](handbook/README.md)。在 `handbook/pages/` 修改正文，导航与导语在 `handbook/catalog.json`。从仓库根目录运行 `python3 -B handbook/build.py`，再运行 `python3 -B handbook/build.py --check`。请把章节和生成的 `docs/index.html` 一起提交。界面示例使用虚构资料，替换插图时同步核对图注和操作步骤。
+
 ## 提交说明
 
 说明使用者遇到的问题、修改影响、实际验证和剩余限制。可附合成数据的操作步骤或屏幕截图。请确认你有权按 [Apache License 2.0](LICENSE) 提交自己的原创贡献。保留第三方声明，修改上游文件时显著标注改动，新增第三方材料时一并写明来源与许可。

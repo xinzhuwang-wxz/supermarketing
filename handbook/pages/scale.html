@@ -1,0 +1,189 @@
+<p>账号规模是一项输入维度。登记多少账号、某个时间窗内有多少账号活跃、每秒收到多少变化，以及一项工作需要占用多久的资源，共同决定容量。系统以持久对象与稳定合同组织工作，计算资源则随可执行负载分配。</p>
+<p>SuperMarketing 以单机运行为起点。下文推演同机多个执行进程和多节点两种扩展方案，要求业务身份、计划修订、资产引用和外部动作约定保持一致。部署扩展围绕账本争用、会话恢复、媒体吞吐与人工处理能力进行，使增加的计算能够转化为有用交付。</p>
+<h2>隔离测试和扩容有什么区别</h2>
+<p>测试另一套配置时，分别指定营销服务和 DSH 的端口，隔离运行目录、经营目录、输出目录及浏览器资料。这样可以在另一实例用相同样本测出渲染时间和排队差异。若要让多个执行者共同处理同一批工作，还需实现后文的领取、交接和存储约束。</p>
+<h2>先把容量拆成可测的量</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>变量</th><th>含义</th><th>主要影响</th></tr>
+</thead>
+<tbody>
+<tr><td>N 与 a</td><td>账号目录规模、观察窗口内活跃比例</td><td>目录与索引体量、活跃账号约 N×a。</td></tr>
+<tr><td>S 与 k</td><td>有效信号到达率、每信号精排候选数</td><td>精排工作量约 S×k。</td></tr>
+<tr><td>λᵣ 与 Lᵣ</td><td>资源 r 的任务到达率、平均占用时间</td><td>平均在途需求可用 λᵣ×Lᵣ 估算。</td></tr>
+<tr><td>预算与截止</td><td>token、费用、平台额度、有效窗口</td><td>能准入多少研究与制作。</td></tr>
+<tr><td>人工处理</td><td>审阅时长、可用时段、积压</td><td>最终可交付吞吐与等待。</td></tr>
+</tbody>
+</table>
+</div>
+<p>这些量使用相同时间单位，并分别观察均值与尾部。峰值上传、重试、供应商降级和审核积压需要实际负载场景衡量。目录规模增长可以主要增加索引成本，活跃率或媒体占用增长则可能改变运行瓶颈。</p>
+<h2>避免全量交叉判断</h2>
+<p>输入先按范围、平台、语言、主题和有效期过滤，再用词法、标签、语义及历史多路召回，合并后精排有限候选。共享素材理解只对确定版本计算一次，账号视角评价使用相关片段和规则。组合分配再考虑多样性、频率、成本和审核容量。</p>
+<p>候选数 k 由信号难度、预算与截止动态选择。召回质量按账号类型、素材类别和新旧对象分组检查，保留人工扩大范围与受控探索。统计漏召回、长期未获分配和重复内容，帮助系统在效率与覆盖之间调整。</p>
+<h2>高压时怎样改变工作方式</h2>
+<figure class="diagram journal scale">
+<div class="figtitle"><span>FIG. 53</span><b>负载变化下的准入循环</b>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 930 350" style="min-width:720px" role="img" aria-label="负载变化下的准入循环">
+<title>负载变化下的准入循环</title>
+<defs>
+<marker id="loop-47bd669ea6" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+<path d="M0,0 L6,3 L0,6" fill="#d2b36d"/>
+</marker>
+</defs>
+<rect width="930" height="350" rx="7" fill="var(--paper)"/>
+<path d="M280 78H324" fill="none" stroke="#d2b36d" marker-end="url(#loop-47bd669ea6)"/>
+<path d="M590 78H634" fill="none" stroke="#d2b36d" marker-end="url(#loop-47bd669ea6)"/>
+<path d="M770 121V199" fill="none" stroke="#d2b36d" marker-end="url(#loop-47bd669ea6)"/>
+<path d="M640 248H596" fill="none" stroke="#d2b36d" marker-end="url(#loop-47bd669ea6)"/>
+<path d="M330 248H286" fill="none" stroke="#d2b36d" marker-end="url(#loop-47bd669ea6)"/>
+<path d="M150 205V127" fill="none" stroke="#d2b36d" marker-end="url(#loop-47bd669ea6)"/>
+<rect x="20" y="35" width="260" height="86" rx="6" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="150" y="69" text-anchor="middle" font-size="16" fill="var(--ink)" font-family="system-ui,sans-serif">1. 观察压力</text>
+<text x="150" y="96" text-anchor="middle" font-size="12" fill="var(--sub)" font-family="system-ui,sans-serif">队列 · 费用 · 截止 · 审核</text>
+<rect x="330" y="35" width="260" height="86" rx="6" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="460" y="69" text-anchor="middle" font-size="16" fill="var(--ink)" font-family="system-ui,sans-serif">2. 整理输入</text>
+<text x="460" y="96" text-anchor="middle" font-size="12" fill="var(--sub)" font-family="system-ui,sans-serif">批次封口 · 主题合并 · 去重</text>
+<rect x="640" y="35" width="260" height="86" rx="6" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="770" y="69" text-anchor="middle" font-size="16" fill="var(--ink)" font-family="system-ui,sans-serif">3. 调整决策预算</text>
+<text x="770" y="96" text-anchor="middle" font-size="12" fill="var(--sub)" font-family="system-ui,sans-serif">候选k · 研究深度 · 探索份额</text>
+<rect x="640" y="205" width="260" height="86" rx="6" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="770" y="239" text-anchor="middle" font-size="16" fill="var(--ink)" font-family="system-ui,sans-serif">4. 组合与准入</text>
+<text x="770" y="266" text-anchor="middle" font-size="12" fill="var(--sub)" font-family="system-ui,sans-serif">资源预约 · 账号顺序 · 时效</text>
+<rect x="330" y="205" width="260" height="86" rx="6" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="460" y="239" text-anchor="middle" font-size="16" fill="var(--ink)" font-family="system-ui,sans-serif">5. 拉取执行</text>
+<text x="460" y="266" text-anchor="middle" font-size="12" fill="var(--sub)" font-family="system-ui,sans-serif">可用worker领取合适节点</text>
+<rect x="20" y="205" width="260" height="86" rx="6" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="150" y="239" text-anchor="middle" font-size="16" fill="var(--ink)" font-family="system-ui,sans-serif">6. 评价负载结果</text>
+<text x="150" y="266" text-anchor="middle" font-size="12" fill="var(--sub)" font-family="system-ui,sans-serif">有效交付 · 饥饿 · 过期 · 成本</text>
+</svg>
+<figcaption>压力改变处理策略与准入数量，业务对象和结果合同保持稳定。</figcaption>
+</figure>
+<p>接近截止的热点可以选择更轻的表达、提前交付研究或结束本次机会。重复主题可以合并研究，低时效观察延后，关键回执与权限撤回保持及时处理。低负载时允许增加研究和探索，但仍受目标与预算约束。</p>
+<h2>公平、顺序与分区</h2>
+<p>队列按品牌或项目 scope、资源类别和账号顺序键组织。加权份额表达目标优先级，等待老化让普通任务获得进展，近截止任务使用有限的保留容量。热点账号和全局供应商额度单独限制，防止某个分区持续占用共享资源。</p>
+<p>同一平台账号的写动作按明确顺序键串行，独立制作与只读研究可跨worker并行。分区迁移先停止旧领取，处理活动租约与未结算外部动作，再交给新持有者。每次重新领取递增 generation，业务写入核对当前代次。</p>
+<h2>单机部署与两种扩展方案</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>形态</th><th>共享状态</th><th>执行方式</th></tr>
+</thead>
+<tbody>
+<tr><td>单机</td><td>本机SQLite账本、本地对象文件与DSH持久会话</td><td>业务写入者管理短事务，多个资源类别按容量调度。</td></tr>
+<tr><td>多worker同宿主</td><td>同一业务账本与对象目录，明确会话归属</td><td>worker按能力拉取节点，账号写租约统一。</td></tr>
+<tr><td>多节点</td><td>共享PostgreSQL事务账本、对象存储、可访问的会话持久层</td><td>多个DSH worker独立执行，由会话单写租约与能力目录路由。</td></tr>
+</tbody>
+</table>
+</div>
+<p>SQLite 的数据库与 WAL 保持在同一宿主的受支持存储范围；跨主机扩展使用共享事务数据库。索引、缓存或消息中间件服务检索与派发，权威状态继续保存在业务账本、对象层和原生会话中。</p>
+<h2>跨节点接续一份会话</h2>
+<figure class="diagram journal sequence">
+<div class="figtitle"><span>FIG. 54</span><b>会话从worker A转交到worker B</b>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="会话从worker A转交到worker B" viewBox="0 0 720 560">
+<title>会话从worker A转交到worker B</title>
+<defs>
+    <pattern id="sm-92c327f7b2-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--rule)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="sm-92c327f7b2-arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--sub)"/>
+    </marker>
+    <marker id="sm-92c327f7b2-arrow-cyan" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--azure)"/>
+    </marker>
+    <marker id="sm-92c327f7b2-arrow-open" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polyline points="0 0, 10 3.5, 0 7" fill="none" stroke="var(--sub)" stroke-width="1.5"/>
+    </marker>
+  </defs>
+<rect x="0" y="0" width="720" height="560" rx="4" fill="var(--paper)" opacity="1"/>
+<rect x="0" y="0" width="720" height="560" rx="0" fill="url(#sm-92c327f7b2-grid)" opacity="0.55"/>
+<path d="M94.5 60L94.5 531" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<text x="94.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">业务控制</text>
+<path d="M271.5 60L271.5 531" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<text x="271.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">worker A</text>
+<path d="M448.5 60L448.5 531" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<text x="448.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">持久会话 / 对象</text>
+<path d="M625.5 60L625.5 531" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<text x="625.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">worker B</text>
+<path d="M98.5 109H266.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-92c327f7b2-arrow)"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="32.380000000000024" y="75" width="301.23999999999995" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="93" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">01   停止新领取并要求结算或确认失联</text>
+<path d="M98.5 175H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-92c327f7b2-arrow)"/>
+<rect x="90.5" y="168" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="168" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="444.5" y="166" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="166" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="128.68" y="141" width="285.64" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="271.5" y="159" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">02   核查会话游标、资源与外部操作</text>
+<path d="M94.5 238h39v18H94.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-92c327f7b2-arrow)"/>
+<rect x="90.5" y="234" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="234" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="14.000000000000014" y="207" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="133.42000000000002" y="225" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">03   取得更高代次的单写租约</text>
+<path d="M98.5 307H620.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-92c327f7b2-arrow)"/>
+<rect x="90.5" y="300" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="300" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="621.5" y="298" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="298" width="8" height="23" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="209.38000000000002" y="273" width="301.23999999999995" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="291" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">04   提供兼容运行组合与解析后的资产</text>
+<path d="M621.5 373H453.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-92c327f7b2-arrow)"/>
+<rect x="621.5" y="366" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="366" width="8" height="15" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="444.5" y="364" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="364" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="409.78" y="339" width="254.44" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="537.0" y="357" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">05   读取持久事件并建立新观察</text>
+<path d="M621.5 439H99.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-92c327f7b2-arrow)"/>
+<rect x="621.5" y="432" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="432" width="8" height="15" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="90.5" y="430" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="430" width="8" height="23" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="240.57999999999998" y="405" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="423" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">06   报告恢复基线与未决资源</text>
+<path d="M98.5 505H620.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-92c327f7b2-arrow)"/>
+<rect x="90.5" y="498" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="498" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="621.5" y="496" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="496" width="8" height="23" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="279.58" y="471" width="160.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="489" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">07   准入后续节点</text>
+</svg>
+<ol class="seq-list">
+<li><strong>业务控制   →   worker A</strong>停止新领取并要求结算或确认失联</li>
+<li><strong>业务控制   →   持久会话 / 对象</strong>核查会话游标、资源与外部操作</li>
+<li><strong>业务控制  ↻</strong>取得更高代次的单写租约</li>
+<li><strong>业务控制   →   worker B</strong>提供兼容运行组合与解析后的资产</li>
+<li><strong>worker B   →   持久会话 / 对象</strong>读取持久事件并建立新观察</li>
+<li><strong>worker B   →   业务控制</strong>报告恢复基线与未决资源</li>
+<li><strong>业务控制   →   worker B</strong>准入后续节点</li>
+</ol>
+<figcaption>转交同时覆盖写权限、持久事件、环境与外部作业；会话身份是关联的一部分。</figcaption>
+</figure>
+<p>恢复需要可访问且一致的 DSH 事件、兼容的模型工具配置、可解析的目录与资产以及独占写权。绑定原节点的浏览器、临时文件与硬件按资源合同重建或核查。条件齐备时续接原会话；需要从业务快照重新建立执行语境时，保存新旧会话关系和采用的检查点。</p>
+<h2>失联和外部副作用</h2>
+<p>worker 的租约到期后可能仍有运行中的请求。旧代次的业务状态提交进入核查，外部作业和平台提交沿原 operation_id 查询。结果未知时，账号写资源保持受控，后继者先确认已有动作，再准入新的提交。资源清理或明确转交完成后，终态与租约释放一起结算。</p>
+<h2>怎样判断扩展是否有效</h2>
+<p>衡量有效交付成本、排队与制作尾延迟、机会过期率、召回覆盖、账号公平性、审核积压和恢复时间。测试可以改变 N、a、S、k 以及媒体组合，模拟突发拍摄、热点并发、供应商降级和失联节点。每组参数都是设计验证条件，业务接口保持规模参数化。</p>
+<p>存储或执行拓扑切换使用版本化schema、受控写入切换、一致性清单与恢复演练。扩展后的效果回到系统评价与改进流程，决定继续增加资源、改进计划方法，还是降低无效工作的产生。</p>
+<h2>用同一组变量推演两种压力</h2>
+<p>作为估算示例，某窗口每小时有三十个有效信号，每个信号精排十二个候选，精排量约为每小时三百六十次。若媒体任务每小时进入六次，平均占用渲染资源十分钟，平均在途占用约为一份资源；实际并发还要结合突发、长尾、重试和截止预留。</p>
+<p>当账号目录增长而活跃率下降，检索索引可能成为主要变化；当拍摄批次突然增多而账号数不变，上传、通用理解和对象存储可能先承压。系统分别观察两者，再选择合并、缓存、增加相应worker或调整计划，资源扩展对应实际瓶颈。</p>
+<h2>迁移与扩容的完成条件</h2>
+<p>新节点加入后先公布能力、配置与持久化条件，使用隔离案例验证文件解析、原生事件、取消和资源清理。账本切换核对所有稳定ID、版本、待递交意图和删除记录；worker转交验证单写、迟到结果与外部核查。</p>
+<p>扩容验收同时检查尾延迟、成本、长尾账号等待和审核积压。吞吐上升却增加无效内容或人工返工时，改进重点回到分配与方法，而非继续扩大活跃执行数。</p>

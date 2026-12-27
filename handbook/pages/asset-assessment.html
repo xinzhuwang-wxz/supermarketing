@@ -1,0 +1,170 @@
+<p>工作坊全景拍得到整间教室，适合放在活动回顾开头。用它解释“怎样在地图上标声音”时，笔尖却小得看不清。两种评价都可以成立。记录用途、片段、账号和评价理由，下一次制作教程时就能优先找近景，同时保留全景供回顾稿使用。</p>
+<p>QualityAssessment 保存维度、证据、方法与有效范围，AccountAssessment 增加账号、目标与窗口。技术量测、事实和使用条件、主题相关性、品牌契合、生产成本与平台表现分别记录。排序策略在具体决策中使用这些维度，评价本身保持可解释。</p>
+<h2>评价由问题定义</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>维度</th><th>依据</th><th>典型作用</th></tr>
+</thead>
+<tbody>
+<tr><td>技术可用性</td><td>解码、清晰度、画幅、时长、音量与字幕测量。</td><td>进入制作、修复或隔离。</td></tr>
+<tr><td>事实与使用条件</td><td>主体目录事实、素材适用范围、来源、权利与当前用途。</td><td>决定可用范围和需处理条件。</td></tr>
+<tr><td>用途相关性</td><td>目标、题材、动作、场景及片段覆盖。</td><td>判断能否承担某个表达任务。</td></tr>
+<tr><td>账号契合</td><td>账号包、正反案例、语言视觉与声音偏好。</td><td>选择单图、组图、剪辑和加工方式。</td></tr>
+<tr><td>返工与成本</td><td>实际处理、人工修改、时间及资源消耗。</td><td>比较复用、修复、生成和补拍。</td></tr>
+<tr><td>平台表现</td><td>作品、曝光、指标口径与观察窗口。</td><td>提供内容比较和策略改进证据。</td></tr>
+</tbody>
+</table>
+</div>
+<h2>结构化评价保存条件</h2>
+<pre><code>QualityAssessment / AccountAssessment
+  assessment_id, revision
+  subject: asset_version | media_segment | creative_version
+  purpose, account_id?, account_package?
+  goal_ref, observation_window?, policy_version
+  dimensions[]:
+    definition, value_or_state, confidence
+    evidence_refs, evaluator, method_version
+  missing_conditions[], validity, supersedes?
+  recommended_action, estimated_cost</code></pre>
+<p>某个维度可以返回数值、等级、待信息或不适用。评价附带方法版本与证据，明确计算了什么。商品相关评价同时引用主体与变体事实版本，以及实际 AssetLink 范围；颜色、结构或细节被编辑后，先核对画面和目录事实的一致性，再评价风格或传播用途。账号相关判断引用当时的账号包，素材通用技术质量可共享，跨账号使用时再计算用途和风格适配。</p>
+<figure class="diagram journal sequence">
+<div class="figtitle"><span>FIG. 48</span><b>评价进入选择、维护与策略改进</b>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="评价进入选择、维护与策略改进" viewBox="0 0 720 626">
+<title>评价进入选择、维护与策略改进</title>
+<defs>
+    <pattern id="sm-010fa0f2b3-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--rule)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="sm-010fa0f2b3-arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--sub)"/>
+    </marker>
+    <marker id="sm-010fa0f2b3-arrow-cyan" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--azure)"/>
+    </marker>
+    <marker id="sm-010fa0f2b3-arrow-open" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polyline points="0 0, 10 3.5, 0 7" fill="none" stroke="var(--sub)" stroke-width="1.5"/>
+    </marker>
+  </defs>
+<rect x="0" y="0" width="720" height="626" rx="4" fill="var(--paper)" opacity="1"/>
+<rect x="0" y="0" width="720" height="626" rx="0" fill="url(#sm-010fa0f2b3-grid)" opacity="0.55"/>
+<path d="M94.5 60L94.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<text x="94.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">资产与作品</text>
+<path d="M271.5 60L271.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<text x="271.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">评价服务</text>
+<path d="M448.5 60L448.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<text x="448.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">决策 / 维护</text>
+<path d="M625.5 60L625.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<text x="625.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">改进服务</text>
+<path d="M98.5 109H266.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-010fa0f2b3-arrow)"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="55.78" y="75" width="254.44" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="93" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">01   实际内容、标注与使用记录</text>
+<path d="M275.5 175H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-010fa0f2b3-arrow)"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="444.5" y="166" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="166" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="248.38" y="141" width="223.24" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="159" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">02   分维度结果及用途条件</text>
+<path d="M444.5 241H99.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-010fa0f2b3-arrow)"/>
+<rect x="444.5" y="234" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="234" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="90.5" y="232" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="232" width="8" height="23" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="152.07999999999998" y="207" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="271.5" y="225" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">03   选择、修复、隔离或补拍</text>
+<path d="M98.5 307H266.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-010fa0f2b3-arrow)"/>
+<rect x="90.5" y="300" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="300" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="267.5" y="298" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="298" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="63.58" y="273" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="291" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">04   返回产物、返工与新观测</text>
+<path d="M275.5 373H620.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-010fa0f2b3-arrow)"/>
+<rect x="267.5" y="366" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="366" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="621.5" y="364" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="364" width="8" height="23" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="329.08" y="339" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="448.5" y="357" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">05   形成差距、正反例与成本</text>
+<path d="M621.5 439H453.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-010fa0f2b3-arrow)"/>
+<rect x="621.5" y="432" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="432" width="8" height="15" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="444.5" y="430" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="430" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="417.58" y="405" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="537.0" y="423" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">06   发布经过比较的策略变化</text>
+<path d="M444.5 505H276.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-010fa0f2b3-arrow)"/>
+<rect x="444.5" y="498" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="498" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="267.5" y="496" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="496" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="248.38" y="471" width="223.24" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="489" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">07   新策略下重评影响集合</text>
+<path d="M267.5 571H99.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-010fa0f2b3-arrow)"/>
+<rect x="267.5" y="564" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="564" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="90.5" y="562" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="562" width="8" height="23" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="79.17999999999999" y="537" width="207.64000000000001" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="555" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">08   更新有效评价与解释</text>
+</svg>
+<ol class="seq-list">
+<li><strong>资产与作品   →   评价服务</strong>实际内容、标注与使用记录</li>
+<li><strong>评价服务   →   决策 / 维护</strong>分维度结果及用途条件</li>
+<li><strong>决策 / 维护   →   资产与作品</strong>选择、修复、隔离或补拍</li>
+<li><strong>资产与作品   →   评价服务</strong>返回产物、返工与新观测</li>
+<li><strong>评价服务   →   改进服务</strong>形成差距、正反例与成本</li>
+<li><strong>改进服务   →   决策 / 维护</strong>发布经过比较的策略变化</li>
+<li><strong>决策 / 维护   →   评价服务</strong>新策略下重评影响集合</li>
+<li><strong>评价服务   →   资产与作品</strong>更新有效评价与解释</li>
+</ol>
+<figcaption>评价服务同时支持具体内容选择与长期质量管理。改动针对有依据的维度，保留原结果和比较样本。</figcaption>
+</figure>
+<h2>多维结果怎样进入选择</h2>
+<p>机会分配先应用当前使用资格和必要质量条件，再比较用途相关性、账号契合、成本与时效。权重与决策阈值属于版本化策略，可以按任务类型不同。系统保留各维度原值和采用理由，运营能看出某段画面为何入选或被替换。</p>
+<p>多个候选还要作为组合比较：同一账号的题材频次、跨账号内容多样性、素材重复、活动目标和人工审核能力共同影响 Allocation。一个候选单独得分较高，组合中也可能因重复或资源冲突而延后。</p>
+<h2>表现如何关联到原素材</h2>
+<p>观测首先绑定实际发表的 CreativeVersion。谱系再指出作品用了哪些原素材、哪些时间段和加工方式。贡献分析保存多对多关系，可以研究某类镜头在什么题材与账号中经常取得较好结果，同时记录曝光、发布时间、标题、配音和其他组成。</p>
+<p>“作品播放高”是一项作品观测，“某镜头帮助理解”需要更具体的比较或反馈。系统把关联观察、人工意见与实验结论分别保存，既能利用真实表现，也能保留其他可能解释。</p>
+<h2>优秀与失败都成为可用案例</h2>
+<p>优秀案例记录目标、素材组合、实际方法和结果，失败案例记录未满足条件、错误位置、返工与恢复。它们继续引用原资产和作品，按用途被召回。运营可以给反例加注释，例如“这个封面好看，但看不清操作对象”，帮助后续判断具体差异。</p>
+<p>冷启动素材和新账号缺少历史表现时，依技术质量、内容覆盖、账号规则与有限探索判断。探索额度由策略配置，样本记录其被选择原因。评价监测关注长尾覆盖，防止历史高流量结果持续排挤新题材。</p>
+<h2>自净化是一组有梯度的动作</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>动作</th><th>作用</th><th>保留的记录</th></tr>
+</thead>
+<tbody>
+<tr><td>质量标记</td><td>指出损坏、模糊、缺条件、过时或低适配。</td><td>具体维度、范围、证据与时点。</td></tr>
+<tr><td>降权</td><td>在某类查询或用途下减少优先级。</td><td>排序策略和适用范围。</td></tr>
+<tr><td>隔离</td><td>将问题内容移出通常取用集合。</td><td>原件、原因与修复入口。</td></tr>
+<tr><td>重新评价</td><td>新材料、纠正或方法变化后重算。</td><td>旧评价、新结果和替代关系。</td></tr>
+<tr><td>确认删除</td><td>按确定范围处理内容与派生物。</td><td>删除决定、tombstone 与执行结果。</td></tr>
+</tbody>
+</table>
+</div>
+<p>低播放结果进入带条件的表现评价。清理优先处理失效文件、无引用临时产物、确定重复对象和明确删除要求；有解释价值的失败作品保留为反例。降权与隔离都有重新检查和恢复的入口。</p>
+<h2>评价怎样更新而不混淆历史</h2>
+<p>人工纠正标注、修改账号规则、取得新观测或升级评价方法时，依赖查询列出受影响 Assessment。重评生成新 revision，排序视图更新有效引用，进行中的决策保存自己实际采用的评价版本。撤回权限或删除内容在新动作前即时检查。</p>
+<p>多个评价任务并发时，提交携带基线与方法版本，重复输入可复用结果，冲突保持独立比较。失败评测保留输入和已完成维度，后续继续取得缺失证据。评价标准自身单独版本化，避免候选策略通过改变量尺获得表面提升。</p>
+<h2>同一素材的两次决定</h2>
+<p>某片段画面清楚、动作完整，但环境噪声较高。教程卡片只取关键帧，技术评价满足图像用途、制作成本低，因此优先入选；口播视频需要原声，评价把降噪与重录成本列入比较，计划可能选择其他片段或补拍。</p>
+<p>两次 AccountAssessment 分别引用用途、账号规则和处理方法。未来工具升级使降噪成本下降时，只重评受影响的声音用途，图像案例继续有效。评价变化可以改善排序和计划，也留下能够解释过去选择的原记录。</p>
+<h2>从评价差距提出改进</h2>
+<p>系统可以据反复出现的差距提出具体改动：重新分段以找到动作起点，增加产品近景拍摄，改用另一种图片处理方法，调整上下文中的正反例，或改变某类账号的素材组合。提议明确目标、范围、支持样本、预期收益和成本。</p>
+<p>候选改动经离线比较、有限试用和监测后发布，低影响可逆动作按已启用策略自动推进，重要范围改变经过对应决定。质量、返工、业务结果与资源成本共同评价，使资产质量管理成为整个持续改进系统的一部分。</p>

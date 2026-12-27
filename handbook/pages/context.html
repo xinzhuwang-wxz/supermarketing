@@ -1,0 +1,157 @@
+<p>同一条馆讯在不同步骤里需要的材料并不相同。选题时先看服务对象和活动日期，写稿时取公告原文与账号语气，审校时读成稿、方位图和出处。排查“为什么第二段写错楼层”时，打开当时那一步的上下文清单，核对它读到哪一版公告。</p>
+<p>Run 固定主目标、主要输入和策略发布基线，可以跨多轮执行与等待。每个决策步骤保存自己的 ContextManifest；工具找到新材料、生成新资产或收到问题回答后，可以追加新的 Manifest 及因果关系。主动切换主要输入或策略基线时建立新的 Run。</p>
+<h2>上下文构造从工作范围开始</h2>
+<p>构造器读取 account_id、工作目标、主体引用、CatalogVersion、PolicyRelease、PlanRevision 和当前步骤的完成条件，解析项目与品牌共享范围。商品取材先解析款式或变体适用条件，商家 SKU 通过来源映射取得内部身份，随后查询相关资产。显式输入和确认事实先取得，随后在有效范围内进行多路检索。权限、删除和使用条件在每次新读取及外部动作前重新检查。</p>
+<p>结构化过滤限定主体与变体范围、媒体类型、时间、任务角色、已确认使用条件和质量状态；关键词与标签取得精确候选；文本及多模态 embedding 召回语义相近内容；关系查询补充派生作品、相关经历和实际观测。候选合并后依据当前用途评价与证据质量排序。</p>
+<figure class="diagram journal sequence">
+<div class="figtitle"><span>FIG. 28</span><b>阶段化上下文与计划修订</b>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="阶段化上下文与计划修订" viewBox="0 0 720 626">
+<title>阶段化上下文与计划修订</title>
+<defs>
+    <pattern id="sm-751449039a-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--rule)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="sm-751449039a-arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--sub)"/>
+    </marker>
+    <marker id="sm-751449039a-arrow-cyan" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--azure)"/>
+    </marker>
+    <marker id="sm-751449039a-arrow-open" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polyline points="0 0, 10 3.5, 0 7" fill="none" stroke="var(--sub)" stroke-width="1.5"/>
+    </marker>
+  </defs>
+<rect x="0" y="0" width="720" height="626" rx="4" fill="var(--paper)" opacity="1"/>
+<rect x="0" y="0" width="720" height="626" rx="0" fill="url(#sm-751449039a-grid)" opacity="0.55"/>
+<path d="M94.5 60L94.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<text x="94.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">执行步骤</text>
+<path d="M271.5 60L271.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<text x="271.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">上下文服务</text>
+<path d="M448.5 60L448.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<text x="448.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">知识与资产</text>
+<path d="M625.5 60L625.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<text x="625.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">计划控制</text>
+<path d="M98.5 109H266.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-751449039a-arrow)"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="55.78" y="75" width="254.44" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="93" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">01   当前目标、阶段与所需条件</text>
+<path d="M275.5 175H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-751449039a-arrow)"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="444.5" y="166" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="166" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="256.18" y="141" width="207.64000000000001" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="159" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">02   限定范围并多路召回</text>
+<path d="M444.5 241H276.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-751449039a-arrow)"/>
+<rect x="444.5" y="234" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="234" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="267.5" y="232" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="232" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="240.57999999999998" y="207" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="225" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">03   原件、标注、记忆与评价</text>
+<path d="M267.5 307H99.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-751449039a-arrow)"/>
+<rect x="267.5" y="300" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="300" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="90.5" y="298" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="298" width="8" height="23" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="49.54000000000002" y="273" width="266.91999999999996" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="291" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">04   保存 Manifest 后交付输入</text>
+<path d="M98.5 373H620.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-751449039a-arrow)"/>
+<rect x="90.5" y="366" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="366" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="621.5" y="364" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="364" width="8" height="23" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="248.38" y="339" width="223.24" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="357" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">05   发现新证据或材料缺口</text>
+<path d="M621.5 439H276.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-751449039a-arrow)"/>
+<rect x="621.5" y="432" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="432" width="8" height="15" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="267.5" y="430" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="430" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="329.08" y="405" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="448.5" y="423" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">06   接纳修订并请求新上下文</text>
+<path d="M275.5 505H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-751449039a-arrow)"/>
+<rect x="267.5" y="498" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="498" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="444.5" y="496" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="496" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="263.98" y="471" width="192.04" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="489" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">07   定向读取新增材料</text>
+<path d="M267.5 571H99.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-751449039a-arrow)"/>
+<rect x="267.5" y="564" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="564" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="90.5" y="562" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="562" width="8" height="23" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="49.54000000000002" y="537" width="266.91999999999996" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="555" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">08   追加 Manifest 与因果记录</text>
+</svg>
+<ol class="seq-list">
+<li><strong>执行步骤   →   上下文服务</strong>当前目标、阶段与所需条件</li>
+<li><strong>上下文服务   →   知识与资产</strong>限定范围并多路召回</li>
+<li><strong>知识与资产   →   上下文服务</strong>原件、标注、记忆与评价</li>
+<li><strong>上下文服务   →   执行步骤</strong>保存 Manifest 后交付输入</li>
+<li><strong>执行步骤   →   计划控制</strong>发现新证据或材料缺口</li>
+<li><strong>计划控制   →   上下文服务</strong>接纳修订并请求新上下文</li>
+<li><strong>上下文服务   →   知识与资产</strong>定向读取新增材料</li>
+<li><strong>上下文服务   →   执行步骤</strong>追加 Manifest 与因果记录</li>
+</ol>
+<figcaption>动态性发生在可观察的决策步骤。每次实际使用的材料与表示形成快照，计划变化仍有明确输入依据。</figcaption>
+</figure>
+<h2>各阶段读取不同材料</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>阶段</th><th>主要输入</th><th>典型输出</th></tr>
+</thead>
+<tbody>
+<tr><td>机会与分配</td><td>账号摘要、经营目标、时效、材料描述与预算。</td><td>候选理由、组合选择和缺口。</td></tr>
+<tr><td>策划</td><td>相关原件、确认事实、正反案例、现实资源。</td><td>内容角度、步骤与制作条件。</td></tr>
+<tr><td>制作</td><td>具体片段、模板、声音、图像区域和方法参数。</td><td>产物版本及质量量测。</td></tr>
+<tr><td>审核</td><td>实际组合、账号规则、阶段结果和使用条件。</td><td>定位意见、决定与覆盖范围。</td></tr>
+<tr><td>评价与改进</td><td>作品、返工、成本、观测、比较案例与评价标准。</td><td>用途评价、经验和策略改动提议。</td></tr>
+</tbody>
+</table>
+</div>
+<h2>Manifest 保存的是实际选择</h2>
+<pre><code>ContextManifest
+  context_id, run_id, step_id, revision
+  plan_revision, policy_release, account_package
+  purpose, query_scope, access_check_at
+  subject_refs[], catalog_version, commercial_observation_refs[]
+  explicit_refs[], retrieved_refs[]
+  representations[]: original | frame | transcript | annotation
+  memory_refs[], assessment_refs[]
+  retrieval_versions, ranking_policy
+  included_ranges, omitted_candidates_and_reasons
+  caused_by: signal | tool_result | answer | plan_change</code></pre>
+<p>资产引用定位到具体版本和片段，记忆引用说明采用的命题与有效范围，评价引用说明为何选择某段材料。清单同时保存召回策略与略去原因，使工程能检查检索，运营能查看模型实际读到了什么。</p>
+<h2>预算分配遵循工作目的</h2>
+<p>先保留目标、关键事实、明确限制和完成条件，再分配原始证据、案例与历史。重复描述按资产及命题身份合并，多个案例保留有意义的差异。需要判断动作连续性时读取视频片段，需要确认图中文字时读取原图区域，文字摘要帮助找到位置。</p>
+<p>当必需材料过多，计划可拆成研究、结构与制作等步骤，先产生可检查中间结论，再定向回读原件。上下文服务报告预算与覆盖，控制服务根据时效和费用接纳继续研究、降级表达、等待材料或结束工作。</p>
+<h2>检索结果如何影响下一步</h2>
+<p>一个教程任务先召回了产品近景，却缺少操作完成状态。上下文包含现有片段、标注和用途评价，Agent 可以提议检索其他批次、采用静态步骤图、生成补充示意，或提出补拍。控制服务检查资源和目标后形成新的 PlanRevision。</p>
+<p>补拍回传作为原任务等待条件的满足，可以在同一 Run 追加材料与 Manifest；如果运营改为另一款产品或切换账号策略，则建立新 Run。系统保留两者的因果关系，让“补充证据”和“改变任务基线”具有清楚语义。</p>
+<h2>索引与事实各有权威</h2>
+<p>Embedding 是由确定资产表示和方法版本生成的检索结构。最终取用前，构造器再次读取账本中的有效标注、记忆和权限状态。索引晚到、旧副本或召回缓存都经过这一核对，实际注入清单记录最终采用版本。</p>
+<p>中文短词、产品型号和稳定实体 ID 可以走精确查询，主题与视觉相似性走语义召回；各路相似度通过融合排序处理。检索策略按查询类型评测漏召回、错范围与下游质量，候选数量受预算控制，也保留人工指定和扩大召回入口。</p>
+<h2>恢复与撤回后的读取</h2>
+<p>恢复任务读取 Run、计划和最后一个有效 Manifest，核对已有产物与未完成条件。新的模型调用可以沿原基线重建上下文，同时应用当前权限和删除记录。不可继续读取的材料显示具体状态，计划选择替换、补充或停止对应步骤。</p>
+<p>规则撤回和资产删除传播到摘要、词法与语义索引及缓存。索引重建和备份恢复先应用 tombstone，再开放查询。历史快照解释过去的选择，后续读取使用当前可用集合。</p>
+<h2>会话里的旧材料也受有效范围约束</h2>
+<p>准入检查既覆盖新检索，也覆盖下一次请求准备重放的历史材料与压缩摘要。撤回或删除的依据进入上下文失效清单，组装器重建相关摘要，只使用当前允许的事实。</p>
+<p>原生会话无法按有效范围恢复时，控制服务保存原业务关系，在新的执行语境中重建允许的上下文；必要输入缺失则进入等待。处理范围与提供方回执详见<a href="#/control-invariants">控制不变量</a>，避免仅清理向量索引而继续重用旧会话副本。</p>
+<h2>将上下文选择纳入改进</h2>
+<p>评价分别检查候选是否召回、关键证据是否注入、模型是否正确使用，以及人工返工和费用。一次输出失误可以定位到范围、标注、召回、排序或读取阶段。改进候选可以调整分段方法、表示、预算和查询策略。</p>
+<p>这些变更使用版本化样例与保留集比较，再按策略等级有限试用。监测同时关注账号覆盖、长尾素材和冷启动任务，帮助系统积累更有效的取用方法。</p>

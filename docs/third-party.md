@@ -10,6 +10,7 @@ SuperMarketing 原创贡献按 [Apache License 2.0](../LICENSE) 提供，可用�
 | [Easel](https://github.com/ZJU-REAL/Easel/tree/9eaec64a35858405dedacf8ab2627b53fe65b467) | 营销应用、界面、通用技能和脚本的基础实现 | [Apache 2.0](../apps/marketing/LICENSE) 与[变更说明](../apps/marketing/NOTICE) |
 | [xiaohongshu-mcp](https://github.com/xpzouying/xiaohongshu-mcp) | Easel 沿用的部分小红书工作流程与选择器 | [许可原文](../apps/marketing/skills/shared/LICENSE-xiaohongshu-mcp.txt)与[来源说明](../apps/marketing/skills/shared/NOTICE.md) |
 | [Simple Icons](https://github.com/simple-icons/simple-icons/tree/16.16.0) | 部分平台识别图标 | 集合采用 CC0，各品牌商标归原权利人。[标识使用说明](https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md) |
+| [SVG Diagram Drawer](https://github.com/AkatQuas/svg-diagram-drawer-skill/tree/6b4df063ab5ab6f171ec038ae0bacbfc418ac77a/examples) | 设计与技术文档的架构图、流程图及时序图使用了改编的 SVG 模板 | [文档模板](../handbook/shell.html)及生成的文档保留 AkatQuas 的 MIT 许可原文。 |
 
 ## 依赖与再分发
 

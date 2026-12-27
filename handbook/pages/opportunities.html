@@ -1,0 +1,159 @@
+<p>声音地图工作坊可以做报名通知、亲子玩法和现场短片。报名通知有明确时限，亲子玩法缺一张步骤图，短片还要确认现场录音的使用范围。三件事都适合做，但今天只有两个审核名额。候选机会要把所需材料、时效和审核工作量放在一起比较。</p>
+<p>OpportunityBundle 是这个过程的工作材料。它可以围绕一个活动目标聚合多条信号，也可以把一批拍摄素材拆成几种机会。账号选择发生在机会与长期账号定位相遇的时候，最终结果考虑整组工作，而非逐条孤立决定。</p>
+<h2>机会的结构</h2>
+<pre><code>OpportunityBundle
+  opportunity_id / revision / scope
+  goals / valid_window / urgency
+  signal_refs[] / asset_segment_refs[] / evidence_refs[]
+  angles[] / intended_audience / expected_value
+  material_gaps / uncertainty / alternative_actions
+  construction_policy_release
+
+Allocation
+  opportunity_revisions / selected_accounts
+  work_options / budget / capacity_window
+  diversity_and_frequency_constraints / reasons</code></pre>
+<p>角度描述读者能获得什么，缺口说明还需哪些材料或判断，alternative_actions 保留研究、复用、补拍、延后或跳过等可能路径。机会构造可以先完成低成本整理，再为值得深入的部分发起研究，新的证据形成机会修订。</p>
+<h2>从信号到一组可分配方案</h2>
+<figure class="diagram journal sequence">
+<div class="figtitle"><span>FIG. 31</span><b>机会构造和账号组合选择</b>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="机会构造和账号组合选择" viewBox="0 0 720 560">
+<title>机会构造和账号组合选择</title>
+<defs>
+    <pattern id="sm-e59d8acab4-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--rule)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="sm-e59d8acab4-arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--sub)"/>
+    </marker>
+    <marker id="sm-e59d8acab4-arrow-cyan" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--azure)"/>
+    </marker>
+    <marker id="sm-e59d8acab4-arrow-open" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polyline points="0 0, 10 3.5, 0 7" fill="none" stroke="var(--sub)" stroke-width="1.5"/>
+    </marker>
+  </defs>
+<rect x="0" y="0" width="720" height="560" rx="4" fill="var(--paper)" opacity="1"/>
+<rect x="0" y="0" width="720" height="560" rx="0" fill="url(#sm-e59d8acab4-grid)" opacity="0.55"/>
+<path d="M94.5 60L94.5 531" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<text x="94.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">信号与知识</text>
+<path d="M271.5 60L271.5 531" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<text x="271.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">机会构造</text>
+<path d="M448.5 60L448.5 531" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<text x="448.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">匹配与分配</text>
+<path d="M625.5 60L625.5 531" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<text x="625.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">工作账本</text>
+<path d="M98.5 109H266.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-e59d8acab4-arrow)"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="40.18000000000001" y="75" width="285.64" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="93" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">01   相关事件、片段、目标与有效期</text>
+<path d="M271.5 172h39v18H271.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-e59d8acab4-arrow)"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="128.68" y="141" width="285.64" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="271.5" y="159" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">02   聚合主题，形成角度与材料缺口</text>
+<path d="M275.5 241H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-e59d8acab4-arrow)"/>
+<rect x="267.5" y="234" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="234" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="444.5" y="232" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="232" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="256.18" y="207" width="207.64000000000001" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="225" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">03   按范围召回候选账号</text>
+<path d="M444.5 307H99.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-e59d8acab4-arrow)"/>
+<rect x="444.5" y="300" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="300" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="90.5" y="298" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="298" width="8" height="23" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="152.07999999999998" y="273" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="271.5" y="291" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">04   读取少量关键案例与约束</text>
+<path d="M448.5 370h39v18H448.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-e59d8acab4-arrow)"/>
+<rect x="444.5" y="366" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="366" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="329.08" y="339" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="448.5" y="357" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">05   精排角度并比较组合成本</text>
+<path d="M452.5 439H620.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-e59d8acab4-arrow)"/>
+<rect x="444.5" y="432" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="432" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="621.5" y="430" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="430" width="8" height="23" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="401.98" y="405" width="270.03999999999996" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="537.0" y="423" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">06   保存选择、跳过、延后及理由</text>
+<path d="M621.5 505H276.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-e59d8acab4-arrow)"/>
+<rect x="621.5" y="498" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="498" width="8" height="15" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="267.5" y="496" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="496" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="305.68" y="471" width="285.64" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="448.5" y="489" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">07   工作结果回流，修订未完成机会</text>
+</svg>
+<ol class="seq-list">
+<li><strong>信号与知识   →   机会构造</strong>相关事件、片段、目标与有效期</li>
+<li><strong>机会构造  ↻</strong>聚合主题，形成角度与材料缺口</li>
+<li><strong>机会构造   →   匹配与分配</strong>按范围召回候选账号</li>
+<li><strong>匹配与分配   →   信号与知识</strong>读取少量关键案例与约束</li>
+<li><strong>匹配与分配  ↻</strong>精排角度并比较组合成本</li>
+<li><strong>匹配与分配   →   工作账本</strong>保存选择、跳过、延后及理由</li>
+<li><strong>工作账本   →   机会构造</strong>工作结果回流，修订未完成机会</li>
+</ol>
+<figcaption>机会层组织可以做的事，分配层在当前资源与目标下决定值得做的组合。</figcaption>
+</figure>
+<h2>候选召回先缩小搜索空间</h2>
+<p>登记账号数量与素材数量分别记为 N、M。机会层先按品牌范围、平台能力、语言、启用状态、主题和时间过滤，再通过关键词、标签、语义与历史案例多路召回候选。每路保留来源和原分数，合并身份后交给精排。</p>
+<p>批次素材先完成一次共享技术解析与通用标注。匹配读取相关片段及确定版本，复杂的账号适配判断集中在有限候选对上。候选预算随信号难度、有效期与资源变化，系统同时保留人工指定和扩大召回入口。</p>
+<h2>精排解释适配，分配考虑整体</h2>
+<p>精排比较机会角度、账号受众、品牌规则、可用案例和制作条件，输出用途相关性、材料支持、成本估计与不确定项。模型判断引用具体片段与规则，硬条件由业务服务核对。输出可以是适合、待研究、待材料或跳过，保留证据和候选快照。</p>
+<p>分配层把这些选项放在一起：同账号的近期频率、跨账号表达重复、素材使用范围、活动覆盖、截止时间、制作额度和审核容量共同影响选择。同一访谈可以让品牌号讲设计选择、知识号讲操作方法，其他账号等待新的角度。</p>
+<h2>为什么要保留未选项</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>结果</th><th>保存内容</th><th>何时重新考虑</th></tr>
+</thead>
+<tbody>
+<tr><td>选择</td><td>账号、角度、资源与完成合同</td><td>创建工作项后由动态计划推进。</td></tr>
+<tr><td>延后</td><td>当前约束、下一评估时间与有效期</td><td>资源恢复、时间到达或目标变化。</td></tr>
+<tr><td>待研究</td><td>关键未知与可执行研究问题</td><td>新证据到达。</td></tr>
+<tr><td>待素材</td><td>缺少的内容及可接受替代</td><td>入库、补拍或授权条件更新。</td></tr>
+<tr><td>跳过</td><td>与目标、重复或成本有关的理由</td><td>显式目标变化或新的机会修订。</td></tr>
+</tbody>
+</table>
+</div>
+<p>这些结果让系统能够解释容量取舍，也给后续改进留下样本。小账号、新账号与小众主题的候选覆盖单独观察，避免只围绕历史高流量对象形成循环。探索额度为不确定但有价值的选项留下受控机会。</p>
+<h2>分配的事务边界</h2>
+<p>一次 Allocation 固定机会修订、候选账号包版本和策略发布。确认或自动准入条件满足后，在业务事务中保存选择与相关工作项意图。重复信号找到原机会关联，新修订只对受影响的选项重新判断。正在执行的工作按其输入基线继续，新的组合调整通过明确计划或运行变更生效。</p>
+<p>用户覆盖决定时，原选择与修改理由一并保存。一次活动要求留在活动范围，需要长期采用的偏好再进入改进流程。分配结果既可供工作台集中查看，也可供后续案例评测比较漏选、重复、成本和人工负担。</p>
+<h2>结果怎样改变下一次机会</h2>
+<p>完成作品、用户改稿、平台观测和生产成本回到机会记录。系统比较预期角度与实际采用，检查是召回遗漏、素材理解不足、预算估计偏差，还是作品表达需要调整。改进提案可以修改召回方法、分配权重或提出新的拍摄材料，经过评测与策略发布后影响下一轮。</p>
+<h2>一次组合分配的具体比较</h2>
+<p>下面是一组说明分配方法的估计值。目标是覆盖“产品设计”和“使用方法”两条内容方向，当前审核窗口可容纳约三十分钟。</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>选项</th><th>制作与审阅估计</th><th>目标作用</th></tr>
+</thead>
+<tbody>
+<tr><td>品牌号故事</td><td>制作20分钟，审阅12分钟</td><td>覆盖设计选择。</td></tr>
+<tr><td>知识号教程</td><td>制作35分钟，审阅18分钟</td><td>覆盖使用方法。</td></tr>
+<tr><td>另一账号同角度短帖</td><td>制作10分钟，审阅8分钟</td><td>与品牌号角度较接近。</td></tr>
+</tbody>
+</table>
+</div>
+<p>组合层可以选择前两项覆盖两个目标，将同角度短帖延后；如果演示材料不足，则将教程转换为研究或补拍工作，先交付品牌故事。实际耗时与结果回流后修订估计，下一次分配再依据新的证据进行。</p>
+<h2>机会如何合并和拆分</h2>
+<p>多个信号指向同一事实与时效窗口时，可以合并研究材料并保留各自出处身份。不同受众问题或使用条件形成独立角度，分别保留评价与资源选择。合并记录保存成员及原因，拆分记录保存新机会与父关系，用户可以纠正两者。</p>
+<p>机会的价值随时间与资源变化。新的素材、政策、产品事实或用户目标可以触发重新构造，变更只传播到相关匹配与待执行选项。系统借此保持连续判断，同时让旧结果仍然可解释。</p>
+<h2>精排分数怎样进入决定</h2>
+<p>不同召回渠道的相似度保留各自含义，精排使用共同的任务维度比较适配，并附材料与规则证据。组合分配读取维度、成本和不确定性，解释选择对目标覆盖的贡献。</p>
+<p>评分方法更新时固定候选样本、账号类型与素材类别比较，观察漏选、冷启动覆盖、重复和实际返工。分数变化只有经过完整工作验证，才成为新的选择策略。</p>

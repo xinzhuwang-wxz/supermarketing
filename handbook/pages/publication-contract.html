@@ -1,0 +1,166 @@
+<p>同一批内容可以有多种交付方式。例如，品牌号导出后交给编辑人工发表，知识号向公众号保存草稿。支持在线发表且已获得授权的渠道，才可按具体条件提交。每个动作都要分别核对渠道支持、账号绑定代次和当前权限。各账号的策略确定动作范围，Publication 记录一次具体意图及实际结果。平台适配器处理各自协议，统一操作合同把它们接回作品、工作和反馈。</p>
+<p>发布服务拥有提交快照、尝试、回执与核查状态。创意和审核提供确定交付对象，CapabilityDirectory 说明平台支持的动作与查询，账号绑定解析实际身份，反馈入口接收回调与主动核查结果。通知送达由独立 Delivery 记录。</p>
+<h2>先按当前账号选择交付方式</h2>
+<p>新安装默认采用人工交付。进入「发布中心」核对目标账号和版本，下载已审稿的交接包，检查正文、附件与顺序。由授权人员在平台操作，发表后登记实际链接、时刻和最终内容。人工登记的证据来源保留为人工确认。</p>
+<p>在线提交前看「渠道条件」。公众号存稿成功后保留平台草稿号。在「草稿去向」先看本地记录，再勾选需核实的稿件。平台暂时未找到时保留原回执。若已收到远端成功回执而日历写入失败，只补记本地结果。定稿回复中断时，在原稿使用「查回定稿结果」，避免重复存稿。</p>
+<h2>一个操作的完整身份</h2>
+<pre><code>Publication
+  operation_id, account_id, binding_ref
+  creative_version, subject_refs, catalog_version
+  commercial_observation_refs, review_id, policy_release
+  action: manual | draft | publish
+  schedule_revision?, prepared_at, request_digest
+  platform_options, upload_refs[]
+  provider_request_id?, platform_post_id?, draft_id?, url?
+  execution_state, result_state, confirmation_source
+  receipt_refs[], attempts[], revision</code></pre>
+<p>operation_id 代表业务意图，attempt 记录通信和处理尝试。上传、查询与补写沿原操作关联；新的内容版本、账号或明确发表意图取得新身份。平台提供幂等能力时，适配器将稳定操作 ID 映射到相应参数。</p>
+<h2>提交准备遵循账号策略</h2>
+<p>准备器读取目标账号当前动作策略、有效授权、创意组合、主体事实与素材适用范围、最终批准和排期 revision。自动动作核对允许题材、时段、频次与预算；需要人工处理的条件回到明确工作项。平台字段和文件通过能力目录校验，形成最终交付清单。商品断言按使用字段核对来源、渠道和有效期，自动发表前取得所需的当前资格证据，保存实际检查时点。</p>
+<p>业务事务保存 prepared 状态与 outbox。执行者按账号顺序键取得资源和操作租约，携带租约代次更新状态，进入外部动作前再检查可变绑定和权限。跨账号制作可以并行，目标平台写操作按其账号和资源条件串行化。</p>
+<figure class="diagram journal sequence">
+<div class="figtitle"><span>FIG. 45</span><b>平台提交与两路结果核查</b>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="平台提交与两路结果核查" viewBox="0 0 720 626">
+<title>平台提交与两路结果核查</title>
+<defs>
+    <pattern id="sm-0b646af2b2-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--rule)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="sm-0b646af2b2-arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--sub)"/>
+    </marker>
+    <marker id="sm-0b646af2b2-arrow-cyan" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--azure)"/>
+    </marker>
+    <marker id="sm-0b646af2b2-arrow-open" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polyline points="0 0, 10 3.5, 0 7" fill="none" stroke="var(--sub)" stroke-width="1.5"/>
+    </marker>
+  </defs>
+<rect x="0" y="0" width="720" height="626" rx="4" fill="var(--paper)" opacity="1"/>
+<rect x="0" y="0" width="720" height="626" rx="0" fill="url(#sm-0b646af2b2-grid)" opacity="0.55"/>
+<path d="M94.5 60L94.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<text x="94.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">操作账本</text>
+<path d="M271.5 60L271.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<text x="271.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">平台适配器</text>
+<path d="M448.5 60L448.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<text x="448.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">平台</text>
+<path d="M625.5 60L625.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<text x="625.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">反馈 / 对账</text>
+<path d="M98.5 109H266.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-0b646af2b2-arrow)"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="86.98" y="75" width="192.04" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="93" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">01   已保存的提交意图</text>
+<path d="M275.5 175H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-0b646af2b2-arrow)"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="444.5" y="166" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="166" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="256.18" y="141" width="207.64000000000001" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="159" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">02   上传并提交具体版本</text>
+<path d="M452.5 241H620.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-0b646af2b2-arrow)"/>
+<rect x="444.5" y="234" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="234" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="621.5" y="232" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="232" width="8" height="23" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="433.18" y="207" width="207.64000000000001" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="537.0" y="225" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">03   可用时推送异步结果</text>
+<path d="M621.5 307H99.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-0b646af2b2-arrow)"/>
+<rect x="621.5" y="300" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="300" width="8" height="15" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="90.5" y="298" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="298" width="8" height="23" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="263.98" y="273" width="192.04" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="291" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">04   按原操作归并回执</text>
+<path d="M98.5 373H266.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-0b646af2b2-arrow)"/>
+<rect x="90.5" y="366" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="366" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="267.5" y="364" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="364" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="71.38" y="339" width="223.24" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="357" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">05   结果不完整时安排核查</text>
+<path d="M275.5 439H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-0b646af2b2-arrow)"/>
+<rect x="267.5" y="432" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="432" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="444.5" y="430" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="430" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="248.38" y="405" width="223.24" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="423" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">06   主动查询原任务或作品</text>
+<path d="M444.5 505H276.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-0b646af2b2-arrow)"/>
+<rect x="444.5" y="498" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="498" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="267.5" y="496" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="496" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="256.18" y="471" width="207.64000000000001" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="489" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">07   返回实际状态与身份</text>
+<path d="M267.5 571H99.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-0b646af2b2-arrow)"/>
+<rect x="267.5" y="564" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="564" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="90.5" y="562" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="562" width="8" height="23" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="71.38" y="537" width="223.24" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="555" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">08   确认并补本地回流意图</text>
+</svg>
+<ol class="seq-list">
+<li><strong>操作账本   →   平台适配器</strong>已保存的提交意图</li>
+<li><strong>平台适配器   →   平台</strong>上传并提交具体版本</li>
+<li><strong>平台   →   反馈 / 对账</strong>可用时推送异步结果</li>
+<li><strong>反馈 / 对账   →   操作账本</strong>按原操作归并回执</li>
+<li><strong>操作账本   →   平台适配器</strong>结果不完整时安排核查</li>
+<li><strong>平台适配器   →   平台</strong>主动查询原任务或作品</li>
+<li><strong>平台   →   平台适配器</strong>返回实际状态与身份</li>
+<li><strong>平台适配器   →   操作账本</strong>确认并补本地回流意图</li>
+</ol>
+<figcaption>被动回调缩短获知延迟，主动查询补齐缺失；两条路径归并到同一个操作和作品身份。</figcaption>
+</figure>
+<h2>执行与业务结果分开显示</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>结果</th><th>确定的事实</th><th>后续处理</th></tr>
+</thead>
+<tbody>
+<tr><td>异步受理</td><td>平台接受任务并返回可查询身份。</td><td>继续查询直到实际结果明确。</td></tr>
+<tr><td>平台草稿</td><td>取得草稿标识和保存结果。</td><td>按账号策略继续编辑或安排发表。</td></tr>
+<tr><td>发表确认</td><td>平台返回可辨认作品与明确状态。</td><td>补链接、日志、日历和观测计划。</td></tr>
+<tr><td>人工确认</td><td>运营记录实际发表及链接。</td><td>保存确认方式，按能力补充平台核对。</td></tr>
+<tr><td>结果未知</td><td>已知动作发生阶段，仍缺足够回执。</td><td>沿原操作核查或请求具体人工确认。</td></tr>
+<tr><td>链接待补</td><td>发表结果明确，公开链接继续完善。</td><td>保留作品 ID 并独立补链。</td></tr>
+</tbody>
+</table>
+</div>
+<h2>重试由已发生事实决定</h2>
+<p>准备错误修正后可以继续尚未发送的意图。平台已返回 task_id 时，恢复查询该作业；响应丢失时，操作保存请求摘要和已发送阶段，进入核查。适配器使用平台支持的任务、作品或账号读取能力寻找证据，模糊候选交给进一步核对。</p>
+<p>租约失联后的继任者先检查原执行者、供应商作业和操作状态。外部结果未知期间，账号写资源维持受控状态，后继任务沿原 operation 查询。结算先清理所属活动，再提交可信终态、释放写租约并唤醒依赖。</p>
+<h2>平台成功、本地回写失败怎样恢复</h2>
+<p>取得平台回执后先登记原始结果与规范化状态，再在事务中写入日志、日历及反馈计划的处理意图。中断后可以重复消费这些意图，关联键使用 operation_id 和目标记录身份。作品已经确认时，后续只补本地关联。</p>
+<p>通知通过 Delivery 单独记录渠道、内容摘要与送达结果。通知失败沿原 Delivery 重试，工作台继续显示 Publication 的真实结果。媒体生成、平台发表、指标取得和通知送达因此各自结算。</p>
+<h2>人工路径记录实际变化</h2>
+<p>人工内容包保存目标账号、创意版本和导出文件清单。运营在官方页面完成操作后回填链接、时间与修改说明。如果平台编辑器里又改了正文或素材，回填可以附上最终稿或差异，形成实际发表版本的关联。</p>
+<p>暂时只有链接时，记录人工确认和待补实际内容的状态；平台读取或后续补充可以完善映射。手工修订有历史，纠正误填账号或作品时明确迁移观测关联，保留原确认依据。</p>
+<h2>动作与权限的变化</h2>
+<p>修改排期使旧 occurrence 或 revision 的待执行意图失效，创意更新生成新的审核与快照。解绑和撤回权限影响新的平台动作，已经发出的操作仍保留必要身份用于核查。取消按实际阶段停止上传、轮询或未发出的提交，已发表作品进入明确后续处置。</p>
+<p>每个平台的草稿、查询、取消、回调和统计能力由 CapabilityDirectory 表达，交付流程据此选择路径。能力或接口变化会形成可诊断状态，并可转为账号允许的人工路径。</p>
+<h2>能力变更与多节点交接设计</h2>
+<p>CapabilityDirectory 持有平台适配版本、支持动作、字段、查询与回调能力。某项能力变化时，受影响待执行操作重新准备，已发出操作继续按原身份核查。策略可以选择平台草稿或人工包作为明确替代路径，并记录决定。</p>
+<p>执行节点失联后，恢复者需要可访问业务记录、实际资产、兼容适配配置和账号状态。租约代次隔离状态提交，外部操作使用原身份对账。浏览器、上传作业和残留进程结算后，才释放写资源并交给后续工作。</p>
+<h2>未知结果的持久写屏障</h2>
+<p>计算活动清理完成与平台结果确认分别结算。外部结果未知时，账本保存 AccountWriteBarrier，绑定账号、授权身份、动作类别和原 operation_id。释放执行租约的事务同时保留该屏障，新的相关写动作在准入时检查它。</p>
+<p>核查任务可以查询原操作，并在明确授权下完成原操作终止或补偿。取得平台确证、带证据的人工裁定或已记录补偿后，由当前有效代次的事务解除屏障。人工裁定保存责任、剩余不确定性及允许范围。界面呈现“执行已停止、外部结果待核查”，避免把资源释放当作发表结果。</p>
+<h2>发布器与外部服务的接入合同</h2>
+<p>平台能力优先由产品内的平台发布器和人工交付工具提供，扩展外部发布服务时，也应遵循相同的交付约定。业务层始终保存账号、创意、批准、operation_id、请求摘要和规范化回执；提供方返回其账号映射、作业或作品身份、动作状态及原始证据。</p>
+<p>接入目录逐项声明身份读取、上传、草稿、发表、查询、回调、取消和统计能力。外部服务侧的队列状态进入尝试记录，实际作品结果继续核查。服务重启后沿相同操作和提供方任务身份恢复，变更服务时重新核对账号绑定与能力版本，已有未结算操作仍通过原提供方处理。</p>
+<h2>交付结果如何推动下一轮</h2>
+<p>Publication 为 FeedbackObservation 提供账号、作品和实际创意版本，回流计划按账号目标与观察窗口启动。失败、等待和人工处理也进入评价，使系统能比较交付路径的成本与可靠性。</p>
+<p>改进候选可以调整时机、上传准备、核查频率或账号动作策略。新方法经过评测与授权范围检查后启用，既有作品与回执继续保存真实历史，后续任务采用新的有效版本。</p>

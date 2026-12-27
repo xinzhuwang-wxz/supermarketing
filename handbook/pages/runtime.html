@@ -1,0 +1,152 @@
+<p>持续运营需要能够等待、唤醒、暂停和转交的执行环境。账号与经营目标长期存在，活跃Agent、模型请求、浏览器和渲染进程按实际工作取得资源。SuperMarketing 由本机启动器连接营销应用与 DSH。若扩展到多个 DSH worker，每个执行进程须声明能力与运行组合，才能领取符合条件的步骤。</p>
+<p>环境合同把工作目录、资产访问、会话持久化、资源所有权和恢复条件联系起来。业务账本保存谁有权继续，原生会话保存实际执行，外部操作记录说明哪些动作已经发生。</p>
+<h2>宿主、worker与Run</h2>
+<pre><code>Control plane
+  business ledger / inbox-outbox / policy releases
+  opportunity allocation / admission / queue / leases
+
+DSH worker
+  compatible runtime composition / capability directory
+  single-writer session ownership / event subscription
+  model and tool execution / resource supervision
+
+Run environment
+  context manifests / PlanRevisions / asset resolver
+  workspace / processes / browser leases / provider jobs</code></pre>
+<p>单机可以将这些职责部署在同一机器，多节点使用共享事务账本和对象层。worker只领取能力与资源相符的步骤。独立任务可以在不同节点执行，需要继续同一Session时先完成所有权与环境核查。</p>
+<h2>目录与资产可解析性</h2>
+<p>Run使用稳定资产引用，通过资产解析器取得本地只读文件、受控下载或可访问对象。输出和临时目录按run_id、租约代次、节点和尝试分配，内容完成校验后进入对象层。路径是执行位置，资产身份与版本关系由业务记录维护。</p>
+<p>子会话领取明确工作目录、目标、材料范围和完成合同。共享原件按授权读取，账号专属案例与外部绑定保持各自范围。新调用检查当前权限与删除，历史ContextManifest记录过去实际读取的内容。</p>
+<h2>资源记录与释放责任</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>资源</th><th>所有权记录</th><th>结算动作</th></tr>
+</thead>
+<tbody>
+<tr><td>原生会话活动</td><td>session、worker、代次与事件游标</td><td>停止或结算活动，保留持久事件。</td></tr>
+<tr><td>模型与网络请求</td><td>Run、节点、提供方与取消句柄</td><td>取消或收集实际结果。</td></tr>
+<tr><td>进程与渲染</td><td>进程身份、启动时间、工作目录、后代关系</td><td>等待退出，收集产物，清理后代。</td></tr>
+<tr><td>浏览器</td><td>账号Binding、上下文、写租约和代次</td><td>关闭任务资源或明确转交。</td></tr>
+<tr><td>外部作业</td><td>operation、job_id、状态与查询方式</td><td>查询、取消或保持受控核查。</td></tr>
+<tr><td>临时文件</td><td>步骤引用、摘要与保留期限</td><td>确认无活动引用后回收。</td></tr>
+</tbody>
+</table>
+</div>
+<h2>等待保持工作，释放可释放资源</h2>
+<p>等待用户、拍摄或供应商结果时，Run保存问题、计划和检查点。制作槽、无用连接与临时进程可以释放，外部作业由独立观察任务继续记录。新事件到达后，控制服务重新核对条件，再取得所需资源续作。</p>
+<p>暂停说明工作保留但暂缓准入；取消说明结束这次执行意图。两者都停止不再需要的资源活动，并保存可用成果。日常账号目录和历史作品继续可读，其他独立工作按预算推进。</p>
+<h2>取消的有序收尾</h2>
+<figure class="diagram journal sequence">
+<div class="figtitle"><span>FIG. 42</span><b>取消先控制派发，再清理结算</b>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="取消先控制派发，再清理结算" viewBox="0 0 720 560">
+<title>取消先控制派发，再清理结算</title>
+<defs>
+    <pattern id="sm-297c7250f2-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--rule)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="sm-297c7250f2-arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--sub)"/>
+    </marker>
+    <marker id="sm-297c7250f2-arrow-cyan" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--azure)"/>
+    </marker>
+    <marker id="sm-297c7250f2-arrow-open" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polyline points="0 0, 10 3.5, 0 7" fill="none" stroke="var(--sub)" stroke-width="1.5"/>
+    </marker>
+  </defs>
+<rect x="0" y="0" width="720" height="560" rx="4" fill="var(--paper)" opacity="1"/>
+<rect x="0" y="0" width="720" height="560" rx="0" fill="url(#sm-297c7250f2-grid)" opacity="0.55"/>
+<path d="M94.5 60L94.5 531" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<text x="94.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">业务控制</text>
+<path d="M271.5 60L271.5 531" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<text x="271.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">DSH worker</text>
+<path d="M448.5 60L448.5 531" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<text x="448.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">资源提供方</text>
+<path d="M625.5 60L625.5 531" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<text x="625.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">事务账本</text>
+<path d="M98.5 109H620.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-297c7250f2-arrow)"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="621.5" y="100" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="100" width="8" height="23" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="232.78" y="75" width="254.44" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="93" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">01   保存取消意图并关闭新准入</text>
+<path d="M98.5 175H266.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-297c7250f2-arrow)"/>
+<rect x="90.5" y="168" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="168" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="267.5" y="166" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="166" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="40.18000000000001" y="141" width="285.64" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="159" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">02   枚举并中断根轮次与所属子会话</text>
+<path d="M275.5 241H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-297c7250f2-arrow)"/>
+<rect x="267.5" y="234" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="234" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="444.5" y="232" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="232" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="224.98000000000002" y="207" width="270.03999999999996" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="225" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">03   停止进程、轮询与浏览器动作</text>
+<path d="M444.5 307H276.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-297c7250f2-arrow)"/>
+<rect x="444.5" y="300" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="300" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="267.5" y="298" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="298" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="224.98000000000002" y="273" width="270.03999999999996" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="291" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">04   返回退出、待核查或转交状态</text>
+<path d="M275.5 373H620.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-297c7250f2-arrow)"/>
+<rect x="267.5" y="366" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="366" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="621.5" y="364" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="364" width="8" height="23" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="329.08" y="339" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="448.5" y="357" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">05   提交资源清理与成果记录</text>
+<path d="M625.5 436h-39v18H625.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-297c7250f2-arrow)"/>
+<rect x="621.5" y="432" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="432" width="8" height="15" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="467.16" y="405" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="586.58" y="423" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">06   结算执行、保留核查屏障</text>
+<path d="M621.5 505H99.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-297c7250f2-arrow)"/>
+<rect x="621.5" y="498" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="498" width="8" height="15" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="90.5" y="496" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="496" width="8" height="23" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="232.78" y="471" width="254.44" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="489" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">07   显示取消结果及可继续材料</text>
+</svg>
+<ol class="seq-list">
+<li><strong>业务控制   →   事务账本</strong>保存取消意图并关闭新准入</li>
+<li><strong>业务控制   →   DSH worker</strong>枚举并中断根轮次与所属子会话</li>
+<li><strong>DSH worker   →   资源提供方</strong>停止进程、轮询与浏览器动作</li>
+<li><strong>资源提供方   →   DSH worker</strong>返回退出、待核查或转交状态</li>
+<li><strong>DSH worker   →   事务账本</strong>提交资源清理与成果记录</li>
+<li><strong>事务账本  ↻</strong>结算执行、保留核查屏障</li>
+<li><strong>事务账本   →   业务控制</strong>显示取消结果及可继续材料</li>
+</ol>
+<figcaption>结束状态以资源清理或明确转交为前提，未决外部结果保有原操作身份。</figcaption>
+</figure>
+<h2>worker失联后的恢复</h2>
+<p>恢复器检查租约、DSH持久事件、进程、文件和外部作业。PID同时核对启动身份，避免编号复用造成误操作。旧代次的迟到状态进入核查，正式产物按摘要和操作身份归并。平台结果未知时，账号写资源保持受控直到原操作完成核查。</p>
+<p>接续原Session要求持久事件可访问、运行组合兼容、资产可解析和单写权明确。满足这些条件后，新worker建立基线与观察并继续；环境需要重建时登记缺口，通过业务快照建立明确关联的新执行语境或等待修复。</p>
+<h2>监督循环与资源压力</h2>
+<p>监督任务定期检查孤儿进程、过期租约、持续失败作业、存储空间与队列等待。修复动作按影响范围准入：回收无引用缓存、补建订阅、重试只读取数或提出人工处理。监督自己的操作同样留在业务事件与资源记录中。</p>
+<p>资源观测反馈给机会分配和规划，使系统可以减少无效研究、改变制作路线或安排补拍时机。扩大worker数量之前，先确认共享数据库、对象访问、平台额度和人工审阅能承接新增产出，容量改进由有效工作结果衡量。</p>
+<h2>物理资源与计算资源分别管理</h2>
+<p>拍摄设备、人物、样品和场地通过ResourceItem与Availability表达真实可用窗口；GPU、浏览器和进程属于执行资源。CaptureTask先核对前一类条件，回传后由后一类资源完成解析与验收。两类状态通过工作项关联，历史画面中的对象作为识别证据，当前拍摄条件使用明确确认。</p>
+<h2>执行租约与账号写屏障</h2>
+<pre><code>AccountWriteBarrier
+  scope: account_id + binding_id + action_class
+  operation_id, reason: reconciliation_required
+  source_generation, revision, created_at
+  allowed: 查询原操作 / 有授权的原操作终止
+  resolution: 平台确证 / 明确人工裁定 / 已记录补偿</code></pre>
+<p>工作进程退出后，调度器可以回收计算资源。原进程若发过外部请求，恢复进程还要读取账号的待核记录，接管原操作的查询权。用新的进程编号重新提交同一篇稿，可能造成重复存稿。</p>
+<p>只有取得明确回执，或按授权记录有依据的人工决定、补偿处置后，才恢复受影响的写操作。平台支持幂等标识时沿用原标识。平台缺少这一能力时，由本地记录约束再次提交。参见<a href="#/scheduler">调度与持久递交</a>。</p>

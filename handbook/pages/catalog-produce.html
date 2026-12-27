@@ -1,0 +1,66 @@
+<p>有成文稿就先决定保留哪些事实，有原片就先标出动作出现的秒数。约定要的是分镜、试看片段还是成片，便于按阶段核对。</p>
+<p>撰写与制作（47）。点击技能标识可查阅输入要求和交付条件。全部技能见 <code>docs/skills.md</code>。</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>能力</th><th>技能标识</th><th>输入与产物</th><th>核对方式</th></tr>
+</thead>
+<tbody>
+<tr><td>图片生成</td><td><code>ai-image-gen</code></td><td>文字或参考图 → 可解码的图片。</td><td>成品交付</td></tr>
+<tr><td>原创配乐制作</td><td><code>ai-music</code></td><td>描述与时长 → 音频文件。</td><td>成品交付</td></tr>
+<tr><td>视频片段生成</td><td><code>ai-video-gen</code></td><td>文字或首帧 → 视频成品。</td><td>成品交付</td></tr>
+<tr><td>录音降噪</td><td><code>audio-denoise</code></td><td>原始音轨 → 音频文件。</td><td>成品交付</td></tr>
+<tr><td>音频剪辑与转码</td><td><code>audio-editing</code></td><td>音轨与剪辑要求 → 音频文件。</td><td>成品交付</td></tr>
+<tr><td>音轨混合</td><td><code>audio-mix</code></td><td>旁白、音乐与音效 → 混音文件只含一条音轨。</td><td>成品交付</td></tr>
+<tr><td>音频可视化</td><td><code>audio-visualizer</code></td><td>音轨、封面与标题 → MP4 同时包含画面与原音轨。</td><td>成品交付</td></tr>
+<tr><td>分镜合成短视频</td><td><code>auto-short-video</code></td><td>主题 → 视频成品。</td><td>成品交付</td></tr>
+<tr><td>字幕转写与校时</td><td><code>auto-subtitle</code></td><td>音视频 → 与要求相符的有效字幕或转录文件。</td><td>成品交付</td></tr>
+<tr><td>节拍剪辑</td><td><code>beat-sync-video</code></td><td>音乐、图像或片段 → 视频成品。</td><td>成品交付</td></tr>
+<tr><td>卡片设计系统</td><td><code>card-design</code></td><td>内容层级与账号风格 → 卡片设计或已渲染的实图。</td><td>分阶段交付</td></tr>
+<tr><td>横版引语卡</td><td><code>card-quote</code></td><td>引语或数据 → 逐张检查 16:9 横版金句图或数据卡。</td><td>成品交付</td></tr>
+<tr><td>小红书图文卡片</td><td><code>card-xiaohongshu</code></td><td>确认文案与版式 → 逐张检查 1080×1440 卡片和约定张数。</td><td>成品交付</td></tr>
+<tr><td>本地图表与数据表</td><td><code>chart-visualization</code></td><td>结构化数据与图形选择 → 本地 PNG 与数据表或远程托管链接。</td><td>分阶段交付</td></tr>
+<tr><td>口播短片剪辑</td><td><code>clipify</code></td><td>长视频 → 读取实际导出的视频切片。</td><td>成品交付</td></tr>
+<tr><td>对比卡制作</td><td><code>comparison-card</code></td><td>比较对象与维度 → 实际交付有可读内容或图形结构的 HTML。</td><td>成品交付</td></tr>
+<tr><td>营销文案写作</td><td><code>copywriting</code></td><td>目标、受众与事实 → 实际交付可读的 Markdown 或文本稿。</td><td>成品交付</td></tr>
+<tr><td>数据可视化报告</td><td><code>data-report</code></td><td>表格或结构化数据 → 离线报告 HTML 内嵌图表且无远程脚本依赖。</td><td>成品交付</td></tr>
+<tr><td>绿幕合成</td><td><code>green-screen</code></td><td>前景视频与背景 → 视频成品。</td><td>成品交付</td></tr>
+<tr><td>图像处理加工</td><td><code>image-editing</code></td><td>原图与操作 → 读取处理后的图像及指定尺寸。</td><td>成品交付</td></tr>
+<tr><td>图片增强</td><td><code>image-enhance</code></td><td>图片 → 可解码的图片。</td><td>成品交付</td></tr>
+<tr><td>信息图与动态图表</td><td><code>infographic</code></td><td>信息结构或数据 → 按模式交付 HTML、动态 GIF 或双方案 PNG。</td><td>成品交付</td></tr>
+<tr><td>图片配字</td><td><code>meme-generator</code></td><td>图片与配文 → 可解码的图片。</td><td>成品交付</td></tr>
+<tr><td>离线思维导图</td><td><code>mindmap</code></td><td>层级大纲 → 实际交付有可读内容或图形结构的 HTML。</td><td>成品交付</td></tr>
+<tr><td>多角色配音</td><td><code>multi-voice-dubbing</code></td><td>角色台词与声音选择 → 配音与同名 SRT 字幕及有效时序。</td><td>成品交付</td></tr>
+<tr><td>小说与连载</td><td><code>novel-writer</code></td><td>故事设定及前文 → 设定、大纲或章节稿。</td><td>分阶段交付</td></tr>
+<tr><td>科研论文解读</td><td><code>paper-explainer</code></td><td>论文 → 按选定交付形态核对论文图文稿或讲解成片。</td><td>成品交付</td></tr>
+<tr><td>短帖排版</td><td><code>post-formatter</code></td><td>文稿与表达框架 → 按约定核对帖子篇幅、总行数、开场和列表。</td><td>成品交付</td></tr>
+<tr><td>主体抠图与换底</td><td><code>remove-bg</code></td><td>图片 → 透明背景须为有透明区域且主体可见的 PNG。</td><td>成品交付</td></tr>
+<tr><td>短剧分集制作</td><td><code>short-drama</code></td><td>剧情、角色与对白 → 剧本、分镜或单集成片。</td><td>分阶段交付</td></tr>
+<tr><td>照片幻灯片视频</td><td><code>slideshow-video</code></td><td>图集、时长与音乐 → 视频成品。</td><td>成品交付</td></tr>
+<tr><td>社交平台内容创作</td><td><code>social-content</code></td><td>意图与平台 → 实际交付可读的 Markdown 或文本稿。</td><td>成品交付</td></tr>
+<tr><td>文字风格改写</td><td><code>style-transfer</code></td><td>原稿与参考表达 → 实际交付可读的 Markdown 或文本稿。</td><td>成品交付</td></tr>
+<tr><td>字幕翻译与双语合并</td><td><code>subtitle-translate</code></td><td>字幕与目标语言 → 有效的目标语言字幕文件和时间轴。</td><td>成品交付</td></tr>
+<tr><td>文本压缩与字数核验</td><td><code>text-condenser</code></td><td>原稿与长度要求 → 按约定模式和字数检查实际交付的压缩正文。</td><td>成品交付</td></tr>
+<tr><td>文本润色</td><td><code>text-polisher</code></td><td>原稿与修改方向 → 改后正文、五维评分算术和主要修改。</td><td>成品交付</td></tr>
+<tr><td>文字配音</td><td><code>tts-voiceover</code></td><td>脚本与音色 → 音频文件。</td><td>成品交付</td></tr>
+<tr><td>视频章节索引</td><td><code>video-chapters</code></td><td>视频与转录 → 章节目录与结构记录逐项一致，转录文本独立交付。</td><td>成品交付</td></tr>
+<tr><td>视频剪辑</td><td><code>video-editing</code></td><td>片段与操作 → 实交剪辑后的视频、指定静帧或多帧 GIF。</td><td>成品交付</td></tr>
+<tr><td>高光片段与时间清单</td><td><code>video-highlights</code></td><td>长片与选段要求 → 切片清单逐项对应实际视频和有效起止时间。</td><td>成品交付</td></tr>
+<tr><td>片头片尾拼接</td><td><code>video-intro-outro</code></td><td>品牌素材与模板 → 视频成品。</td><td>成品交付</td></tr>
+<tr><td>视频画幅调整</td><td><code>video-reframe</code></td><td>原视频与目标画幅 → 核对输出画幅及偶数像素。</td><td>成品交付</td></tr>
+<tr><td>视频脚本生成</td><td><code>video-script</code></td><td>主题与时长 → 分镜表含时段、口播、字幕和画面，时段正向且不重叠。</td><td>成品交付</td></tr>
+<tr><td>视频制作策略</td><td><code>video-strategy</code></td><td>目标与制作条件 → 视频制作方案、画幅、时长和制作步骤。</td><td>成品交付</td></tr>
+<tr><td>视频转图文</td><td><code>video-to-article</code></td><td>视频、转录与画面 → 成稿、配图、转录原文及有序时间轴。</td><td>成品交付</td></tr>
+<tr><td>授权音色登记与配音</td><td><code>voice-clone</code></td><td>授权样本与文本 → 音色登记记录或合成语音。</td><td>分阶段交付</td></tr>
+<tr><td>小红书笔记创作</td><td><code>xhs-note-creator</code></td><td>素材与账号方向 → 成套图文和元数据。</td><td>成品交付</td></tr>
+</tbody>
+</table>
+</div>
+<h2>按已有材料选择起点</h2>
+<p>把工作坊录像整理成教程，先用章节目录定位领号和示范，再选视频转文章。只要一张手部近景时，用视频剪辑导出指定静帧，记录原片版本和时点。</p>
+<h2>成品交付前看什么</h2>
+<p>下载后离线打开文件。图卡核对像素和张数，视频跳到首尾及拼接处检查声音和字幕。图表还要把各分项与原表逐行对照，互换两个分项后合计仍相同。</p>
+<h2>把写作和排版分开</h2>
+<p>在<a href="#/flow-runs">工作流画布</a>中，本地配文排版读取标题、正文和可选的行动提示，输出排好的配文。只有活动简报时，先安排写作和事实核对，再交给排版节点。模型与媒体工具的要求见各项技能说明。</p>
+<h2>把横版改成竖版</h2>
+<p>横版画面改成竖版后，检查关键动作是否出框。裁切失败时回到原件重选片段，保留旧版和新导出文件，重新核对实际用于交付的版本。</p>

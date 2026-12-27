@@ -1,0 +1,168 @@
+<p>系统需要知道平台最后发生了什么，也需要理解运营怎样修改了内容、拍摄任务交回了哪些素材、读者提出了什么问题。反馈分散在回调、查询、导入和日常操作中，还可能延迟、重复或缺失。回流服务把它们接入同一事件与观测合同，并用持续对账完善结果。</p>
+<p>被动事件缩短获知变化的时间，主动读取补足历史、遗漏和不完整结果。人工回填、评论文件和作品修改同样作为有效来源。CapabilityDirectory 决定每个平台可采用的路径，AccountPackage 中的反馈策略决定窗口、频率、预算与后续动作。</p>
+<h2>用一次更正检验对账</h2>
+<p>在「方法改进」进入「作品复盘」，选择实际发表的那份馆讯。从「记录与更正」手动录入互动次数、曝光分母、窗口、观测时间和报表依据。若把账号总曝光填成单篇曝光，回「观察历史」找到原行，登记更正原因和新的凭据。重新计算时使用更正后的数据，保留先前报告的输入。</p>
+<p>公众号单篇报表还需要可核实的发表记录和统计读取权限。平台尚未确认某天的覆盖范围时，保留未知。编辑减少了返工时间，可以从运行反馈验证。读者是否更容易找到领号地点，则要在发表后比较同口径的反馈。</p>
+<h2>不同来源怎样进入</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>来源</th><th>取得方式</th><th>主要用途</th></tr>
+</thead>
+<tbody>
+<tr><td>平台回调</td><td>校验来源后持久接收，后台规范化。</td><td>异步作业、发表与平台支持的内容事件。</td></tr>
+<tr><td>主动拉取</td><td>定时或按需读取，保存游标及查询范围。</td><td>指标、评论、发布核查和遗漏对账。</td></tr>
+<tr><td>人工导入 / 回填</td><td>校验文件或链接，保留提交人与确认方式。</td><td>补充平台能力和实际运营结果。</td></tr>
+<tr><td>产品内事件</td><td>作品修改、审核、选择、补拍验收与运行结果。</td><td>情景经验、返工、资产评价和改进线索。</td></tr>
+</tbody>
+</table>
+</div>
+<h2>接收与处理分开结算</h2>
+<p>回调入口先按平台合同验证原始请求与来源身份，记录 event_id、delivery_id、payload 摘要、绑定、事件时间和接收时间。验证后的事件在事务中保存 inbox 记录，再返回接收回执；解析、关联与评价在后台完成。</p>
+<p>解析器按 schema_version 规范化内容，错误保留原始证据与可诊断状态。来源缺少稳定事件 ID 时，适配器使用明确字段与摘要形成去重身份，并保留它的适用窗口。接收成功表示事件已保存，处理状态继续单独查询。</p>
+<figure class="diagram journal sequence">
+<div class="figtitle"><span>FIG. 47</span><b>回调与轮询归并到同一业务事实</b>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="回调与轮询归并到同一业务事实" viewBox="0 0 720 692">
+<title>回调与轮询归并到同一业务事实</title>
+<defs>
+    <pattern id="sm-f6221e1f14-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--rule)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="sm-f6221e1f14-arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--sub)"/>
+    </marker>
+    <marker id="sm-f6221e1f14-arrow-cyan" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--azure)"/>
+    </marker>
+    <marker id="sm-f6221e1f14-arrow-open" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polyline points="0 0, 10 3.5, 0 7" fill="none" stroke="var(--sub)" stroke-width="1.5"/>
+    </marker>
+  </defs>
+<rect x="0" y="0" width="720" height="692" rx="4" fill="var(--paper)" opacity="1"/>
+<rect x="0" y="0" width="720" height="692" rx="0" fill="url(#sm-f6221e1f14-grid)" opacity="0.55"/>
+<path d="M94.5 60L94.5 663" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<text x="94.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">平台 / 人</text>
+<path d="M271.5 60L271.5 663" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<text x="271.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">反馈入口</text>
+<path d="M448.5 60L448.5 663" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<text x="448.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">业务账本</text>
+<path d="M625.5 60L625.5 663" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<text x="625.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">评价与工作</text>
+<path d="M98.5 109H266.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-f6221e1f14-arrow)"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="63.58" y="75" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="93" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">01   回调、导入或产品内反馈</text>
+<path d="M275.5 175H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-f6221e1f14-arrow)"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="444.5" y="166" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="166" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="252.436" y="141" width="215.128" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="159" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">02   验证并持久化 inbox</text>
+<path d="M444.5 241H99.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-f6221e1f14-arrow)"/>
+<rect x="444.5" y="234" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="234" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="90.5" y="232" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="232" width="8" height="23" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="167.68" y="207" width="207.64000000000001" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="271.5" y="225" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">03   返回接收或导入回执</text>
+<path d="M275.5 307H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-f6221e1f14-arrow)"/>
+<rect x="267.5" y="300" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="300" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="444.5" y="298" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="298" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="248.38" y="273" width="223.24" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="291" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">04   规范化并关联账号作品</text>
+<path d="M452.5 373H620.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-f6221e1f14-arrow)"/>
+<rect x="444.5" y="366" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="366" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="621.5" y="364" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="364" width="8" height="23" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="425.38" y="339" width="223.24" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="537.0" y="357" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">05   提交新观测与处理意图</text>
+<path d="M621.5 439H276.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-f6221e1f14-arrow)"/>
+<rect x="621.5" y="432" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="432" width="8" height="15" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="267.5" y="430" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="430" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="329.08" y="405" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="448.5" y="423" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">06   安排缺失或未知结果对账</text>
+<path d="M267.5 505H99.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-f6221e1f14-arrow)"/>
+<rect x="267.5" y="498" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="498" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="90.5" y="496" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="496" width="8" height="23" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="94.78" y="471" width="176.44" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="489" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">07   按能力主动读取</text>
+<path d="M98.5 571H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-f6221e1f14-arrow)"/>
+<rect x="90.5" y="564" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="564" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="444.5" y="562" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="562" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="175.48000000000002" y="537" width="192.04" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="271.5" y="555" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">08   补齐或修订原事实</text>
+<path d="M452.5 637H620.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-f6221e1f14-arrow)"/>
+<rect x="444.5" y="630" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="630" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="621.5" y="628" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="628" width="8" height="23" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="433.18" y="603" width="207.64000000000001" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="537.0" y="621" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">09   唤醒工作或触发重评</text>
+</svg>
+<ol class="seq-list">
+<li><strong>平台 / 人   →   反馈入口</strong>回调、导入或产品内反馈</li>
+<li><strong>反馈入口   →   业务账本</strong>验证并持久化 inbox</li>
+<li><strong>业务账本   →   平台 / 人</strong>返回接收或导入回执</li>
+<li><strong>反馈入口   →   业务账本</strong>规范化并关联账号作品</li>
+<li><strong>业务账本   →   评价与工作</strong>提交新观测与处理意图</li>
+<li><strong>评价与工作   →   反馈入口</strong>安排缺失或未知结果对账</li>
+<li><strong>反馈入口   →   平台 / 人</strong>按能力主动读取</li>
+<li><strong>平台 / 人   →   业务账本</strong>补齐或修订原事实</li>
+<li><strong>业务账本   →   评价与工作</strong>唤醒工作或触发重评</li>
+</ol>
+<figcaption>快速接收与后台处理分离，主动对账补充被动事件。重复到达保持同一事实身份，修订保留历史。</figcaption>
+</figure>
+<h2>时间、顺序和身份怎样归并</h2>
+<pre><code>FeedbackObservation / NormalizedEvent
+  producer, source_event_id, delivery_id?
+  account_id, binding_ref, publication_ref?
+  aggregate_ref, source_revision?
+  event_time, received_time, observed_at
+  observation_window, metric_definition?
+  payload_ref, response_digest, revision
+  completeness, missing_reason, processing_state
+  correlation_id, causation_id</code></pre>
+<p>外部来源可以重复和乱序到达。平台提供聚合版本或序号时，投影按其合同更新；只有时间戳时，保存事件与接收时点，通过重新读取确认当前状态。不同平台之间保持各自顺序，跨模块依靠稳定关系与因果记录连接。</p>
+<h2>主动拉取负责哪些缺口</h2>
+<p>发表确认后，反馈策略可以安排指定窗口的指标读取、评论摘要和后续对账。窗口、时区、平台能力与配额一起保存。比如一个账号关注早期互动，另一个账号关注较长周期的搜索访问，两者拥有不同采集计划。</p>
+<p>采集任务保留查询范围、分页游标、截至时点和覆盖信息。迟到数据采用回看窗口补齐；更正产生新观测 revision。供应商限速或授权过期时调整下次执行时间并显示具体缺项，已经取得的数据继续可用。</p>
+<h2>未知发布结果的优先通道</h2>
+<p>Publication 进入结果未知后，核查任务优先读取原作业、草稿或作品身份。回调和查询都关联 operation_id，确认结果后补本地日志、日历和反馈计划。租约失联时先核查已发出的动作，账号写资源按受控状态保留，避免后继提交与原动作交叉。</p>
+<p>只有模糊候选或平台缺少查询能力时，系统把具体证据与待确认问题交给运营。人工确认保留来源，后续平台证据可以补充关系。出站通知是 Delivery，送达失败只改变通知记录。</p>
+<h2>人的修改同样是高价值反馈</h2>
+<p>运营替换封面、调整镜头、拒绝某个账号、修改计划或回填实际发表版本时，产品事件保存前后对象、理由、时间和操作者。局部反馈关联当前工作，明确长期要求进入规则或方法变更路径。</p>
+<p>补拍交付反馈连接 CaptureBrief、shot_id 与验收，运行反馈连接实际工具、资源和产物。读者评论按来源保存原话、作品与可见范围，分析结果可以生成选题、情景记忆或待确认经验。</p>
+<h2>回流后由谁作出下一步</h2>
+<p>规范化事件首先更新所属权威对象，再通过 outbox 发送处理意图：工作等待的素材到达，唤醒原工作；指标更正，标记相应报告重算；重复失败，提炼评测案例；新评论问题，构造内容机会；规则纠正，刷新有效知识。</p>
+<p>接收器负责保存事实，评价服务解释用途，决策服务分配行动，改进服务构造候选与比较。各自保存输入和结果，系统可以只积累信息，也可以按策略推进可逆处理、有限试用或需要人决定的改变。</p>
+<h2>一致性、恢复与资源控制</h2>
+<p>每个来源、账号与聚合有独立处理游标，消费者通过事务领取及版本检查更新。处理中断后从已保存 inbox 继续，重复消费根据事件身份和目标操作去重。损坏或无法关联的条目进入隔离队列，修复映射后可重新处理。</p>
+<p>采集与评价预算按账号目标、窗口、信号价值和实际积压分配。高负载下合并同主题评论、减少重复读取、推迟低价值更新，必要时保留人工入口。监测记录事件延迟、未关联条目、窗口覆盖、核查时间与长期饥饿。</p>
+<h2>观察窗口怎样落到实际取数</h2>
+<p>例如某账号关心发表后 24 小时与 72 小时的表现，策略以实际发表确认时间生成两次窗口任务，并保留允许的采集延迟与回看范围。平台只提供累计数据时，保存取得时点与累计定义；支持窗口指标时，按窗口查询。</p>
+<p>第一次取数失败后，重试仍关联原窗口，页面展示实际覆盖和缺失原因。后来到达的回调或人工导入可以补齐该窗口，规范化层比较来源身份与定义后合并或生成修订。反馈计划因此围绕真实数据能力执行，报告也能说明读数与目标窗口的关系。</p>
+<h2>让反馈机制本身也能改进</h2>
+<p>回流策略可以根据数据到达规律调整窗口、对账频率和查询范围，比较取得成本、覆盖与决策价值。新的策略先在固定案例和有限账号范围试用，评价定义独立保持，监测缺失是否增加或重要事件是否延迟。</p>
+<p>反馈闭环最终交付可检查的事实与待行动差距。它既支撑当下任务完成，也为素材准备、知识检索、计划与制作方法提供持续改进的真实输入。</p>

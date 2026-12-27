@@ -1,0 +1,149 @@
+<p>编辑请 Agent 给馆讯补公告出处。想知道它读了哪份材料，可以查 DeepSeek Harness（DSH）的回合和工具结果。想知道链接是否已写入稿件，回「稿件工作室」看相应平台稿的修订历史。是否存入平台草稿箱还要核对渠道回执。</p>
+<p>运行组合将模型、工具、会话存储与资源提供方装配成一棵可检查的插件树。在多节点设计中，不同 worker 可以分别承担研究、浏览器操作或媒体制作，能力目录说明它们能够承接哪些步骤；账号目录与运行实例分别管理。</p>
+<h2>一次请求经过哪些模块</h2>
+<p>启动器连接营销 Web 应用与 DSH。应用目录内的 <code>easel/harnesses/dsh.py</code> 处理会话、输入与事件，<code>dsh/tool-budget.ts</code> 接入工具预算，<code>dsh/media-identity.mjs</code> 关联媒体身份，<code>dsh/flow-clock.mjs</code> 负责定时投递。投递完成后，按流程和绑定到调度记录查轮次，再打开对应运行。</p>
+<h2>组合如何形成</h2>
+<pre><code>RuntimeComposition
+  profile + ordered bundles + explicit patches
+  model providers / tool services / credentials
+  session persistence / interaction / subagent services
+  worker capability declaration
+
+Run binding
+  release_manifest + compatible composition revision
+  session ownership + selected model/tool identities
+  scoped context + admitted PlanRevision</code></pre>
+<p>Profile 定义具名组合，Bundle 分发插件配置，Patch 按明确顺序调整条目。业务策略通过 ReleaseManifest 声明所需能力和版本；worker 启动时解析实际配置、登记可用性和资源约束。准备运行时核对兼容条件，再绑定实际会话与执行选择。</p>
+<h2>服务、提供方和消费方</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>角色</th><th>职责</th><th>动态运行中的位置</th></tr>
+</thead>
+<tbody>
+<tr><td>服务定义</td><td>声明能力与类型合同</td><td>供控制服务验证计划提案和工具schema。</td></tr>
+<tr><td>提供方</td><td>实现模型、文件、进程、搜索或媒体能力</td><td>执行动作并管理所需资源。</td></tr>
+<tr><td>工具或消费方</td><td>把能力组织为可调用入口</td><td>接受准入输入，返回观察与产物引用。</td></tr>
+<tr><td>策略与业务服务</td><td>决定何时采用能力、结果意味着什么</td><td>保存计划、预算、状态与后续决定。</td></tr>
+</tbody>
+</table>
+</div>
+<p>模型可以提出换一种工具或增加研究，控制服务依据本次发布与worker能力验证提案。通过后，新计划步骤沿工具流水线执行。新增一种能力进入目录与版本治理后，后续发布才将它纳入可选择方法。</p>
+<h2>作用域如何进入会话</h2>
+<p>宿主拥有长期服务，Agent preset 组织某类会话的提示、工具与运行策略，业务Run提供账号范围、素材引用与目标。路由决策使用有限摘要，研究与制作步骤按ContextManifest读取更具体的知识和媒体。子会话领取明确子目标、输入和输出合同。</p>
+<p>运行中的上下文按决策步骤追加，原生Session记录模型实际读取的内容与工具结果。账号权限、删除和外部动作条件在新的调用前再次核对。共享宿主中的会话使用独立身份，资源与文件范围按业务归属解析。</p>
+<h2>事件怎样连接动态控制</h2>
+<figure class="diagram journal sequence">
+<div class="figtitle"><span>FIG. 38</span><b>业务计划与DSH执行相遇</b>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="业务计划与DSH执行相遇" viewBox="0 0 720 560">
+<title>业务计划与DSH执行相遇</title>
+<defs>
+    <pattern id="sm-aaa2b9f83c-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--rule)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="sm-aaa2b9f83c-arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--sub)"/>
+    </marker>
+    <marker id="sm-aaa2b9f83c-arrow-cyan" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--azure)"/>
+    </marker>
+    <marker id="sm-aaa2b9f83c-arrow-open" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polyline points="0 0, 10 3.5, 0 7" fill="none" stroke="var(--sub)" stroke-width="1.5"/>
+    </marker>
+  </defs>
+<rect x="0" y="0" width="720" height="560" rx="4" fill="var(--paper)" opacity="1"/>
+<rect x="0" y="0" width="720" height="560" rx="0" fill="url(#sm-aaa2b9f83c-grid)" opacity="0.55"/>
+<path d="M94.5 60L94.5 531" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<text x="94.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">业务控制</text>
+<path d="M271.5 60L271.5 531" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<text x="271.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">DSH Agent</text>
+<path d="M448.5 60L448.5 531" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<text x="448.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">工具服务</text>
+<path d="M625.5 60L625.5 531" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<text x="625.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">持久事实</text>
+<path d="M98.5 109H266.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-aaa2b9f83c-arrow)"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="55.78" y="75" width="254.44" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="93" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">01   递交目标、发布与准入计划</text>
+<path d="M275.5 175H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-aaa2b9f83c-arrow)"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="444.5" y="166" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="166" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="224.98000000000002" y="141" width="270.03999999999996" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="159" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">02   按步骤读取上下文并调用能力</text>
+<path d="M452.5 241H620.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-aaa2b9f83c-arrow)"/>
+<rect x="444.5" y="234" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="234" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="621.5" y="232" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="232" width="8" height="23" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="394.18" y="207" width="285.64" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="537.0" y="225" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">03   保存实际结果、资产或外部作业</text>
+<path d="M621.5 307H276.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-aaa2b9f83c-arrow)"/>
+<rect x="621.5" y="300" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="300" width="8" height="15" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="267.5" y="298" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="298" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="352.48" y="273" width="192.04" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="448.5" y="291" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">04   返回可解释的观察</text>
+<path d="M267.5 373H99.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-aaa2b9f83c-arrow)"/>
+<rect x="267.5" y="366" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="366" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="90.5" y="364" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="364" width="8" height="23" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="71.38" y="339" width="223.24" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="357" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">05   提出计划修订与下一步</text>
+<path d="M98.5 439H620.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-aaa2b9f83c-arrow)"/>
+<rect x="90.5" y="432" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="432" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="621.5" y="430" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="430" width="8" height="23" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="232.78" y="405" width="254.44" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="423" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">06   保存准入决定和新计划版本</text>
+<path d="M98.5 505H266.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-aaa2b9f83c-arrow)"/>
+<rect x="90.5" y="498" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="498" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="267.5" y="496" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="496" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="79.17999999999999" y="471" width="207.64000000000001" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="489" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">07   递交获准的后续动作</text>
+</svg>
+<ol class="seq-list">
+<li><strong>业务控制   →   DSH Agent</strong>递交目标、发布与准入计划</li>
+<li><strong>DSH Agent   →   工具服务</strong>按步骤读取上下文并调用能力</li>
+<li><strong>工具服务   →   持久事实</strong>保存实际结果、资产或外部作业</li>
+<li><strong>持久事实   →   DSH Agent</strong>返回可解释的观察</li>
+<li><strong>DSH Agent   →   业务控制</strong>提出计划修订与下一步</li>
+<li><strong>业务控制   →   持久事实</strong>保存准入决定和新计划版本</li>
+<li><strong>业务控制   →   DSH Agent</strong>递交获准的后续动作</li>
+</ol>
+<figcaption>DSH保持完整原生执行，控制层持有业务计划与准入；两者通过观察和决定形成循环。</figcaption>
+</figure>
+<h2>三类事件承担不同责任</h2>
+<p>Session事件保存输入、消息、工具和轮次结算，支撑恢复与回看。Agent运行事件处理步骤准入、请求装配、取消与收尾。能力事件围绕工具、文件、进程和遥测提供策略接缝。需要跨重启生效的业务决定写入账本，实际执行事实写入原生会话。</p>
+<p>例如工具预算插件读取Run准入预算，记录调用与时长，并在达到边界时给出结算原因。控制层据此决定交付已有结果、缩小计划、等待额度或结束机会。预算观测进入评价，帮助下一次发布调整默认方法。</p>
+<h2>配置变化的生效范围</h2>
+<p>worker配置可以更新能力目录或启动新的兼容组合。已有Run记录其ReleaseManifest与实际执行选择，新的默认配置影响新Run；主动切换运行基线形成后续Run。每次调用仍动态解析当前有效凭据和权限，撤回立即进入准入检查。</p>
+<p>插件卸载先处理所属活动与资源，再撤销工具和监听器。历史会话保留当时能力版本与结果。运行需要的提供方暂时不可用时，控制服务可以按策略选择等待或提出替代计划，采用新的执行基线则明确登记。</p>
+<h2>多执行进程的组合一致性设计</h2>
+<p>分发节点前检查能力版本、原生会话持久化方式、模型配置、资产解析和资源类别。需要在另一worker继续同一会话时，先获得单写租约并确保事件与环境可恢复；独立节点可以通过业务输入快照在合适worker执行。</p>
+<p>组合的变化通过案例验证覆盖输入、输出、交互、取消和恢复。工程定义与验证进入版本记录，生效决定由业务发布完成。这样，执行基础可以扩展，长期经营对象和动态控制合同保持连续。</p>
+<h2>运行组合与策略发布的配对</h2>
+<p>ReleaseManifest声明媒体检查工具v3与指定模型能力，worker组合清单报告实际装载版本和资源。准入服务在两者匹配后创建SessionBinding，并把清单摘要写入Run。恢复时使用同一配对检查；组合缺项先完成修复或明确选择新Run，再继续执行。</p>
+<h2>画布布局和执行步骤如何分工</h2>
+<p>画布使用 React Flow 呈现节点与依赖。<code>easel/skills_flow/graph.py</code> 校验依赖、分支和有界循环，<code>easel/skills_flow/service.py</code> 在启用时固定版本与依赖，<code>easel/skills_flow/runner.py</code> 按图推进并保存步骤。涉及原生会话和工具的部分由 DSH 执行。</p>
+<p>这样，运营拖动节点、模型提出步骤和工程添加工具都汇入同一条合同检查。通用图形交互、模型协议、浏览器和媒体处理由相应成熟组件承担，产品代码集中维护营销对象、规则与交接。</p>
+<h2>三个入口怎样共享一份稿件</h2>
+<p>工作台直接编辑平台稿，Agent 持单稿委托写入，画布接手则校验人工会话、账号代次和所选版本。三方都要核对当前修订。单稿委托不含转授权、冲突裁决、排期和发布权限。 <a href="#/shared-desk">编辑和 Agent 如何接手同一篇稿</a></p>

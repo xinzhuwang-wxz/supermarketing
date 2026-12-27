@@ -1,0 +1,167 @@
+<p>运营经常围绕同一对象持续制作：一款商品先有产品照片，后来补充细节、搭配、演示和读者问题；颜色、规格、售价和可售状态又会随经营发生变化。若这些信息只存在于图片名称或某篇文案里，系统很难准确选择材料，也难以判断哪些旧内容仍适用。经营主体目录为这类对象提供稳定身份与版本化事实，成为资产和知识的共同参照。</p>
+<p>目录从项目实际经营对象出发组织类型和字段。商品使用 Product 表达共同主体，Variant 表达选项组合，外部映射连接商家系统，CatalogVersion 固定内容任务所读事实。资产、标注、库存观察和现实样品分别关联到这些身份，各自保有权威与生命周期。</p>
+<h2>共同主体、变体和销售识别怎样分工</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>对象</th><th>职责</th><th>以服装为例</th></tr>
+</thead>
+<tbody>
+<tr><td>Product</td><td>稳定内部 product_id，共同名称、设计、结构与已确认事实。</td><td>一款衬衫的版型、系列和共通说明。</td></tr>
+<tr><td>Variant</td><td>稳定 variant_id，所属 Product 与有效选项组合。</td><td>蓝色、M 码，继承适用共通事实并保存差异。</td></tr>
+<tr><td>外部映射 / SKU</td><td>来源、商家或店铺、外部 ID 与商家识别码。</td><td>不同店铺的蓝 M 可能使用不同 SKU，编码变化保留映射历史。</td></tr>
+<tr><td>CatalogVersion</td><td>本次读取的商品、变体及字段来源版本清单。</td><td>制作使用的款式与蓝色适用事实。</td></tr>
+<tr><td>InventorySnapshot / PriceSnapshot</td><td>来源、地点或渠道、数量状态、币种和时点。</td><td>某店铺可售数量与当时售价。</td></tr>
+<tr><td>PhysicalResource / Availability</td><td>现实可拍实物及可用窗口，由资源目录管理。</td><td>现场可借用的蓝 M 样衣、持有人和拍摄时间。</td></tr>
+</tbody>
+</table>
+</div>
+<p>SKU 作为外部业务识别保留在映射里，内部关系使用 Product 与 Variant 的稳定 ID。编码可能缺失、变更或跨系统重复，外部变体、库存项与销售条目的对应关系按来源合同表达。冲突映射进入待匹配状态，运营可在证据上确认。</p>
+<figure class="diagram journal subject-catalog">
+<div class="figtitle"><span>FIG. 20</span><b>经营对象、素材关系与现实状态</b>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 515" style="min-width:620px" role="img" aria-label="经营对象、素材关系与现实状态">
+<title>经营对象、素材关系与现实状态</title>
+<defs>
+<marker id="adaptive-map-subject" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+<path d="M0,0 L6,3 L0,6" fill="var(--azure)"/>
+</marker>
+</defs>
+<rect width="800" height="515" rx="7" fill="var(--paper)"/>
+<path d="M240,60.0 C262.5,60.0 262.5,60.0 285,60.0" fill="none" stroke="var(--azure)" stroke-width="1.4" marker-end="url(#adaptive-map-subject)"/>
+<text x="262.5" y="53.0" text-anchor="middle" font-size="12" fill="var(--sub)">具有</text>
+<path d="M510,60.0 C532.5,60.0 532.5,60.0 555,60.0" fill="none" stroke="var(--azure)" stroke-width="1.4" marker-end="url(#adaptive-map-subject)"/>
+<text x="532.5" y="53.0" text-anchor="middle" font-size="12" fill="var(--sub)">映射</text>
+<path d="M130.0,100 C130.0,150.0 130.0,150.0 130.0,200" fill="none" stroke="var(--azure)" stroke-width="1.4" marker-end="url(#adaptive-map-subject)"/>
+<text x="130.0" y="143.0" text-anchor="middle" font-size="12" fill="var(--sub)">读取版本</text>
+<path d="M400.0,100 C400.0,150.0 400.0,150.0 400.0,200" fill="none" stroke="var(--azure)" stroke-width="1.4" marker-end="url(#adaptive-map-subject)"/>
+<text x="400.0" y="143.0" text-anchor="middle" font-size="12" fill="var(--sub)">适用关联</text>
+<path d="M670.0,100 C670.0,150.0 670.0,150.0 670.0,200" fill="none" stroke="var(--azure)" stroke-width="1.4" marker-end="url(#adaptive-map-subject)"/>
+<text x="670.0" y="143.0" text-anchor="middle" font-size="12" fill="var(--sub)">只读观察</text>
+<path d="M130.0,290 C130.0,342.5 130.0,342.5 130.0,395" fill="none" stroke="var(--azure)" stroke-width="1.4" marker-end="url(#adaptive-map-subject)"/>
+<text x="130.0" y="335.5" text-anchor="middle" font-size="12" fill="var(--sub)">事实</text>
+<path d="M400.0,290 C400.0,342.5 400.0,342.5 400.0,395" fill="none" stroke="var(--azure)" stroke-width="1.4" marker-end="url(#adaptive-map-subject)"/>
+<text x="400.0" y="335.5" text-anchor="middle" font-size="12" fill="var(--sub)">人工核对线索</text>
+<path d="M670.0,290 C670.0,342.5 670.0,342.5 670.0,395" fill="none" stroke="var(--azure)" stroke-width="1.4" marker-end="url(#adaptive-map-subject)"/>
+<text x="670.0" y="335.5" text-anchor="middle" font-size="12" fill="var(--sub)">经营条件</text>
+<path d="M510,442.5 C532.5,442.5 532.5,442.5 555,442.5" fill="none" stroke="var(--azure)" stroke-width="1.4" marker-end="url(#adaptive-map-subject)"/>
+<text x="532.5" y="435.5" text-anchor="middle" font-size="12" fill="var(--sub)">资源确认</text><a href="#/subject-catalog" aria-label="阅读Product / 款式">
+<rect x="20" y="20" width="220" height="80" rx="7" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="130.0" y="54.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="15" fill="var(--ink)">Product / 款式</text>
+<text x="130.0" y="76.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="var(--sub)">稳定主体与共同事实</text></a><a href="#/subject-catalog" aria-label="阅读Variant / 选项组合">
+<rect x="290" y="20" width="220" height="80" rx="7" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="400.0" y="54.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="15" fill="var(--ink)">Variant / 选项组合</text>
+<text x="400.0" y="76.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="var(--sub)">颜色 · 尺码 · 其他品类轴</text></a><a href="#/subject-catalog" aria-label="阅读外部映射 / SKU">
+<rect x="560" y="20" width="220" height="80" rx="7" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="670.0" y="54.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="15" fill="var(--ink)">外部映射 / SKU</text>
+<text x="670.0" y="76.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="var(--sub)">来源 + 商家 + 外部 ID</text></a><a href="#/context" aria-label="阅读CatalogVersion">
+<rect x="20" y="205" width="220" height="85" rx="7" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="130.0" y="241.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="15" fill="var(--ink)">CatalogVersion</text>
+<text x="130.0" y="263.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="var(--sub)">字段来源 · 版本 · 有效期</text></a><a href="#/creative-lineage" aria-label="阅读AssetLink">
+<rect x="290" y="205" width="220" height="85" rx="7" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="400.0" y="241.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="15" fill="var(--ink)">AssetLink</text>
+<text x="400.0" y="263.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="var(--sub)">主体范围 · 时间区域 · 角色</text></a><a href="#/publication-contract" aria-label="阅读价格 / 库存观察">
+<rect x="560" y="205" width="220" height="85" rx="7" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="670.0" y="241.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="15" fill="var(--ink)">价格 / 库存观察</text>
+<text x="670.0" y="263.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="var(--sub)">渠道 · 地点 · 时点</text></a><a href="#/review-contract" aria-label="阅读账号创意组合">
+<rect x="20" y="400" width="220" height="85" rx="7" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="130.0" y="436.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="15" fill="var(--ink)">账号创意组合</text>
+<text x="130.0" y="458.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="var(--sub)">主体版本与实际素材</text></a><a href="#/resource-planning" aria-label="阅读PhysicalResource">
+<rect x="290" y="400" width="220" height="85" rx="7" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="400.0" y="436.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="15" fill="var(--ink)">PhysicalResource</text>
+<text x="400.0" y="458.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="var(--sub)">可拍样品与可用窗口</text></a><a href="#/resource-planning" aria-label="阅读拍摄与后续经营">
+<rect x="560" y="400" width="220" height="85" rx="7" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="670.0" y="436.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="15" fill="var(--ink)">拍摄与后续经营</text>
+<text x="670.0" y="458.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="var(--sub)">补素材 · 使用 · 反馈</text></a>
+</svg>
+<figcaption>商品事实、销售观察、素材适用范围与可拍实物分别保存。图中的关联用于共同定位经营对象，各对象的状态由其权威记录提供。</figcaption>
+</figure>
+<h2>素材关联要表达适用范围</h2>
+<p>AssetLink 引用 asset_version、product_id 或 variant_id，保存适用选项条件、用途、画面角色、时间或区域、关联来源、确认状态及有效范围。款式通用的尺寸示意可以指向 Product；只展示蓝色外观的照片标明颜色范围；已经确认蓝 M 实物的记录可以指向对应 Variant。画面没有提供的尺码信息保持未知。</p>
+<p>一张穿搭照可以同时出现上衣、裤子和鞋，各主体保存独立区域及主商品、搭配、背景等角色。视频关联进一步记录时间段与区域轨迹。模型先生成 SubjectMention 候选，确认后的 AssetLink 才承接商品事实和制作资格判断。</p>
+<h2>事实同步和字段权威</h2>
+<p>商品资料可由人工登记。如需从已授权的商品系统或电商接口只读导入，可按以下约定扩展连接器。连接器维护来源实例、店铺、外部 ID、字段映射、源版本、游标与同步结果，初始分页导入、增量变化和定期对账共同更新目录。默认同步方向是读取经营事实，内容制作保留独立编辑和发布流程。</p>
+<p>字段级指定权威来源与允许确认角色。来源更名、选项组合调整、编码冲突或人工修正保留原始值与差异，确定后形成新版本。重复事件归并，乱序更新按源版本或补充查询核对；外部删除与退役形成生命周期记录，历史内容继续说明曾采用的事实。</p>
+<h2>快变数据按时效读取</h2>
+<p>价格、折扣、库存与可售状态独立保存来源、渠道或地点、数量含义、币种、源更新时间、取得时刻及有效期。零值、缺失和过期分别显示。CatalogVersion 可以引用确定观察，制作与发表再按本次使用到的断言检查时效。</p>
+<p>库存更新先标记依赖与重要性：包含“现货”或限量说明的待发表稿需要重新核对，单纯展示版型的内容可以继续沿其事实条件处理。状态变化形成行动建议或计划修订，内容是否重写由具体依赖决定。自动发表遇到关键过期数据时，转为查询、人工确认或经重新审核的表达调整。</p>
+<h2>原拍、修图与生成内容使用同一资产链</h2>
+<p>人工修图上传也登记新 AssetVersion。用户明确选择父图时，记录已声明关系、编辑者、时间、实际输出及已知方法；只有文件名或图像相似性时，系统保存父关系候选，核对后确认。编辑参数未取得时标为未知，后续制作可以使用实际文件并保留可复现范围。</p>
+<p>裁切、调色、合成与生成记录输入及已知转换。商品颜色、结构或细节发生变化时，关联的 Product/Variant 适用范围进入复核。原件、派生图、最终作品都可以再次检索，使用条件、主体确认与账号用途分别检查。</p>
+<h2>一次目录更新怎样提交</h2>
+<p>同步先保存来源响应与同步批次，再按映射版本解析 Product、Variant、外部身份和各字段。稳定 ID 已存在时形成增量修订，编码变动更新映射历史；外部记录的主体归属存在冲突时，条目留在待确认区，其余已确定记录可以继续提交。</p>
+<p>账本事务保存新的 CatalogVersion、字段来源、生命周期变化和影响计算意图。目录索引随后更新，工作依赖按字段重要性重新检查。恢复从同步游标与已提交批次继续，重复读取可以归并；来源退役改变未来采用资格，已经使用过的素材与作品保留实际版本关系。</p>
+<p>不同品类通过选项轴和字段定义表达差异。服装可以使用颜色与尺码，其他商品可以使用容量、套装或服务规格；字段映射保存单位、枚举与确认规则。AI 观察帮助发现候选与冲突，权威同步或授权确认决定事实修订。</p>
+<h2>从主体选择走到持续经营</h2>
+<p>制作先确定要表达哪个主体及变体范围，再按使用条件、时效和素材关联过滤，随后利用通用标注与账号风格召回排序。CreativeVersion 固定主体事实版本、素材适用范围与实际呈现，Review 检查图文和商品一致性，Publication 在动作前核对当前有效资格。</p>
+<p>可售库存与可拍样品分别进入决策。一款商品有销售数量时，拍摄仍需确认现场样品、位置和时间；旧画面能用于取材，也可作为寻找样品的线索。缺少镜头时，CaptureBrief 指定主体和变体，验收回传后完善 AssetLink，继续原工作。</p>
+<p>发表、评论、返工与销售相关观测再回到作品、主体和账号。它们帮助发现信息缺口、选择更合适的素材、改进下次拍摄和制作方法。系统沿这些稳定对象持续经营，目录也随真实变化更新。</p>
+<h2>商品主体与派生资产</h2>
+<figure class="diagram journal subject-catalog">
+<div class="figtitle"><span>FIG. 21</span><b>商品主体与派生资产</b>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 410" role="img" aria-label="蓝色 M 码衬衫的原拍、精修与图卡引用关系">
+<title>从店铺 SKU 找到蓝色 M 码衬衫，再沿图卡追溯原片</title>
+<defs>
+  <marker id="catalog-tip" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+<path d="M0 0L8 4L0 8Z" fill="var(--azure)"/>
+</marker>
+</defs>
+<rect width="760" height="410" rx="8" fill="var(--paper)"/>
+<rect x="10" y="8" width="740" height="86" rx="9" fill="var(--tint)" stroke="var(--rule)"/>
+<g font-size="15" fill="var(--sub)">
+  <text x="30" y="37">店铺 A 的 SKU</text>
+<text x="302" y="37">内部变体</text>
+<text x="547" y="37">所属款式</text>
+</g>
+<g font-size="20" font-weight="600" fill="var(--ink)">
+  <text x="30" y="70">SH-07-BL-M</text>
+<text x="302" y="70">蓝色 · M 码</text>
+<text x="547" y="70">牛津纺衬衫</text>
+</g>
+<g stroke="var(--azure)" stroke-width="2" fill="none" marker-end="url(#catalog-tip)">
+  <path d="M184 55H265"/>
+<path d="M435 55H510"/>
+<path d="M350 95V120H108V151"/>
+  <path d="M208 228H279"/>
+<path d="M478 228H549"/>
+</g>
+<text x="367" y="126" fill="var(--sub)" font-size="16">拍摄时关联变体与商品资料版本</text>
+<g fill="var(--tint)" stroke="var(--rule)">
+  <rect x="10" y="157" width="196" height="151" rx="9"/>
+<rect x="282" y="157" width="196" height="151" rx="9"/>
+<rect x="554" y="157" width="196" height="151" rx="9"/>
+</g>
+<g fill="var(--ink)" font-size="19" font-weight="600" text-anchor="middle">
+  <text x="108" y="189">原拍 A1</text>
+<text x="380" y="189">精修 B1</text>
+<text x="652" y="189">图卡 C1</text>
+</g>
+<g fill="var(--azure)" font-size="15" text-anchor="middle">
+  <text x="243" y="216">修图</text>
+<text x="516" y="216">排版</text>
+</g>
+<g stroke="var(--azure)" fill="none" stroke-width="2" stroke-linejoin="round">
+  <path d="M94 202L73 214L80 230L89 225V263H127V225L136 230L143 214L122 202L108 214Z M108 214V263"/>
+  <path d="M366 202L345 214L352 230L361 225V263H399V225L408 230L415 214L394 202L380 214Z M380 214V263" fill="var(--azure)" fill-opacity=".22"/>
+  <rect x="604" y="202" width="96" height="61" rx="4" fill="var(--paper)"/>
+  <path d="M626 213L614 220L618 230L623 227V252H645V227L650 230L654 220L642 213L634 221Z M634 221V252" fill="var(--azure)" fill-opacity=".22"/>
+  <path d="M663 219H690M663 231H690M663 243H682" stroke="var(--sub)"/>
+</g>
+<g fill="var(--sub)" font-size="16" text-anchor="middle">
+  <text x="108" y="292">保留相机原件</text>
+<text x="380" y="292">记录来源 A1</text>
+<text x="652" y="292">固定引用 B1</text>
+</g>
+<path d="M380 308V330" stroke="var(--jade)" stroke-width="2" stroke-dasharray="4 3"/>
+<rect x="282" y="330" width="196" height="60" rx="9" fill="var(--tint)" stroke="var(--jade)"/>
+<text x="380" y="367" font-size="19" fill="var(--jade)" text-anchor="middle" font-weight="600">修订 B2</text>
+<g fill="var(--ink)" font-size="16">
+  <text x="12" y="354">再次调整白平衡</text>
+<text x="12" y="378">保留 B1 与原件的关联</text>
+  <text x="517" y="354">新图卡可改用 B2</text>
+<text x="517" y="378">已交付的 C1 仍引用 B1</text>
+</g>
+</svg>
+<figcaption>沿图卡 C1 的引用可以找到精修图 B1，再追溯到蓝色 M 码衬衫的原拍 A1。修图师调色后另存为 B2，已有图卡仍能按交付时的版本还原。</figcaption>
+</figure>

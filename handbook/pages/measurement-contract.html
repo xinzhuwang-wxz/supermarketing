@@ -1,0 +1,150 @@
+<p>读者点了十二次报名入口。把这十二次点击除以全账号的 1,200 次曝光得到 1%，除以对应作品的 600 次曝光得到 2%。要回答这篇作品的表现，分子和分母应来自同一对象、时区和时间窗。发现引用范围有误，保留原始观察，再按<a href="#/measurement">作品复盘</a>的更正记录重算。</p>
+<p>FeedbackObservation 保存数据事实，MetricDefinition 说明数值含义，ReportSnapshot 固定计算输入，Experiment 记录假设和分配。Publication 提供实际作品身份，Run 提供制作与资源数据，评价服务把这些信息放回具体目标与用途。</p>
+<h2>指标定义与观测结构</h2>
+<pre><code>FeedbackObservation
+  observation_id, revision, source_record_ref
+  account_id, publication_id, creative_version
+  metric_definition + definition_version
+  event_time, received_time, observed_at
+  window_start, window_end, timezone
+  value, unit, completeness, missing_reason?
+  source: pull | callback | import | manual
+  supersedes?, response_digest</code></pre>
+<p>MetricDefinition 保存累计值、区间增量、瞬时值或比率的类型，以及分子、分母、对象范围和平台口径。来源时间与系统取得时间分开，帮助识别迟到更正。业务记录保存原始证据，规范化计算保留具体转换方法。</p>
+<h2>作品映射先确定比较对象</h2>
+<p>平台作品 ID、回填链接和导入数据中的地址归到明确账号与 Publication。映射记录确认方式、版本和外部身份，待确定条目留在待关联队列。链接补全或平台名称变化更新映射，历史报告仍能找到采用过的身份。</p>
+<p>原素材通过创意谱系与作品形成多对多关系。素材使用范围、编辑方式、标题、配音和发布条件共同进入分析。作品层的结果先保持完整，针对某段素材的用途评价继续保留这些上下文。</p>
+<figure class="diagram journal sequence">
+<div class="figtitle"><span>FIG. 49</span><b>迟到数据、更正与报告版本</b>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="迟到数据、更正与报告版本" viewBox="0 0 720 560">
+<title>迟到数据、更正与报告版本</title>
+<defs>
+    <pattern id="sm-aa22f896f1-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--rule)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="sm-aa22f896f1-arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--sub)"/>
+    </marker>
+    <marker id="sm-aa22f896f1-arrow-cyan" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--azure)"/>
+    </marker>
+    <marker id="sm-aa22f896f1-arrow-open" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polyline points="0 0, 10 3.5, 0 7" fill="none" stroke="var(--sub)" stroke-width="1.5"/>
+    </marker>
+  </defs>
+<rect x="0" y="0" width="720" height="560" rx="4" fill="var(--paper)" opacity="1"/>
+<rect x="0" y="0" width="720" height="560" rx="0" fill="url(#sm-aa22f896f1-grid)" opacity="0.55"/>
+<path d="M94.5 60L94.5 531" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<text x="94.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">平台 / 导入</text>
+<path d="M271.5 60L271.5 531" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<text x="271.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">观测账本</text>
+<path d="M448.5 60L448.5 531" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<text x="448.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">报告计算</text>
+<path d="M625.5 60L625.5 531" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<text x="625.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">评价与策略</text>
+<path d="M98.5 109H266.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-aa22f896f1-arrow)"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="55.78" y="75" width="254.44" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="93" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">01   原始指标、来源时点与窗口</text>
+<path d="M275.5 175H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-aa22f896f1-arrow)"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="444.5" y="166" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="166" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="248.38" y="141" width="223.24" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="159" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">02   提供明确观测版本集合</text>
+<path d="M452.5 241H620.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-aa22f896f1-arrow)"/>
+<rect x="444.5" y="234" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="234" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="621.5" y="232" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="232" width="8" height="23" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="425.38" y="207" width="223.24" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="537.0" y="225" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">03   结果、覆盖与不确定性</text>
+<path d="M98.5 307H266.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-aa22f896f1-arrow)"/>
+<rect x="90.5" y="300" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="300" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="267.5" y="298" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="298" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="61.864000000000004" y="273" width="242.272" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="291" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">04   迟到更正形成 revision</text>
+<path d="M275.5 373H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-aa22f896f1-arrow)"/>
+<rect x="267.5" y="366" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="366" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="444.5" y="364" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="364" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="256.18" y="339" width="207.64000000000001" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="357" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">05   标记受影响报告输入</text>
+<path d="M452.5 439H620.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-aa22f896f1-arrow)"/>
+<rect x="444.5" y="432" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="432" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="621.5" y="430" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="430" width="8" height="23" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="440.98" y="405" width="192.04" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="537.0" y="423" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">06   新报告与差异说明</text>
+<path d="M621.5 505H276.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-aa22f896f1-arrow)"/>
+<rect x="621.5" y="498" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="498" width="8" height="15" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="267.5" y="496" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="496" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="329.08" y="471" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="448.5" y="489" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">07   保存改进建议的证据引用</text>
+</svg>
+<ol class="seq-list">
+<li><strong>平台 / 导入   →   观测账本</strong>原始指标、来源时点与窗口</li>
+<li><strong>观测账本   →   报告计算</strong>提供明确观测版本集合</li>
+<li><strong>报告计算   →   评价与策略</strong>结果、覆盖与不确定性</li>
+<li><strong>平台 / 导入   →   观测账本</strong>迟到更正形成 revision</li>
+<li><strong>观测账本   →   报告计算</strong>标记受影响报告输入</li>
+<li><strong>报告计算   →   评价与策略</strong>新报告与差异说明</li>
+<li><strong>评价与策略   →   观测账本</strong>保存改进建议的证据引用</li>
+</ol>
+<figcaption>报告固定数据版本，迟到更正产生新的计算结果。平台口径与来源精度随结论一起呈现。</figcaption>
+</figure>
+<h2>重复、迟到和累计值的处理</h2>
+<p>来源、账号、作品、指标定义、窗口及来源记录身份用于合并重复取得。相同身份的值被更正时新增 revision；缺少来源身份或时间精度时，保留采集批次与不确定范围。回调和主动拉取相交时按来源能力归并，保存两次取得的证据。</p>
+<p>累计值的差分需要相同口径、可比较时点和明确的历史修订处理。来源更正后，受影响窗口重新计算；负差值先解释是否为更正、撤销或口径改变。区间增量与累计总数分别命名，零分母的比率显示其计算状态。</p>
+<h2>一个观察窗口的例子</h2>
+<p>以下数字用于说明计算规则。A 使用同一平台累计播放定义，收藏在第二次取得时缺失；B 的零值来自明确返回。</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>作品与时点</th><th>播放</th><th>收藏</th><th>进入报告的方式</th></tr>
+</thead>
+<tbody>
+<tr><td>A · 24 小时</td><td>1,000</td><td>40</td><td>24 小时窗口；收藏/播放为 4%。</td></tr>
+<tr><td>A · 72 小时</td><td>1,500</td><td>缺失</td><td>播放可用，收藏保留缺失原因。</td></tr>
+<tr><td>B · 24 小时</td><td>0</td><td>0</td><td>保存真实零值；相关比率显示无定义。</td></tr>
+</tbody>
+</table>
+</div>
+<p>同口径且历史未更正时，A 的后续累计增量为 500。若平台把第一次读数更正为 1,100，新报告使用修订版计算 400，旧报告仍可读取原输入。对封面的解释还需要结合题材、曝光、账号与比较样本。</p>
+<h2>报告合同让结论可重算</h2>
+<p>ReportSnapshot 固定账号和作品集合、内容类型、时区、观察窗口、指标定义、观测版本与计算方法。先展示样本和覆盖，再按有效数据计算。需要十条作品而取得八条时，同时保存有效样本、缺失原因和采用规则。</p>
+<p>聚合比率明确使用按作品平均还是总分子除以总分母，平台定义不同的指标分组展示。成本报告说明包含哪些模型、渲染、存储、人工返工和外部费用。业务收益、制作效率和质量各有指标，避免一个易取得的量替代全部目标。</p>
+<h2>实验定义在执行前固定</h2>
+<pre><code>Experiment
+  hypothesis, target_scope, baseline_release, candidate_release
+  variants, assignment_unit, assignment_method
+  primary_metric, guardrail_metrics
+  observation_window, sample_plan, stopping_rule
+  case_refs, holdout_refs, budget
+  result, uncertainty, decision</code></pre>
+<p>平台原生实验保留实际分配和口径，可控渠道按既定分组运行。自然发表形成探索性观察，记录受众、时间、主题与曝光条件。实验检查样本分配、缺失与停止规则，结果可以保留不确定，后续继续积累有意义的样本。</p>
+<h2>评价和优化使用不同的版本</h2>
+<p>评价标准、样例集合与候选策略分别维护。候选变化可以影响素材选择、上下文、制作方法或拍摄准备，比较时固定相应输入和评价定义，记录质量、返工、成本、覆盖及恢复表现。</p>
+<p>离线案例验证确定性合同和作品质量，有限试用取得真实运营反馈。策略发布依据证据与授权等级推进，监测发现退化时可停用或回退未来方法。已发表作品保留实际版本，外部后续动作单独处理。</p>
+<h2>从观察到可采用建议</h2>
+<p>复盘把统计结果、评论和实际作品放在一起，提出有范围的解释。建议注明支持样本、反例、缺失条件、预期收益和成本，可以针对账号规则，也可以针对采集、标注、排序和流程。</p>
+<p>有效建议进入 MemoryRecord 或 ImprovementProposal，具体采用由策略决定。<a href="#/feedback">反馈回流</a>负责取得和对账，<a href="#/asset-assessment">用途化评价</a>负责解释材料与作品在当前目标下的价值，度量层为两者提供可以复算的数据基础。</p>

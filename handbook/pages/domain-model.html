@@ -1,0 +1,131 @@
+<p>领域模型描述系统需要长期记住什么。一个文件可以被多次使用，一条经验可以引用多个作品，一次运营机会可以形成多个账号任务，一种方法发布可以服务许多运行。模型通过稳定身份和具体版本表达这些关系。表中英文名称指领域概念。查找实现时，先看哪个业务模块负责写入，再核对接口字段和存储格式。</p>
+<p>相同字节可以复用存储，业务用途、访问范围和采用记录则各自保存。每个对象只有明确的权威写入方，其他模块通过引用、事件和查询使用它。</p>
+<figure class="diagram journal domain-model">
+<div class="figtitle"><span>FIG. 19</span><b>内容、描述、经验与上下文的关系</b>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 365" style="min-width:620px" role="img" aria-label="内容、描述、经验与上下文的关系">
+<title>内容、描述、经验与上下文的关系</title>
+<defs>
+<marker id="domain-knowledge-refs" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+<path d="M0,0 L6,3 L0,6" fill="var(--azure)"/>
+</marker>
+</defs>
+<path d="M235,72.5 C265.0,72.5 265.0,72.5 295,72.5" fill="none" stroke="var(--azure)" stroke-width="1.4" marker-end="url(#domain-knowledge-refs)"/>
+<text x="265.0" y="65.5" text-anchor="middle" font-size="11" fill="var(--sub)">理解</text>
+<path d="M125.0,115 C125.0,175.0 125.0,175.0 125.0,235" fill="none" stroke="var(--azure)" stroke-width="1.4" marker-end="url(#domain-knowledge-refs)"/>
+<text x="125.0" y="168.0" text-anchor="middle" font-size="11" fill="var(--sub)">线索 → 核实</text>
+<path d="M410.0,115 C410.0,175.0 410.0,175.0 410.0,235" fill="none" stroke="var(--azure)" stroke-width="1.4" marker-end="url(#domain-knowledge-refs)"/>
+<text x="410.0" y="168.0" text-anchor="middle" font-size="11" fill="var(--sub)">证据引用</text>
+<path d="M692.5,115 C692.5,175.0 692.5,175.0 692.5,235" fill="none" stroke="var(--azure)" stroke-width="1.4" marker-end="url(#domain-knowledge-refs)"/>
+<text x="692.5" y="168.0" text-anchor="middle" font-size="11" fill="var(--sub)">范围与规则</text>
+<path d="M520,282.5 C557.5,282.5 557.5,282.5 595,282.5" fill="none" stroke="var(--azure)" stroke-width="1.4" marker-end="url(#domain-knowledge-refs)"/>
+<text x="557.5" y="275.5" text-anchor="middle" font-size="11" fill="var(--sub)">相关知识</text>
+<path d="M520,72.5 C557.5,72.5 557.5,282.5 595,282.5" fill="none" stroke="var(--azure)" stroke-width="1.4" marker-end="url(#domain-knowledge-refs)"/>
+<text x="557.5" y="170.5" text-anchor="middle" font-size="11" fill="var(--sub)">描述召回</text><a href="#/creative-lineage" aria-label="阅读AssetVersion">
+<rect x="15" y="30" width="220" height="85" rx="7" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="125.0" y="66.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="15" fill="var(--ink)">AssetVersion</text>
+<text x="125.0" y="88.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="var(--sub)">原件 / 派生 / 作品文件</text></a><a href="#/media-understanding" aria-label="阅读AnnotationSet">
+<rect x="300" y="30" width="220" height="85" rx="7" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="410.0" y="66.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="15" fill="var(--ink)">AnnotationSet</text>
+<text x="410.0" y="88.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="var(--sub)">片段描述 · 标签版本</text></a><a href="#/account-model" aria-label="阅读AccountPackage">
+<rect x="600" y="30" width="185" height="85" rx="7" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="692.5" y="66.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="15" fill="var(--ink)">AccountPackage</text>
+<text x="692.5" y="88.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="var(--sub)">目标 · 规则 · 案例</text></a><a href="#/resource-planning" aria-label="阅读ResourceItem">
+<rect x="15" y="240" width="220" height="85" rx="7" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="125.0" y="276.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="15" fill="var(--ink)">ResourceItem</text>
+<text x="125.0" y="298.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="var(--sub)">当前可用性另行确认</text></a><a href="#/learning" aria-label="阅读MemoryRecord">
+<rect x="300" y="240" width="220" height="85" rx="7" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="410.0" y="276.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="15" fill="var(--ink)">MemoryRecord</text>
+<text x="410.0" y="298.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="var(--sub)">事实 / 经历 / 程序</text></a><a href="#/context" aria-label="阅读ContextManifest">
+<rect x="600" y="240" width="185" height="85" rx="7" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="692.5" y="276.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="15" fill="var(--ink)">ContextManifest</text>
+<text x="692.5" y="298.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="var(--sub)">这次决定实际读取</text></a>
+</svg>
+<figcaption>内容资产保存可检查的材料，描述与记忆保存不同语义，现实资源保存当前条件。上下文面向某一次决定组合它们，并记录实际引用。</figcaption>
+</figure>
+<h2>经营主体与资产的参照</h2>
+<p>商品、服务、品牌或活动是内容表达的经营主体。商品目录使用稳定主体 ID，款式与颜色尺码变体分别保存共同事实和差异，SKU 保留商家或来源系统的映射。价格与可售库存按来源、地点和时间形成观察；可拍样品与场景由现实资源目录描述。</p>
+<p>资产关联说明一张照片或一个片段展示哪个主体、适用哪些变体，以及它在画面中的区域、时间和角色。人工修图、工作流处理和生成成品形成新的资产版本，继续引用已知输入与主体事实。主体更正与退役沿关系定位受影响工作，发布前核对实际采用的有效条件。</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>记录</th><th>持有的事实</th></tr>
+</thead>
+<tbody>
+<tr><td>Subject / Product / Variant</td><td>稳定经营身份、共同属性与变体差异。</td></tr>
+<tr><td>CatalogVersion / ExternalSkuMapping</td><td>确认属性、来源版本与商家识别码。</td></tr>
+<tr><td>InventorySnapshot / PriceObservation</td><td>可售数量、位置、价格、取得时间与有效条件。</td></tr>
+<tr><td>AssetSubjectLink</td><td>款式或变体适用范围、画面定位、展示角色及确认状态。</td></tr>
+</tbody>
+</table>
+</div>
+<h2>内容与知识对象</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>对象</th><th>权威内容</th><th>关键关系</th></tr>
+</thead>
+<tbody>
+<tr><td>Asset / AssetVersion / Blob</td><td>素材身份、内容版本与文件字节</td><td>原件、转录、工程和作品文件共同使用这一内容层。</td></tr>
+<tr><td>MediaSegment / AnnotationSet</td><td>时间或区域锚点、通用描述、模型与人工修订</td><td>指向确定资产及标签体系版本。</td></tr>
+<tr><td>MemoryRecord</td><td>事实、经历、偏好或方法的语义记录</td><td>引用资产、运行或观测证据，带作用域与有效期。</td></tr>
+<tr><td>ResourceItem / Availability</td><td>现实资源身份、当前条件和可用窗口</td><td>可关联历史视觉线索，经确认参与拍摄。</td></tr>
+<tr><td>AccountPackage</td><td>经营目标、表达、案例与方法引用</td><td>归属稳定账号，引用共享品牌资料和资产。</td></tr>
+</tbody>
+</table>
+</div>
+<h2>决定与执行对象</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>对象</th><th>负责的问题</th><th>关键关系</th></tr>
+</thead>
+<tbody>
+<tr><td>SignalEnvelope / IngestBatch</td><td>变化如何进入、是否已接收完整批次</td><td>保留原始来源、时间、版本与因果关联。</td></tr>
+<tr><td>OpportunityBundle / MatchDecision / Allocation</td><td>什么值得做、交给谁、如何分配资源</td><td>引用信号、素材片段、账号包与预算。</td></tr>
+<tr><td>WorkItem / Run</td><td>持续目标与本次采用的执行基线</td><td>关联账号、简报、方法发布与原生会话。</td></tr>
+<tr><td>PlanRevision / ContextManifest</td><td>本次怎样推进、每次决定读了什么</td><td>计划依赖与实际证据随观察追加。</td></tr>
+<tr><td>CreativeVersion / Review</td><td>哪一份组合接受了什么检查与决定</td><td>创意归属具体账号，素材字节可共享。</td></tr>
+<tr><td>Publication / Delivery</td><td>平台发生了什么、结果怎样传给人</td><td>发布回执与通知送达分别结算。</td></tr>
+</tbody>
+</table>
+</div>
+<h2>结果与改进对象</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>对象</th><th>负责的问题</th><th>关键关系</th></tr>
+</thead>
+<tbody>
+<tr><td>FeedbackObservation</td><td>在什么窗口取得什么结果</td><td>作品身份、指标定义、时间、来源与修订。</td></tr>
+<tr><td>QualityAssessment / AccountAssessment</td><td>内容对什么用途有多大价值</td><td>技术、事实、相关性、成本与表现分维度记录。</td></tr>
+<tr><td>ImprovementProposal / Experiment</td><td>改什么、为什么、怎样比较</td><td>基线、候选、证据、测试集及停止规则。</td></tr>
+<tr><td>PolicyRelease / ReleaseManifest</td><td>后续工作采用哪套经过准入的方法</td><td>关联定义提交、能力版本、评测与启用范围。</td></tr>
+<tr><td>CaptureBrief / CaptureTask</td><td>未来需要取得什么材料</td><td>目标片段、现实资源、镜头与回传验收。</td></tr>
+</tbody>
+</table>
+</div>
+<h2>一条完整关系链</h2>
+<pre><code>拍摄批次 B-7 → 原片 A-12@1 → 片段 00:12–00:18
+                    ↓
+             通用标注 N-3 / taxonomy@2
+                    ↓
+机会 O-8 ← 行业信号 S-4 + 账号包 K@6
+  → 选择 D-9 → 工作 W-17 → Run R-1 / release@5
+  → Plan P-1 → Context C-1 → 工具结果
+  → Plan P-2 → Context C-2 → 创意 V-3 / 账号 K
+  → Review RV-4 → Publication PUB-42
+  → Observation OB-8 → Assessment AS-3
+  → Proposal IP-2 → Experiment EX-6 → release@6
+                                      ↓
+                               新工作或补拍任务</code></pre>
+<p>每条箭头都有具体含义。素材标注提供描述，账号匹配作用途判断；观测描述取得的数据，评价解释特定用途，候选改进描述拟改变的方法。读者可以沿这些关系追问一个决定依据什么，以及它影响了哪些后续工作。</p>
+<h2>版本如何共同进入一次运行</h2>
+<p>Run 保存主输入、账号包、方法发布、模型与工具选择。PlanRevision 记录该方法下的动态步骤变化，ContextManifest 为每次决策记录实际阅读材料。新证据追加为新的上下文记录，主动替换主基线则创建新的 Run。</p>
+<p>CreativeVersion 归属于一个账号，包含正文、媒体和呈现配置。跨账号使用相同素材时，为各账号形成自己的组合、检查与发布记录。一个创意可有多份审核意见，最终提交对应明确的批准范围。</p>
+<h2>哪条记录决定状态</h2>
+<p>业务账本持有对象身份、版本关系和业务状态；DSH 日志持有原生输入、工具和轮次事实；外部平台与实际文件提供行动结果。Run 关联它们，恢复器核对后补齐结算。</p>
+<p>索引、目录、看板和摘要是派生视图。观测更正生成修订，方法启用切换发布指针，删除与撤销传播到新读取路径。历史保留实际采用的关系，并展示内容的当前可用性。</p>
+<h2>每个命名范围都有用途</h2>
+<p>品牌或项目范围决定可共享材料，账号范围决定内容归属，工作范围决定当前目标，运行范围决定输入基线。访问检查在检索之前执行，标签体系与素材描述保持账号独立，匹配和评价带上具体账号及用途。</p>
+<p>这使同一套模型能够承接少量或大量经营对象。增加账号会增加记录与候选规模，执行并发仍由实际工作和资源决定；新增能力通过稳定的输入、输出和状态合同参与。</p>

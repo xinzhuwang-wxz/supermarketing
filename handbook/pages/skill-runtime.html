@@ -1,0 +1,155 @@
+<p>技能说明一种工作方法，工具提供具体动作，业务服务拥有对象与状态。动态运行根据目标、资料与观察选择技能和工具，控制服务验证调用条件，DSH执行并记录实际结果。</p>
+<p>能力可以组合成图文制作，也可以服务研究、素材理解、补拍验收或流程评测。每次调用都通过相同的身份、权限、资源和结果合同进入业务工作，输出成为后续决策的观察。</p>
+<h2>从技能说明到一条可核实的链接</h2>
+<p>编辑在「画像」确定账号要求，在「技能中心」查看写作方法。采编时，<code>easel/editorial_profiles.py</code> 选择栏目和已有适配器，<code>easel/generation_contract.py</code> 把账号要求、技能与任务输入固定到本轮检查。主技能与参考材料都要按实际取用的版本核对。取得公告链接后，还要确认它指向活动原文并已写入目标平台稿。</p>
+<h2>三个层次的定义</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>层次</th><th>保存内容</th><th>版本治理</th></tr>
+</thead>
+<tbody>
+<tr><td>Skill / 方法</td><td>适用条件、输入输出、提示、案例、检查与决策点</td><td>保存技能声明及版本，统一发布时可引用 Git 提交。</td></tr>
+<tr><td>Tool / 能力</td><td>schema、执行、输出、错误、取消与副作用类别</td><td>能力目录登记版本及兼容条件。</td></tr>
+<tr><td>业务服务</td><td>账号、资产、记忆、工作、审核和发布状态</td><td>事务合同、修订与当前授权。</td></tr>
+</tbody>
+</table>
+</div>
+<p>一个“教程制作”方法可以先研究，再决定用图文还是视频；工具仍明确接收资产或结构化输入。策略允许的决策范围与预算决定系统可以自行选择到哪里，重要的授权变化交给明确决定。</p>
+<h2>能力目录如何帮助计划</h2>
+<p>CapabilityDirectory记录能力标识、版本、输入类型、输出合同、资源类别、提供方可用性、费用与动作类别。Agent从摘要发现相关方法，再按需要读取完整说明、模板与案例。计划提案引用具体能力，准入时解析到实际可用版本。</p>
+<p>运行基线记录实际选择。工具发现新材料或生成结果时，追加ContextManifest与观察；需要改变主要能力基线时建立后续Run。新增工具先经契约检查、案例比较与版本发布，成为后续计划可以选择的能力。</p>
+<h2>一次调用如何形成可靠观察</h2>
+<figure class="diagram journal sequence">
+<div class="figtitle"><span>FIG. 40</span><b>工具结果进入动态控制</b>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="工具结果进入动态控制" viewBox="0 0 720 626">
+<title>工具结果进入动态控制</title>
+<defs>
+    <pattern id="sm-9d5fd98e35-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--rule)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="sm-9d5fd98e35-arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--sub)"/>
+    </marker>
+    <marker id="sm-9d5fd98e35-arrow-cyan" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--azure)"/>
+    </marker>
+    <marker id="sm-9d5fd98e35-arrow-open" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polyline points="0 0, 10 3.5, 0 7" fill="none" stroke="var(--sub)" stroke-width="1.5"/>
+    </marker>
+  </defs>
+<rect x="0" y="0" width="720" height="626" rx="4" fill="var(--paper)" opacity="1"/>
+<rect x="0" y="0" width="720" height="626" rx="0" fill="url(#sm-9d5fd98e35-grid)" opacity="0.55"/>
+<path d="M94.5 60L94.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<text x="94.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">DSH 决策</text>
+<path d="M271.5 60L271.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<text x="271.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">工具流水线</text>
+<path d="M448.5 60L448.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<text x="448.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">能力与业务服务</text>
+<path d="M625.5 60L625.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<text x="625.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">计划控制</text>
+<path d="M98.5 109H266.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-9d5fd98e35-arrow)"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="40.49200000000002" y="75" width="285.01599999999996" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="93" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">01   提交准入节点与typed inputs</text>
+<path d="M271.5 172h39v18H271.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-9d5fd98e35-arrow)"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="124.936" y="141" width="293.128" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="271.5" y="159" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">02   校验schema、范围、权限与预算</text>
+<path d="M275.5 241H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-9d5fd98e35-arrow)"/>
+<rect x="267.5" y="234" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="234" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="444.5" y="232" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="232" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="240.57999999999998" y="207" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="225" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">03   取得资源并执行实际动作</text>
+<path d="M448.5 304h39v18H448.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-9d5fd98e35-arrow)"/>
+<rect x="444.5" y="300" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="300" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="313.48" y="273" width="270.03999999999996" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="448.5" y="291" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">04   校验文件或记录外部操作状态</text>
+<path d="M444.5 373H276.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-9d5fd98e35-arrow)"/>
+<rect x="444.5" y="366" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="366" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="267.5" y="364" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="364" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="232.78" y="339" width="254.44" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="357" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">05   返回结构化结果与证据引用</text>
+<path d="M267.5 439H99.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-9d5fd98e35-arrow)"/>
+<rect x="267.5" y="432" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="432" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="90.5" y="430" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="430" width="8" height="23" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="68.41600000000001" y="405" width="229.16799999999998" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="423" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">06   保存原生tool/result</text>
+<path d="M98.5 505H620.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-9d5fd98e35-arrow)"/>
+<rect x="90.5" y="498" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="498" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="621.5" y="496" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="496" width="8" height="23" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="240.57999999999998" y="471" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="489" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">07   提出基于观察的后续计划</text>
+<path d="M621.5 571H99.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-9d5fd98e35-arrow)"/>
+<rect x="621.5" y="564" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="564" width="8" height="15" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="90.5" y="562" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="562" width="8" height="23" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="240.57999999999998" y="537" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="555" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">08   接纳修订或返回具体条件</text>
+</svg>
+<ol class="seq-list">
+<li><strong>DSH 决策   →   工具流水线</strong>提交准入节点与typed inputs</li>
+<li><strong>工具流水线  ↻</strong>校验schema、范围、权限与预算</li>
+<li><strong>工具流水线   →   能力与业务服务</strong>取得资源并执行实际动作</li>
+<li><strong>能力与业务服务  ↻</strong>校验文件或记录外部操作状态</li>
+<li><strong>能力与业务服务   →   工具流水线</strong>返回结构化结果与证据引用</li>
+<li><strong>工具流水线   →   DSH 决策</strong>保存原生tool/result</li>
+<li><strong>DSH 决策   →   计划控制</strong>提出基于观察的后续计划</li>
+<li><strong>计划控制   →   DSH 决策</strong>接纳修订或返回具体条件</li>
+</ol>
+<figcaption>工具返回实际发生的结果，模型据此提出下一步；准入服务继续维护合同。</figcaption>
+</figure>
+<h2>动作类别决定重试和取消</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>类别</th><th>典型动作</th><th>恢复方式</th></tr>
+</thead>
+<tbody>
+<tr><td>只读</td><td>查询、搜索、读取资产</td><td>在范围内有界重试，保留取得时间。</td></tr>
+<tr><td>确定性本地处理</td><td>裁切、转码、量测</td><td>输入指纹与产物检查决定复用或重算。</td></tr>
+<tr><td>异步生成</td><td>图像、视频、音乐作业</td><td>保存job_id，沿原作业查询与下载。</td></tr>
+<tr><td>业务写入</td><td>资料、标注、创意登记</td><td>expected_revision与操作身份核对。</td></tr>
+<tr><td>外部写入</td><td>草稿、发表、评论回复</td><td>Publication操作与回执核查。</td></tr>
+</tbody>
+</table>
+</div>
+<p>取消信号传到实际提供方，资源清单记录进程、连接与临时文件。工具结算说明哪些成果可用、哪些外部工作仍待核查。业务控制按结果选择恢复、改换方法、等待或结束。</p>
+<h2>从模型判断到确定性检查</h2>
+<p>模型选择角度、组织叙事、解释差异；工具量测尺寸、字幕时间、文件摘要和实际数据；业务服务核对账号、版本与授权。质量评价分别保存技术可用、事实与使用条件、用途适配、返工和成本，具体作品还关联平台观察。</p>
+<p>例如视觉模型建议某片段适合开头，工具返回片段时间和画面信息，账号任务结合受众与目标作出AccountAssessment。一次表现好的成稿成为案例，后续方法提炼和启用进入独立改进流程。</p>
+<h2>方法与图节点如何复用</h2>
+<p>同一技能可以作为粗粒度节点，也可以拆成有独立输出的步骤。公共转录或通用标注按资产版本复用，各账号的用途判断保留自己的上下文与结果。启用流程时固定节点配置和依赖，运行保留实际采用的输入和步骤结果。团队可以另外用 Git 审查定义差异。</p>
+<p>改变提示词形成定义候选，当前任务的局部修订保留在本次计划。经过案例回放证明有效的修改再进入PolicyRelease，运营可以查看差异、适用范围与回退路径。</p>
+<h2>扩展一项能力的完整验收</h2>
+<p>从真实输入到文件、业务登记、原生事件和可见结果验证一条调用。覆盖缺参、错误账号、失效引用、预算耗尽、取消和重启，再检查相同逻辑请求重投及外部结果不完整的处理。</p>
+<p>能力进入系统后，观测持续记录成本、延迟和失败类别。计划器根据实际表现选择路径，改进层针对薄弱环节提出工具、方法或采集变化，整套执行始终保持可解释结果。</p>
+<h2>一个工具怎样返回可用于选择的结果</h2>
+<p>片段检查返回技术量测、动作覆盖判断和证据时间段，而非只给一句完成。计划器可以据此选择直接采用、进一步读取原片、换用另一片段或提出CaptureTask。每个选项再交给控制服务核对预算与实际资源，工具观察形成对应计划修订的依据。</p>
+<p>如果判断方法升级，新能力版本在同一素材样本上比较标注准确、片段定位和人工返工，原报告继续声明旧版本。通过后由新PolicyRelease采用。一次工具结果解决当前任务，一组评测结果才推动长期方法变化。</p>
+<h2>能力失败也应有类型</h2>
+<p>缺素材、权限撤回、参数错误、资源繁忙、供应商暂时失败和结果核查分别返回稳定类别。计划器根据类别提出不同动作，界面直接定位用户可修复项。没有实际执行的调用记录其准入结果，已产生副作用的调用保存操作与回执路径。</p>
+<p>技能选择、工具执行与最终采用分别留下记录，评价可以定位是方法选择、能力质量还是结果使用产生了差距，再提出相应层次的改进。</p>

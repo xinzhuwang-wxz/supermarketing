@@ -1,0 +1,158 @@
+<p>内容制作会经历多次判断：方向是否值得继续、分镜是否清楚、预览是否可读、最终文件是否完整，以及这份内容是否可以交给某个账号发表。每种判断覆盖不同对象。审核服务将这些关口分别记录，让系统能够在既定策略内自动推进，也能在具体材料上请求人的决定。</p>
+<p>Review 保存阶段、被审版本、规则、证据与决定。质量工具产生量测，模型解释语义与风格，运营提供业务与审美判断。AccountPackage 引用审核和发表策略，最终操作在动作边界检查有效批准、绑定与授权。</p>
+<h2>工作室里的确认按钮会做什么</h2>
+<p>在「编辑文档」中点文字修改，拖动段落或图片调序，再点「保存平台稿」。如果页面要求「保存新修订」，保存后按新版本核对。保留原稿、初稿和已确认终稿，可以在「版本回看」比较。</p>
+<p>若服务明确返回可直接确认的标记，并且当前版本、账号和检查结果都符合要求，界面可省去重复审校。仅有原稿独审记录时，仍按当前平台稿的提示处理。缺件、明确返工、账号换绑、版本变化或未决冲突都要先处理。</p>
+<p>公众号文章已确认具备存稿权限的目标，且页面显示「确认定稿」时，确认会尝试将这版写入指定草稿箱。显示「仅确认审核」时只记录审核结果。定稿后另查草稿写入结果，实际发表还要查作品或登记记录。</p>
+<h2>制作流程可设置哪些检查</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>关口</th><th>被审对象</th><th>通过后的作用</th></tr>
+</thead>
+<tbody>
+<tr><td>设计</td><td>目标、角度、计划或分镜版本。</td><td>允许按选定方案继续制作。</td></tr>
+<tr><td>预览</td><td>实际预览组合及局部反馈。</td><td>允许进行对应修订或最终渲染。</td></tr>
+<tr><td>技术检查</td><td>成品文件、字幕、声音、规格与完整性。</td><td>形成可交付文件的量测结果。</td></tr>
+<tr><td>发表批准</td><td>目标账号、CreativeVersion、平台动作和有效策略。</td><td>为具体发布操作提供批准依据。</td></tr>
+</tbody>
+</table>
+</div>
+<p>阶段通过各自关联完成条件，最终发表具有独立范围。一个设计可以通过后仍需要调整成片；一个技术合格文件也要经过目标账号的内容与使用条件判断。</p>
+<h2>审核记录固定实际覆盖</h2>
+<pre><code>Review
+  review_id, kind, scope, revision
+  account_id, creative_version_or_plan
+  content_digest, presentation_digest
+  rule_versions, policy_release
+  checks[], evidence_refs[], comments[]
+  decision, decision_source, decided_at
+  applies_to_action?, validity, supersedes?</code></pre>
+<p>检查项保存定义、方法版本、实际输入与结果。商品内容核对 CatalogVersion、AssetLink 与画面真实一致性，价格、折扣和可售断言引用有时点及渠道的观察。意见锚定文字范围、图片区域或视频轨道及时间段。决定来源可以是人工，也可以是已启用策略下的自动判断；两者都引用明确对象和条件。</p>
+<figure class="diagram journal sequence">
+<div class="figtitle"><span>FIG. 44</span><b>动态制作中的阶段门与最终交付</b>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="动态制作中的阶段门与最终交付" viewBox="0 0 720 626">
+<title>动态制作中的阶段门与最终交付</title>
+<defs>
+    <pattern id="sm-e8534ca9c4-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--rule)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="sm-e8534ca9c4-arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--sub)"/>
+    </marker>
+    <marker id="sm-e8534ca9c4-arrow-cyan" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--azure)"/>
+    </marker>
+    <marker id="sm-e8534ca9c4-arrow-open" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polyline points="0 0, 10 3.5, 0 7" fill="none" stroke="var(--sub)" stroke-width="1.5"/>
+    </marker>
+  </defs>
+<rect x="0" y="0" width="720" height="626" rx="4" fill="var(--paper)" opacity="1"/>
+<rect x="0" y="0" width="720" height="626" rx="0" fill="url(#sm-e8534ca9c4-grid)" opacity="0.55"/>
+<path d="M94.5 60L94.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<text x="94.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">动态计划</text>
+<path d="M271.5 60L271.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<text x="271.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">检查与审核</text>
+<path d="M448.5 60L448.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<text x="448.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">运营 / 策略</text>
+<path d="M625.5 60L625.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<text x="625.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">发布服务</text>
+<path d="M98.5 109H266.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-e8534ca9c4-arrow)"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="79.17999999999999" y="75" width="207.64000000000001" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="93" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">01   提交设计或预览版本</text>
+<path d="M275.5 175H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-e8534ca9c4-arrow)"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="444.5" y="166" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="166" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="248.38" y="141" width="223.24" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="159" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">02   量测、依据与定位意见</text>
+<path d="M444.5 241H99.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-e8534ca9c4-arrow)"/>
+<rect x="444.5" y="234" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="234" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="90.5" y="232" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="232" width="8" height="23" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="167.68" y="207" width="207.64000000000001" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="271.5" y="225" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">03   决定继续或修订方案</text>
+<path d="M98.5 307H266.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-e8534ca9c4-arrow)"/>
+<rect x="90.5" y="300" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="300" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="267.5" y="298" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="298" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="71.38" y="273" width="223.24" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="291" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">04   返回新组合及实际成品</text>
+<path d="M275.5 373H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-e8534ca9c4-arrow)"/>
+<rect x="267.5" y="366" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="366" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="444.5" y="364" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="364" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="263.98" y="339" width="192.04" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="357" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">05   核对最终发表条件</text>
+<path d="M444.5 439H276.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-e8534ca9c4-arrow)"/>
+<rect x="444.5" y="432" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="432" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="267.5" y="430" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="430" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="256.18" y="405" width="207.64000000000001" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="423" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">06   记录对应范围的批准</text>
+<path d="M275.5 505H620.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-e8534ca9c4-arrow)"/>
+<rect x="267.5" y="498" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="498" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="621.5" y="496" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="496" width="8" height="23" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="326.584" y="471" width="243.83199999999997" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="448.5" y="489" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">07   交付批准 ID 与组合摘要</text>
+<path d="M621.5 571H276.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-e8534ca9c4-arrow)"/>
+<rect x="621.5" y="564" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="564" width="8" height="15" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="267.5" y="562" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="562" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="336.88" y="537" width="223.24" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="448.5" y="555" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">08   动作前核对当前有效性</text>
+</svg>
+<ol class="seq-list">
+<li><strong>动态计划   →   检查与审核</strong>提交设计或预览版本</li>
+<li><strong>检查与审核   →   运营 / 策略</strong>量测、依据与定位意见</li>
+<li><strong>运营 / 策略   →   动态计划</strong>决定继续或修订方案</li>
+<li><strong>动态计划   →   检查与审核</strong>返回新组合及实际成品</li>
+<li><strong>检查与审核   →   运营 / 策略</strong>核对最终发表条件</li>
+<li><strong>运营 / 策略   →   检查与审核</strong>记录对应范围的批准</li>
+<li><strong>检查与审核   →   发布服务</strong>交付批准 ID 与组合摘要</li>
+<li><strong>发布服务   →   检查与审核</strong>动作前核对当前有效性</li>
+</ol>
+<figcaption>阶段检查推动制作，发表批准对应具体账号与动作；计划修改会明确指出受影响的检查。</figcaption>
+</figure>
+<h2>自动化程度按账号策略决定</h2>
+<p>人工模式将最后作品交给运营确认或在官方平台操作；草稿模式在检查满足后准备平台草稿；自动模式在明确授权的题材、频次、预算和质量条件内提交。策略还定义哪些情况转为人工，例如身份核对异常、关键事实缺失或新的素材使用条件。</p>
+<p>可量测的文件检查自动执行，明确规则下的可逆修订可以继续推进。表达、视觉和风险判断保留实际证据与置信状态，达到需要人的决定的条件时返回具体问题。运营调整范围会形成新的策略版本，后续动作读取当前有效权限。</p>
+<h2>评价维度怎样进入关口</h2>
+<p>技术可用性、事实与使用条件、账号契合和用途相关性分别提供检查输入。历史表现帮助选择方案，最终批准仍核对本次实际内容和条件。检查结果包括通过、需修订、待材料或待决定，附可执行原因与定位。</p>
+<p>Agent 可以根据失败原因提议换素材、调整处理方法、增加研究或补拍。控制服务验证计划修订的预算、依赖和权限后接纳。审核记录连接触发问题与修订结果，运营可以看见为什么这条制作链改变了路径。</p>
+<h2>局部改动怎样复用检查</h2>
+<p>正文未变而封面替换时，文字事实检查可以引用同一正文与规则的已有证据，图文一致性、封面可读性和呈现检查重新执行。新 Review 显示继承证据和新结果，批准覆盖新的完整组合。</p>
+<p>修改旁白时，声音、字幕和时间线随依赖更新；模板或字体变化影响呈现摘要；账号规则变化按适用字段定位待交付作品。具体重查范围由依赖和检查合同决定，原检查保留原对象。</p>
+<h2>问题与决定可跨等待继续</h2>
+<p>问题携带工作项、Run、阶段与原生 call 身份，页面刷新和延后回答仍能回到同一判断。回答补足既定条件时追加交互事件与新的 ContextManifest，切换主要输入或策略基线时建立新 Run。</p>
+<p>重复回答按问题身份合并，迟到决定核对被审版本是否仍适用。并发编辑保留各自草稿与基线，当前 Review 的 revision 控制决定提交。撤回批准会更新有效状态并找出尚未执行的相关发布意图。</p>
+<h2>提交时怎样消除版本含糊</h2>
+<p>发布准备读取创意版本、主体与变体事实、实际文件摘要、最终批准、排期 revision 和目标绑定，在业务事务中保存提交快照。进入平台动作前再次检查当前权限、素材使用条件、绑定和本次实际采用的商品资格。价格或库存观察过期时，涉及具体断言的动作转为重新查询、人工确认或修订后重审；其他内容按自己的依赖条件继续。版本差异返回明确的重新准备要求，草稿继续保留。</p>
+<p>已经发送的外部动作由 Publication 核查实际结果。后来的撤回或内容修订形成后续处置，历史记录继续说明当时批准和实际发表的对象。人的判断、自动策略与平台事实在这条链上各有明确位置。</p>
+<h2>一次自动流程中的人工接点</h2>
+<p>设计自动草稿流程时，需要分别检查技术条件、目标账号、动作授权和这版稿件的批准范围。遇到产品参数冲突时，任务停在具体事实问题，其他独立内容继续。运营回答后，原 Run 追加交互和新上下文，计划重新核对相关稿件与检查。</p>
+<p>若运营同时要求更换产品和发布策略，则建立新基线与 Run。系统展示原成果、变化原因和新的批准范围。人工介入由工作中的实际决定触发，阶段状态与最终发表权限始终分别记录。</p>
+<h2>审核也参与方法改进</h2>
+<p>系统记录问题发现位置、修订次数、等待时间、人工返工与漏检案例。评价服务可以据此提出更有效的量表、前置素材检查或制作步骤。评测定义与被优化策略分别版本化，避免用放宽标准替代质量改善。</p>
+<p>一条审核意见既帮助完成当前作品，也可成为情景记忆或评测样本。是否形成长期规则、是否升级流程，依据适用范围与改进策略处理，具体决定可从作品回查。</p>

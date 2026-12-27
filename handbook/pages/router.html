@@ -1,0 +1,138 @@
+<p>“把领号提示移到开头”从一篇馆讯里发出时，先找这篇稿和当前修订。从普通对话里收到同一句话时，若馆讯和亲子共读各有一份草稿，先让编辑选定对象。确定归属后，才决定把改动交给编辑、Agent 或现有工作流。</p>
+<p>账号目录可以持续增长，活动工作数量随真实机会与资源变化。Router 按层次取得摘要和候选，将复杂研究与创作交给有明确目标的工作项。同一工作身份保持跨入口的交流连续，各项执行拥有自己的上下文和运行状态。</p>
+<h2>接收、识别与归属</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>输入带来的信息</th><th>路由动作</th><th>持久结果</th></tr>
+</thead>
+<tbody>
+<tr><td>明确 work_item / question / publication 引用</td><td>核对归属与当前状态，递交给原责任方</td><td>追加输入和因果关联。</td></tr>
+<tr><td>新的经营目标或机会信号</td><td>建立或更新 OpportunityBundle</td><td>保存目标范围与候选处理路径。</td></tr>
+<tr><td>同主题、同批次的连续事件</td><td>按有效窗口合并</td><td>保留成员事件和合并理由。</td></tr>
+<tr><td>重复来源事件</td><td>返回既有处理关联</td><td>记录接收与去重事实。</td></tr>
+<tr><td>关键对象尚不明确</td><td>提出具体身份或目标问题</td><td>保存待归属项与回答位置。</td></tr>
+</tbody>
+</table>
+</div>
+<p>路由使用稳定 ID 查关系，显示名称只辅助阅读。用户在作品页修改封面时，消息携带作品与工作项身份；外部渠道回复则先通过 Delivery、Publication 或消息线程映射到原工作。模糊语义由模型协助判断，最终归属由业务服务验证后保存。</p>
+<h2>路由读取分层上下文</h2>
+<p>第一层读取信封、显式引用、经营范围和已有活动状态。第二层只为需要的新机会读取账号摘要与硬条件。第三层在候选接近、证据不足或出现冲突时展开相关案例、素材片段和历史决定。每次决策的 ContextManifest 记录实际取得的资料与版本。</p>
+<p>这种组织把低成本身份判断与高成本语义判断分开。明确后续消息能够及时回到工作，新的复杂材料再进入研究和匹配。用户纠正归属时，系统保留原决定、修正和原因，后续相似路由可以将其作为有范围的案例。</p>
+<h2>从候选到组合选择</h2>
+<p>账号召回先按品牌范围、平台能力、启用条件与主题过滤，再融合词法、标签、语义和历史渠道。精排只展开有限候选的深层资料，解释素材适配、角度、缺口与成本。机会分配同时考虑账号频率、重复、多样性、活动覆盖、时效及审核容量。</p>
+<p>路由结果可以建立制作、研究、补拍或观察工作，也可以延后和跳过。MatchDecision 与 Allocation 分别保存适配判断和整体资源选择，运营可以展开每个理由，调整候选或选择其他路径。</p>
+<figure class="diagram journal sequence">
+<div class="figtitle"><span>FIG. 32</span><b>同一入口中的后续工作和新机会</b>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="同一入口中的后续工作和新机会" viewBox="0 0 720 626">
+<title>同一入口中的后续工作和新机会</title>
+<defs>
+    <pattern id="sm-9780ab65a8-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--rule)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="sm-9780ab65a8-arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--sub)"/>
+    </marker>
+    <marker id="sm-9780ab65a8-arrow-cyan" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--azure)"/>
+    </marker>
+    <marker id="sm-9780ab65a8-arrow-open" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polyline points="0 0, 10 3.5, 0 7" fill="none" stroke="var(--sub)" stroke-width="1.5"/>
+    </marker>
+  </defs>
+<rect x="0" y="0" width="720" height="626" rx="4" fill="var(--paper)" opacity="1"/>
+<rect x="0" y="0" width="720" height="626" rx="0" fill="url(#sm-9780ab65a8-grid)" opacity="0.55"/>
+<path d="M94.5 60L94.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<text x="94.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">信号入口</text>
+<path d="M271.5 60L271.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<text x="271.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">Router</text>
+<path d="M448.5 60L448.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<text x="448.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">机会与控制</text>
+<path d="M625.5 60L625.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<text x="625.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">DSH 工作</text>
+<path d="M98.5 109H266.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-9780ab65a8-arrow)"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="63.58" y="75" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="93" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">01   带来源与对象引用的变化</text>
+<path d="M271.5 172h39v18H271.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-9780ab65a8-arrow)"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="159.88" y="141" width="223.24" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="271.5" y="159" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">02   去重、权限与归属解析</text>
+<path d="M275.5 241H620.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-9780ab65a8-arrow)"/>
+<rect x="267.5" y="234" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="234" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="621.5" y="232" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="232" width="8" height="23" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="313.48" y="207" width="270.03999999999996" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="448.5" y="225" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">03   明确后续输入，沿原工作递交</text>
+<path d="M275.5 307H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-9780ab65a8-arrow)"/>
+<rect x="267.5" y="300" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="300" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="444.5" y="298" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="298" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="232.78" y="273" width="254.44" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="291" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">04   新机会进入召回与组合分配</text>
+<path d="M448.5 370h39v18H448.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-9780ab65a8-arrow)"/>
+<rect x="444.5" y="366" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="366" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="313.48" y="339" width="270.03999999999996" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="448.5" y="357" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">05   决定研究、制作、补拍或延后</text>
+<path d="M452.5 439H620.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-9780ab65a8-arrow)"/>
+<rect x="444.5" y="432" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="432" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="621.5" y="430" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="430" width="8" height="23" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="417.58" y="405" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="537.0" y="423" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">06   准入后的工作及计划步骤</text>
+<path d="M621.5 505H453.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-9780ab65a8-arrow)"/>
+<rect x="621.5" y="498" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="498" width="8" height="15" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="444.5" y="496" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="496" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="417.58" y="471" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="537.0" y="489" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">07   观察结果与计划修订提案</text>
+<path d="M444.5 571H276.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-9780ab65a8-arrow)"/>
+<rect x="444.5" y="564" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="564" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="267.5" y="562" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="562" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="240.57999999999998" y="537" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="555" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">08   汇总结果和需要人的决定</text>
+</svg>
+<ol class="seq-list">
+<li><strong>信号入口   →   Router</strong>带来源与对象引用的变化</li>
+<li><strong>Router  ↻</strong>去重、权限与归属解析</li>
+<li><strong>Router   →   DSH 工作</strong>明确后续输入，沿原工作递交</li>
+<li><strong>Router   →   机会与控制</strong>新机会进入召回与组合分配</li>
+<li><strong>机会与控制  ↻</strong>决定研究、制作、补拍或延后</li>
+<li><strong>机会与控制   →   DSH 工作</strong>准入后的工作及计划步骤</li>
+<li><strong>DSH 工作   →   机会与控制</strong>观察结果与计划修订提案</li>
+<li><strong>机会与控制   →   Router</strong>汇总结果和需要人的决定</li>
+</ol>
+<figcaption>路由贯穿连续输入；执行后的新观察回到控制循环，后续路径据此形成。</figcaption>
+</figure>
+<h2>策略发布与一次决定</h2>
+<p>路由方法由 PolicyRelease 描述，包括对象匹配、候选预算、自动处理范围和升级条件。一次路由记录引用实际发布版本、输入信封、候选快照及决定原因。策略候选在评测后启用，正在进行的 Run 保持其原发布基线，新的运行读取生效指针。</p>
+<p>执行中发现新的事实可以修订 PlanRevision，并追加步骤上下文。改变主要目标或采用新的策略发布时，创建新 Run。Router 保存旧新关系，让用户知道这次变化是补充原工作，还是开启新的基线。</p>
+<h2>背压首先影响进入工作的数量</h2>
+<p>活动队列与审核积压接近预算时，Router 可以扩大合并窗口、缩小精排候选、优先处理截止临近与明确回复，将低时效观察延后。每次降级保存原因与恢复条件，用户能看见哪些机会仍在等待。</p>
+<p>高优先级保留有限容量，普通工作通过等待时间老化获得机会。新账号和低频账号有独立覆盖观察，探索额度支持有价值但历史较少的候选。账号数量影响目录和检索，实际执行数量由分配与准入决定。</p>
+<h2>故障和重复递交</h2>
+<p>路由决定与待递交意图在同一事务中提交，outbox 使用稳定请求身份交给责任方。接收确认丢失时核查原递交，已开始的工作继续归原 work_item。归属无法确定的输入留在待处理列表，其他清楚的工作按条件推进。</p>
+<p>原工作已结束后到达的回复，先解释它与原成果的关系，再形成后续修订或新机会。平台外部动作沿 Publication 核查，路由只汇总可信状态。由此，每条消息都能找到处理位置，每次选择也能进入后续评测。</p>
+<h2>优先处理何种变化</h2>
+<p>路由先处理会改变动作合法性和归属的事件，例如授权撤回、删除、平台回执和原问题回答；随后处理有明确截止的机会，再处理长期研究与背景观察。每类通道有独立预算和等待指标，调度压力通过控制观察返回。</p>
+<p>当同一素材批次正在被研究，又到达一个同主题热点时，Router可以将它们关联为一个机会修订，并通知现有研究节点补充时效判断。若热点已经过期，材料仍可进入案例或研究，保存“时效用途结束、长期用途保留”的决定。这个归属变化不会复制已有研究工作。</p>

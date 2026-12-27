@@ -1,0 +1,145 @@
+<p>持续运营需要看见系统正在追求什么、为何选择这条路径，以及实际得到什么结果。观测围绕经营目标、机会、工作与版本关联，将原生执行、媒体、外部回执和人工修改放进同一条可查询的因果链。</p>
+<p>用户首先看到可操作的业务状态，维护者进一步展开计划、上下文、工具与资源。评价层使用这些事实比较方法，方法演进据此提出可定位的变化。日志、指标和追踪各有用途，关键业务事实由所属账本与原生会话保存。</p>
+<h2>任务结束后找不到成稿怎么办</h2>
+<p>打开「工作台」的「任务总览」，从原账号进入任务。定时任务先看投递记录，再找关联运行。运行已结束，检查交稿步骤是否返回稿件与平台版本编号，或记录了没有合格稿件的原因。已入库的稿件可从「稿件工作室」核对修订。</p>
+<p>涉及网络提交时，在「设置 → 后台运行」查看未结操作、待人工处理项和费用。保存平台稿的回复中断，查回本次操作。存入公众号草稿的回复中断，查回定稿结果。已经有成功凭据时补齐缺失记录，未知结果继续沿原操作核查。</p>
+<h2>一条完整关联链</h2>
+<pre><code>scope / operating_goal
+  SignalEnvelope → OpportunityBundle → Allocation
+    WorkItem W-17 / Run R-1 / PolicyRelease PR-12
+      PlanRevision P-1 → P-2
+      ContextManifest C-1 → C-2
+      Session S-8 / request Q-21, Q-22 / tool calls
+      resources / AssetVersions / QualityAssessments
+      Review / Publication / Delivery
+      FeedbackObservations / ImprovementProposal</code></pre>
+<p>每个观察保留event_time与received_time，版本和因果引用说明顺序。聚合内revision用于状态计算，跨来源结果按关联与口径合并。敏感正文和媒体通过受控引用读取，常规诊断以脱敏身份、阶段和摘要完成。</p>
+<h2>三类观测各自回答什么</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>观测层</th><th>问题</th><th>主要指标与材料</th></tr>
+</thead>
+<tbody>
+<tr><td>经营与用途</td><td>工作是否服务目标，素材在哪种用途有效</td><td>目标覆盖、作品反馈、用途评价、人工决定。</td></tr>
+<tr><td>决策与学习</td><td>候选和路径为何这样选择，改进是否有效</td><td>召回覆盖、计划变化、采用理由、实验与发布。</td></tr>
+<tr><td>执行与资源</td><td>工作卡在哪里，成本与容量怎样变化</td><td>队列、耗时、token、渲染、错误、租约与恢复。</td></tr>
+</tbody>
+</table>
+</div>
+<p>技术可用、事实与使用条件、品牌契合、用途相关、返工、生产成本和平台表现分别保存。资产片段参与多个作品，贡献关系多对多；报表通过任务与版本解释关联，保留时段、曝光和样本范围。</p>
+<h2>业务状态从明确事实产生</h2>
+<p>等待资源来自队列与准入记录，等待材料来自计划缺口与CaptureTask，待审核来自创意组合和阶段检查，结果核查来自已经发送但回执不完整的Publication。原生会话状态用于解释执行健康，完成合同决定工作是否结算。</p>
+<p>观测通道断开时保留最后可信状态并显示连接情况；恢复后读取持久基线。派生索引落后时关键对象回到账本读取，事件重复按身份归并，迟到数据形成有时间与来源的修订。</p>
+<h2>内部成果与外部通知的独立结算</h2>
+<figure class="diagram journal sequence">
+<div class="figtitle"><span>FIG. 55</span><b>通知失败后的持续工作</b>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="通知失败后的持续工作" viewBox="0 0 720 560">
+<title>通知失败后的持续工作</title>
+<defs>
+    <pattern id="sm-ad86f9dcb9-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--rule)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="sm-ad86f9dcb9-arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--sub)"/>
+    </marker>
+    <marker id="sm-ad86f9dcb9-arrow-cyan" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--azure)"/>
+    </marker>
+    <marker id="sm-ad86f9dcb9-arrow-open" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polyline points="0 0, 10 3.5, 0 7" fill="none" stroke="var(--sub)" stroke-width="1.5"/>
+    </marker>
+  </defs>
+<rect x="0" y="0" width="720" height="560" rx="4" fill="var(--paper)" opacity="1"/>
+<rect x="0" y="0" width="720" height="560" rx="0" fill="url(#sm-ad86f9dcb9-grid)" opacity="0.55"/>
+<path d="M94.5 60L94.5 531" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<text x="94.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">制作与交付</text>
+<path d="M271.5 60L271.5 531" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<text x="271.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">业务账本</text>
+<path d="M448.5 60L448.5 531" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<text x="448.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">通知渠道</text>
+<path d="M625.5 60L625.5 531" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<text x="625.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">运营</text>
+<path d="M98.5 109H266.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-ad86f9dcb9-arrow)"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="65.608" y="75" width="234.784" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="93" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">01   登记成果D-9和完成状态</text>
+<path d="M275.5 175H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-ad86f9dcb9-arrow)"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="444.5" y="166" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="166" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="242.92000000000002" y="141" width="234.16" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="159" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">02   Delivery N-3引用D-9</text>
+<path d="M444.5 241H276.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-ad86f9dcb9-arrow)"/>
+<rect x="444.5" y="234" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="234" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="267.5" y="232" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="232" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="240.57999999999998" y="207" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="225" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">03   保存投递失败与重试时间</text>
+<path d="M621.5 307H276.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-ad86f9dcb9-arrow)"/>
+<rect x="621.5" y="300" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="300" width="8" height="15" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="267.5" y="298" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="298" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="338.908" y="273" width="219.184" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="448.5" y="291" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">04   在工作台直接查看D-9</text>
+<path d="M275.5 373H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-ad86f9dcb9-arrow)"/>
+<rect x="267.5" y="366" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="366" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="444.5" y="364" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="364" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="273.808" y="339" width="172.38400000000001" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="357" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">05   按N-3重试送达</text>
+<path d="M452.5 439H620.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-ad86f9dcb9-arrow)"/>
+<rect x="444.5" y="432" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="432" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="621.5" y="430" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="430" width="8" height="23" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="456.58" y="405" width="160.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="537.0" y="423" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">06   返回成果入口</text>
+<path d="M621.5 505H276.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-ad86f9dcb9-arrow)"/>
+<rect x="621.5" y="498" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="498" width="8" height="15" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="267.5" y="496" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="496" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="321.28" y="471" width="254.44" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="448.5" y="489" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">07   回复沿原工作建立后续决定</text>
+</svg>
+<ol class="seq-list">
+<li><strong>制作与交付   →   业务账本</strong>登记成果D-9和完成状态</li>
+<li><strong>业务账本   →   通知渠道</strong>Delivery N-3引用D-9</li>
+<li><strong>通知渠道   →   业务账本</strong>保存投递失败与重试时间</li>
+<li><strong>运营   →   业务账本</strong>在工作台直接查看D-9</li>
+<li><strong>业务账本   →   通知渠道</strong>按N-3重试送达</li>
+<li><strong>通知渠道   →   运营</strong>返回成果入口</li>
+<li><strong>运营   →   业务账本</strong>回复沿原工作建立后续决定</li>
+</ol>
+<figcaption>通知只承担投递结果，作品与业务交付继续以内部记录为权威。</figcaption>
+</figure>
+<h2>从异常走到恢复动作</h2>
+<p>渲染中断时，观测先取得节点身份、进程状态、已落位文件与检查点。镜头1完整，镜头2失败，就复用有效成果并由控制服务决定重试或替代路线。恢复保存新尝试、计划修订与资源清理结果，用户能看见具体处理。</p>
+<p>worker失联时，租约、Session游标和外部operation共同参与核查。旧代次迟到写入进入归并，未知平台结果使账号写状态保持受控。观察负责提供事实，拥有相应状态的服务负责提交结算与后续准入。</p>
+<h2>压力如何反馈到决策</h2>
+<p>队列与资源报表按品牌、账号、任务类型和资源类别分组，展示等待分位数、截止风险、过期率、失败和人工审核积压。候选召回记录漏召回、探索覆盖与低频账号等待，帮助识别只优化活跃对象的偏差。</p>
+<p>机会分配读取这些反馈后可以合并研究、缩小候选、延后或选择更轻交付。改进提案则比较长期策略：工具选择、预算、模板、索引或拍摄覆盖是否需要变化。即时控制与策略发布分别记录，作用范围保持明确。</p>
+<h2>方法演进也接受观测</h2>
+<p>每个ImprovementProposal关联假设、候选、样例和评测标准。观测记录实验费用、尝试次数、改进幅度、留出表现及有限发布后的退化。连续无收益或预算越界触发停止，指标异常触发缩小范围或回退。</p>
+<p>评价器与被优化策略各有版本，数据修订可以重算报告。用户可以从“这条规则为何生效”追到实际样例、决定与发布，从某个失败回到原运行，再决定修改方法、补数据还是调整目标。</p>
+<h2>记录保留与访问</h2>
+<p>生产诊断以所需最小数据组织，运行事件、正式资产和案例副本按各自范围保存。删除与撤回传播到索引、缓存和评测读取，恢复备份继续应用tombstone。被删除依据在历史中显示可用状态，新的工作使用当前有效材料。</p>
+<h2>计划为何改变应当可以直接读懂</h2>
+<p>运行时间线把计划差异与触发观察放在同一位置：发现镜头缺口、选择替代素材、人工改目标、资源截止风险，各自对应明确的新增、保留或撤下节点。用户先看到决定及影响，展开后才读取模型、工具和租约详情，能够在同一对象上继续纠正。</p>

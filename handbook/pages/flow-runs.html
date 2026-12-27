@@ -1,0 +1,71 @@
+<h2>确认正在看的版本</h2>
+<p>选择馆讯的公众号账号，在「工作流」创建「基础简报」。按顺序查看开始、收集原文、去重选题、查证写稿、独审返修、人工确认、送入稿库待审。用一份获准引用的公告试跑，核对标题、原文摘录和来源链接，确认后启用第一版。</p>
+<p>假设这时启动了一次正式运行，停在人工确认。另一位编辑随后修改了来源配置并启用第二版。在「记录」打开先前的运行，核对运行编号和版本。第一版的稿件仍按第一版复核。确需采用新配置时，先查清旧任务做到哪里，再决定是否另起一轮。</p>
+<h2>把分支接回主线</h2>
+<p>流程复杂起来后，先打开运行图，沿实际经过的节点看输入和输出。没有进入的条件分支可以留空，已经执行过的外部动作则要查结果。设计分支时就要想好出了问题由谁接手。</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>控制方式</th><th>在简报里怎么用</th><th>恢复时核对什么</th></tr>
+</thead>
+<tbody>
+<tr><td>并行与汇合</td><td>分头整理两份来源</td><td>查看实际到达的分支，检查同名字段。</td></tr>
+<tr><td>条件分支</td><td>原文不足时转入待核</td><td>核对比较字段和选中的出口。</td></tr>
+<tr><td>循环</td><td>按限定轮次补充材料</td><td>核对轮数上限、循环体和退出条件。</td></tr>
+<tr><td>子流程</td><td>引用已启用的整理步骤</td><td>查看调用位置与启用时固定的版本。</td></tr>
+<tr><td>人工等待</td><td>请编辑核对拟入库稿件</td><td>检查本次输入、最新事实与当前授权。</td></tr>
+</tbody>
+</table>
+</div>
+<h2>时间触发和工作完成</h2>
+<figure class="diagram journal flow-runs plate">
+<div class="figtitle"><span>FIG. 10</span><b>工作流版本与本机中断的时间关系</b>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="工作流版本与本机中断的时间关系" viewBox="0 0 660 302" style="display:block;width:100%;min-width:530px;font-family:Arial,PingFang SC,sans-serif">
+<title>工作流版本与本机中断的时间关系</title>
+<rect width="660" height="302" fill="var(--paper)"/>
+<text x="20" y="32" font-size="18" font-weight="600" fill="var(--ink)" text-anchor="start">a    运行锁定流程版本</text>
+<text x="138" y="65" font-size="14" font-weight="400" fill="var(--sub)" text-anchor="middle">首轮开始</text>
+<line x1="138" y1="76" x2="138" y2="165" stroke="var(--rule)" stroke-width="1" stroke-dasharray="3 4"/>
+<text x="306" y="65" font-size="14" font-weight="400" fill="var(--sub)" text-anchor="middle">启用 V2</text>
+<line x1="306" y1="76" x2="306" y2="165" stroke="var(--rule)" stroke-width="1" stroke-dasharray="3 4"/>
+<text x="462" y="65" font-size="14" font-weight="400" fill="var(--sub)" text-anchor="middle">恢复</text>
+<line x1="462" y1="76" x2="462" y2="165" stroke="var(--rule)" stroke-width="1" stroke-dasharray="3 4"/>
+<text x="585" y="65" font-size="14" font-weight="400" fill="var(--sub)" text-anchor="middle">下轮开始</text>
+<line x1="585" y1="76" x2="585" y2="165" stroke="var(--rule)" stroke-width="1" stroke-dasharray="3 4"/>
+<text x="20" y="102" font-size="16" font-weight="600" fill="var(--azure)" text-anchor="start">首轮 V1</text>
+<line x1="138" y1="97" x2="504" y2="97" stroke="var(--azure)" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="138" cy="97" r="6" fill="var(--azure)" stroke="var(--paper)" stroke-width="2"/>
+<circle cx="504" cy="97" r="6" fill="var(--azure)" stroke="var(--paper)" stroke-width="2"/>
+<text x="20" y="153" font-size="16" font-weight="600" fill="var(--jade)" text-anchor="start">下轮 V2</text>
+<line x1="585" y1="148" x2="634" y2="148" stroke="var(--jade)" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="585" cy="148" r="6" fill="var(--jade)" stroke="var(--paper)" stroke-width="2"/>
+<circle cx="634" cy="148" r="6" fill="var(--jade)" stroke="var(--paper)" stroke-width="2"/>
+<line x1="240" y1="97" x2="460" y2="97" stroke="var(--paper)" stroke-width="5" stroke-dasharray="none"/>
+<line x1="240" y1="97" x2="460" y2="97" stroke="var(--azure)" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="346" y="119" font-size="14" font-weight="400" fill="var(--azure)" text-anchor="middle">暂停期间保留检查点</text>
+<line x1="20" y1="177" x2="640" y2="177" stroke="var(--rule)" stroke-width="1" stroke-dasharray="none"/>
+<text x="20" y="207" font-size="18" font-weight="600" fill="var(--ink)" text-anchor="start">b    两个时段都没有开轮</text>
+<text x="138" y="274" font-size="15" font-weight="400" fill="var(--sub)" text-anchor="middle">错过时段一</text>
+<line x1="132" y1="234" x2="144" y2="246" stroke="var(--honey)" stroke-width="2" stroke-dasharray="none"/>
+<line x1="144" y1="234" x2="132" y2="246" stroke="var(--honey)" stroke-width="2" stroke-dasharray="none"/>
+<text x="343" y="274" font-size="15" font-weight="400" fill="var(--sub)" text-anchor="middle">错过时段二</text>
+<line x1="337" y1="234" x2="349" y2="246" stroke="var(--honey)" stroke-width="2" stroke-dasharray="none"/>
+<line x1="349" y1="234" x2="337" y2="246" stroke="var(--honey)" stroke-width="2" stroke-dasharray="none"/>
+<line x1="150" y1="240" x2="330" y2="240" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5"/>
+<line x1="354" y1="240" x2="514" y2="240" stroke="var(--sub)" stroke-width="1.7" stroke-dasharray="none"/>
+<path d="M514,240 l-8,-4 0,8 z" fill="var(--sub)"/>
+<circle cx="524" cy="240" r="6" fill="var(--jade)" stroke="var(--paper)" stroke-width="2"/>
+<text x="524" y="274" font-size="15" font-weight="600" fill="var(--jade)" text-anchor="middle">恢复后核对查新范围</text>
+</svg>
+<figcaption>两种独立情形。上图沿用已经开轮的版本，下图先检查错过的时段，再确认新一轮的范围和版本。时间间距仅示意顺序。</figcaption>
+</figure>
+<p>在「调度」检查已启用版本、时区、来源和授权期限。安排依赖本机服务运行。到点没看到新稿时，按四个问题依次排查。</p>
+<p>第一，消息有没有投递？核对原定时刻和调度记录。第二，收到消息后有没有开始运行？到「记录」按原运行查当前步骤，看看是否仍在等待人工确认。第三，合格稿有没有入库？打开采编结果，查来源覆盖、退修稿和入库编号。第四，是否还安排了渠道动作？如果有，另查原操作和渠道回执。</p>
+<p>运行结束时可能没有一篇合格稿。只看完成状态容易漏掉来源不可用、事件重复或稿件退修。已经能在工作室查到待审稿时，也别把它误认成公众号草稿箱里的稿件。</p>
+<h2>重启后从哪一步继续</h2>
+<p>在「记录」选原运行，打开「方法、输入、费用与追踪」。核对原配置、历史步骤、最后一个确认结果和当前身份。若页面提供「接续中断任务」，确认前置条件仍有效再继续。看到「重试原任务」时，先检查失败步骤有没有提交外部请求。</p>
+<p>恢复原流程仍要尊重当前授权。来源撤权、账号换绑或方法快照缺失时，先解决页面指出的缺口。模型已经返回文字而账单尚未核实时，保留原请求和用量记录，单独核对费用。</p>
+<h2>两个时段都错过了</h2>
+<p>先查有无已开始的运行。确实都没开始，再从各来源上一次已核实的位置检查遗漏，合并重复的消息。补查前看是否已有新一轮在处理同一批材料。原公告补了一条更正时，找出引用旧条件的稿件重新核实，其他稿件仍可继续。</p>
+<p>若请求发出后连接中断，先按原操作编号核对结果。已经取得入库编号就打开原稿，平台已经返回草稿号就去「草稿去向」核对。结果仍不清楚时，保留原操作等待查证。</p>

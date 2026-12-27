@@ -1,0 +1,181 @@
+<p>一张方位图需要重画，已经写好的报名正文能否保留？先看改动影响的是图的清晰度，还是公告里的事实。前者只要重做图片和引用它的排版。若领号地点也变了，就要沿简报和素材依赖查找其他受影响的作品，已经交给平台的版本另行处置。</p>
+<p>PolicyRelease 定义决策方法、可用能力、约束和自动更新权限；PlanRevision 描述一项工作在某一时刻形成的实际步骤与依赖。前者经过评测和发布，后者在运行中根据观察修订。当前依赖图展示当前决定，完成合同持续约束它的方向。</p>
+<figure class="diagram journal adaptive-planning">
+<div class="figtitle"><span>FIG. 33</span><b>每个决策步骤的运行循环</b>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 930 350" style="min-width:720px" role="img" aria-label="每个决策步骤的运行循环">
+<title>每个决策步骤的运行循环</title>
+<defs>
+<marker id="loop-f7c1851085" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+<path d="M0,0 L6,3 L0,6" fill="#d2b36d"/>
+</marker>
+</defs>
+<rect width="930" height="350" rx="7" fill="var(--paper)"/>
+<path d="M280 78H324" fill="none" stroke="#d2b36d" marker-end="url(#loop-f7c1851085)"/>
+<path d="M590 78H634" fill="none" stroke="#d2b36d" marker-end="url(#loop-f7c1851085)"/>
+<path d="M770 121V199" fill="none" stroke="#d2b36d" marker-end="url(#loop-f7c1851085)"/>
+<path d="M640 248H596" fill="none" stroke="#d2b36d" marker-end="url(#loop-f7c1851085)"/>
+<path d="M330 248H286" fill="none" stroke="#d2b36d" marker-end="url(#loop-f7c1851085)"/>
+<path d="M150 205V127" fill="none" stroke="#d2b36d" marker-end="url(#loop-f7c1851085)"/>
+<rect x="20" y="35" width="260" height="86" rx="6" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="150" y="69" text-anchor="middle" font-size="16" fill="var(--ink)" font-family="system-ui,sans-serif">1. 决定下一步</text>
+<text x="150" y="96" text-anchor="middle" font-size="12" fill="var(--sub)" font-family="system-ui,sans-serif">目标 · 策略发布 · 当前差距</text>
+<rect x="330" y="35" width="260" height="86" rx="6" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="460" y="69" text-anchor="middle" font-size="16" fill="var(--ink)" font-family="system-ui,sans-serif">2. 取得上下文</text>
+<text x="460" y="96" text-anchor="middle" font-size="12" fill="var(--sub)" font-family="system-ui,sans-serif">范围过滤 · 证据 · 预算</text>
+<rect x="640" y="35" width="260" height="86" rx="6" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="770" y="69" text-anchor="middle" font-size="16" fill="var(--ink)" font-family="system-ui,sans-serif">3. 提出计划修订</text>
+<text x="770" y="96" text-anchor="middle" font-size="12" fill="var(--sub)" font-family="system-ui,sans-serif">研究 / 制作 / 等待 / 结束</text>
+<rect x="640" y="205" width="260" height="86" rx="6" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="770" y="239" text-anchor="middle" font-size="16" fill="var(--ink)" font-family="system-ui,sans-serif">4. 执行准入</text>
+<text x="770" y="266" text-anchor="middle" font-size="12" fill="var(--sub)" font-family="system-ui,sans-serif">能力 · 权限 · 成本 · 依赖</text>
+<rect x="330" y="205" width="260" height="86" rx="6" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="460" y="239" text-anchor="middle" font-size="16" fill="var(--ink)" font-family="system-ui,sans-serif">5. 调用与观察</text>
+<text x="460" y="266" text-anchor="middle" font-size="12" fill="var(--sub)" font-family="system-ui,sans-serif">DSH 工具 · 文件 · 回执</text>
+<rect x="20" y="205" width="260" height="86" rx="6" fill="var(--tint)" stroke="var(--rule)"/>
+<text x="150" y="239" text-anchor="middle" font-size="16" fill="var(--ink)" font-family="system-ui,sans-serif">6. 更新工作认识</text>
+<text x="150" y="266" text-anchor="middle" font-size="12" fill="var(--sub)" font-family="system-ui,sans-serif">保存证据 · 检查完成条件</text>
+</svg>
+<figcaption>一次循环可以增加研究、改换工具、复用成果或提出补拍，也可以把机会延后或结束。</figcaption>
+</figure>
+<h2>计划修订保存什么</h2>
+<pre><code>PlanRevision
+  plan_id / revision / run_id / policy_release
+  goal_contract / completion_conditions
+  based_on: prior_revision + observation_refs
+  nodes: objective / capability / input_refs / resource_needs
+  edges: data_dependencies / decision_dependencies
+  acceptance_checks / review_gates / stop_conditions
+  delta: add / revise / retire / preserve
+  admitted_by / budget_reservation / reason</code></pre>
+<p>节点表达可验证的小目标，而能力引用说明准备如何完成它。节点可以调用一个工具、组织一段 Agent 研究、等待材料或进入人工决定。修订保存变化与依据，已有节点的结果继续保留，新的依赖图决定下一批可执行工作。</p>
+<h2>模型提出，控制服务接纳</h2>
+<p>Agent 根据当前目标和 ContextManifest 提出计划变化。控制服务验证能力 schema、输入类型、访问范围、策略权限、资源预算、依赖完整性和停止条件。通过后，事务保存新 PlanRevision 与待执行意图；需要补充的提案返回具体问题。</p>
+<p>执行器只领取已经准入的节点，准入凭据关联计划修订与预算。实际调用前重新检查当前权限、删除状态和外部动作条件。模型可以重新思考方法，业务控制层持续维护身份、预算与可恢复执行边界。</p>
+<h2>一个计划怎样因材料改变</h2>
+<figure class="diagram journal sequence">
+<div class="figtitle"><span>FIG. 34</span><b>发现素材缺口后的重规划</b>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="发现素材缺口后的重规划" viewBox="0 0 720 626">
+<title>发现素材缺口后的重规划</title>
+<defs>
+    <pattern id="sm-94be5e6d1d-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--rule)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="sm-94be5e6d1d-arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--sub)"/>
+    </marker>
+    <marker id="sm-94be5e6d1d-arrow-cyan" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--azure)"/>
+    </marker>
+    <marker id="sm-94be5e6d1d-arrow-open" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polyline points="0 0, 10 3.5, 0 7" fill="none" stroke="var(--sub)" stroke-width="1.5"/>
+    </marker>
+  </defs>
+<rect x="0" y="0" width="720" height="626" rx="4" fill="var(--paper)" opacity="1"/>
+<rect x="0" y="0" width="720" height="626" rx="0" fill="url(#sm-94be5e6d1d-grid)" opacity="0.55"/>
+<path d="M94.5 60L94.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<text x="94.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">DSH 决策</text>
+<path d="M271.5 60L271.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<text x="271.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">知识与资源</text>
+<path d="M448.5 60L448.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<text x="448.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">控制账本</text>
+<path d="M625.5 60L625.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<text x="625.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">执行与交付</text>
+<path d="M98.5 109H266.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-94be5e6d1d-arrow)"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="63.58" y="75" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="93" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">01   读取演示片段及任务要求</text>
+<path d="M267.5 175H99.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-94be5e6d1d-arrow)"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="90.5" y="166" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="166" width="8" height="23" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="47.98000000000002" y="141" width="270.03999999999996" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="159" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">02   返回主体清楚、关键动作缺失</text>
+<path d="M98.5 241H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-94be5e6d1d-arrow)"/>
+<rect x="90.5" y="234" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="234" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="444.5" y="232" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="232" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="128.68" y="207" width="285.64" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="271.5" y="225" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">03   提案：增加补拍或改用图文说明</text>
+<path d="M444.5 307H276.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-94be5e6d1d-arrow)"/>
+<rect x="444.5" y="300" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="300" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="267.5" y="298" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="298" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="217.18" y="273" width="285.64" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="291" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">04   核对真实资源、时段与替代素材</text>
+<path d="M448.5 370h39v18H448.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-94be5e6d1d-arrow)"/>
+<rect x="444.5" y="366" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="366" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="315.508" y="339" width="265.98400000000004" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="448.5" y="357" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">05   接纳计划 v3，保留有效脚本</text>
+<path d="M452.5 439H620.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-94be5e6d1d-arrow)"/>
+<rect x="444.5" y="432" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="432" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="621.5" y="430" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="430" width="8" height="23" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="374.36800000000005" y="405" width="325.26399999999995" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="537.0" y="423" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">06   创建 CaptureTask 或替代制作节点</text>
+<path d="M621.5 505H99.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-94be5e6d1d-arrow)"/>
+<rect x="621.5" y="498" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="498" width="8" height="15" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="90.5" y="496" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="496" width="8" height="23" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="248.38" y="471" width="223.24" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="489" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">07   新材料与验收结果回流</text>
+<path d="M98.5 571H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-94be5e6d1d-arrow)"/>
+<rect x="90.5" y="564" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="564" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="444.5" y="562" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="562" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="144.28" y="537" width="254.44" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="271.5" y="555" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">08   以观察修订计划并继续准入</text>
+</svg>
+<ol class="seq-list">
+<li><strong>DSH 决策   →   知识与资源</strong>读取演示片段及任务要求</li>
+<li><strong>知识与资源   →   DSH 决策</strong>返回主体清楚、关键动作缺失</li>
+<li><strong>DSH 决策   →   控制账本</strong>提案：增加补拍或改用图文说明</li>
+<li><strong>控制账本   →   知识与资源</strong>核对真实资源、时段与替代素材</li>
+<li><strong>控制账本  ↻</strong>接纳计划 v3，保留有效脚本</li>
+<li><strong>控制账本   →   执行与交付</strong>创建 CaptureTask 或替代制作节点</li>
+<li><strong>执行与交付   →   DSH 决策</strong>新材料与验收结果回流</li>
+<li><strong>DSH 决策   →   控制账本</strong>以观察修订计划并继续准入</li>
+</ol>
+<figcaption>计划变化围绕明确缺口与现实条件展开，已经有效的成果按依赖保留。</figcaption>
+</figure>
+<h2>计划修订与新运行的边界</h2>
+<p>Run 固定主要输入、策略发布和实际模型/工具选择，允许跨越等待和多个 Turn。工具发现新证据、补答原问题或产生派生材料时，追加 ContextManifest 与观察记录，在同一 Run 下修订计划。主动改变经营目标、主要素材基线或策略发布时，建立新的 Run 并记录继承关系。</p>
+<p>以 W-17 为例，R-1 在 S-8 中因缺少镜头提出 ASK-6；回答以新请求 Q-22 进入原工作，计划从 v2 调整到 v3。运营选择采用新的活动简报或另一策略版本时创建 R-2，明确比较与复用范围。</p>
+<h2>重算范围由实际依赖决定</h2>
+<p>节点输入指纹包含资产与片段版本、上下文规则、参数、能力与相关呈现条件。新增研究没有改变某段已确认文案的依赖时，文案可继续保留；封面输入改变时，封面、预览和覆盖该组合的审核重新处理。已提交外部动作保有原操作身份，计划修订记录下一步如何核查或处理结果。</p>
+<p>每个修订同时解释保留、失效和新增节点。用户看到“为什么重新做这一步”，维护者能沿观察和依赖找到变化原因。暂时失败可以重试原节点，改变方法则通过新的计划决定完成。</p>
+<h2>动态性的预算与停止条件</h2>
+<p>规划本身消耗模型、检索与人工注意力。PolicyRelease 给出决策次数、研究深度、候选数量、费用和时效预算，并为可逆低影响动作设置自动准入范围。连续无进展、证据不足、成本越界或截止风险触发收敛：交付已有可用成果、提出具体决定、延后或结束。</p>
+<p>完成条件可以是研究结论、补拍计划、可审核草稿、平台草稿或发表回执。工作项在目标满足时结算，输出携带实际状态和下一步。系统把选择和结果作为评测材料，用来改进下一个 PolicyRelease。</p>
+<h2>画布怎样呈现活的计划</h2>
+<p>定义视图展示策略允许的方法与检查，运行视图展示当前 PlanRevision、已完成节点、等待项和历史变化。运营可以展开一次变化看观察依据，也可以对具体节点提出修改。布局坐标独立保存，移动图形保持执行语义；改变节点合同形成定义候选，进入策略版本流程。</p>
+<h2>修订提案的并发与准入凭据</h2>
+<p>计划提案携带expected_plan_revision、触发观察、改变节点、预算差异与完成条件影响。控制服务在短事务中检查当前计划，合并独立观察，遇到互相冲突的目标变化时返回具体差异。接纳后生成新的计划版本和准入记录，执行器领取时再次检查记录有效性。</p>
+<p>旧计划已经开始的节点可能晚到结果。接收服务保存迟到证据；持有当前有效代次的结算器核对节点身份、输入指纹和外部结果后提交正式成果，再由当前计划决定采用或归档。外部动作沿原操作核查，计划历史因此保有真实经过。</p>
+<h2>学习来自可定位的路径差异</h2>
+<p>同一类任务反复选择补拍、在某个工具上返工，或者某种研究步骤始终没有改善结果，都可以形成改进假设。评价固定目标、材料和案例，比较候选方法是否减少成本、提升覆盖或改善质量。通过后的方法进入新PolicyRelease，而当前Run里的临时选择继续保留为一次经验。</p>
+<h2>迟到证据与有效代次的提交</h2>
+<p>失联 worker 可以报告工具响应和文件位置，接收服务把它们写入不可变 LateResultEvidence，记录原调用、计划、租约代次和取得时间。旧代次的请求只形成待核查证据，正式业务状态由当前有效代次的结算事务推进。</p>
+<p>结算器核对资产摘要、输入指纹、当前访问条件、供应商任务和原生调用记录，再将结果关联为有效产物或保留在隔离记录。输出目录包含运行、代次与尝试，迟到写入保持独立；内容对象按摘要登记。外部动作继续使用原 operation_id 核查，实际已发生结果与当前计划是否采用分别结算。</p>
+<h2>补拍材料进入哪一次运行</h2>
+<p>CaptureTask 补齐既定镜头要求、主目标和方法基线保持时，回传资产作为新的证据进入原 Run，追加 ContextManifest 与 PlanRevision，已完成正文和镜头按依赖复用。</p>
+<p>如果运营决定更换主产品、核心素材集合、目标或已启用方法，则建立新 Run，并引用仍然适用的旧成果。例如补拍同一件蓝色 M 码样衣的背面属于原镜头缺口；改用另一款产品制作整组内容则采用新的主体与输入基线。两种决定都保存明确原因。</p>

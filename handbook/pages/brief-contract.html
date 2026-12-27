@@ -1,0 +1,151 @@
+<p>馆讯、亲子图卡和社团短片引用同一场工作坊。开场时间从 14:00 改成 14:30 时，三份作品都要检查。若只是补拍画笔近景，先查哪份作品用了那个镜头。活动简报保存共同事实，逐号计划保留每一步实际依赖的字段和素材。</p>
+<p>Campaign 聚合一段经营工作，BriefVersion 描述该范围内的目标、事实与交付约束。OpportunityBundle 可以组合多个信号、资产片段和研究结论，再由匹配与分配决定哪些内容值得执行。简报保有目标的权威，PlanRevision 表达当时根据目标形成的具体做法。</p>
+<h2>目标与计划各保存什么</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>对象</th><th>权威内容</th><th>改变的含义</th></tr>
+</thead>
+<tbody>
+<tr><td>经营目标</td><td>品牌或账号希望建立的价值、主要指标与资源范围。</td><td>影响后续机会选择和评测基准。</td></tr>
+<tr><td>BriefVersion</td><td>当前受众、事实、时效、必交成果和衡量窗口。</td><td>形成明确新基线，分析依赖影响。</td></tr>
+<tr><td>OpportunityBundle</td><td>可组合信号、素材、角度、时效及缺口。</td><td>补充证据或改变机会构造。</td></tr>
+<tr><td>PlanRevision</td><td>步骤、依赖、资源、完成条件和当前选择。</td><td>同一目标下调整研究、制作或补素材方法。</td></tr>
+</tbody>
+</table>
+</div>
+<h2>简报的输入合同</h2>
+<pre><code>BriefVersion
+  brief_id, revision, scope
+  goal, audience, success_criteria
+  confirmed_facts[], evidence_refs[]
+  deliverables[], account_constraints[]
+  valid_window, timezone, deadlines
+  budget, production_constraints
+  measurement_definition, observation_windows
+  approval_policy_ref, dependency_refs[]</code></pre>
+<p>确认事实和仍待核对的条件分别保存。目标、期限与预算进入控制服务，素材和事实引用进入上下文，指标定义进入反馈计划。单篇轻量任务也可使用同样的目标字段，活动聚合按实际工作的跨度组织。</p>
+<figure class="diagram journal sequence">
+<div class="figtitle"><span>FIG. 23</span><b>目标保持连续，计划随证据演进</b>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="目标保持连续，计划随证据演进" viewBox="0 0 720 626">
+<title>目标保持连续，计划随证据演进</title>
+<defs>
+    <pattern id="sm-090cf05e67-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--rule)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="sm-090cf05e67-arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--sub)"/>
+    </marker>
+    <marker id="sm-090cf05e67-arrow-cyan" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--azure)"/>
+    </marker>
+    <marker id="sm-090cf05e67-arrow-open" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polyline points="0 0, 10 3.5, 0 7" fill="none" stroke="var(--sub)" stroke-width="1.5"/>
+    </marker>
+  </defs>
+<rect x="0" y="0" width="720" height="626" rx="4" fill="var(--paper)" opacity="1"/>
+<rect x="0" y="0" width="720" height="626" rx="0" fill="url(#sm-090cf05e67-grid)" opacity="0.55"/>
+<path d="M94.5 60L94.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="13.0" y="14" width="163.0" height="44" rx="6" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<text x="94.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">运营目标</text>
+<path d="M271.5 60L271.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="190.0" y="14" width="163.0" height="44" rx="6" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<text x="271.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">简报与机会</text>
+<path d="M448.5 60L448.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="367.0" y="14" width="163.0" height="44" rx="6" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<text x="448.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">计划控制</text>
+<path d="M625.5 60L625.5 597" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 5" fill="none"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" fill="var(--paper)" opacity="1"/>
+<rect x="544.0" y="14" width="163.0" height="44" rx="6" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<text x="625.5" y="42" font-size="17" font-weight="650" fill="var(--ink)" text-anchor="middle">制作与反馈</text>
+<path d="M98.5 109H266.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-090cf05e67-arrow)"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="102" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="100" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="71.38" y="75" width="223.24" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="93" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">01   确认目标、时间和资源</text>
+<path d="M275.5 175H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-090cf05e67-arrow)"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="168" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="444.5" y="166" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="166" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="240.57999999999998" y="141" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="159" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">02   交付简报版本与素材组合</text>
+<path d="M452.5 241H620.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-090cf05e67-arrow)"/>
+<rect x="444.5" y="234" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="234" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="621.5" y="232" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="232" width="8" height="23" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="433.18" y="207" width="207.64000000000001" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="537.0" y="225" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">03   接受当前计划并执行</text>
+<path d="M621.5 307H453.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-090cf05e67-arrow)"/>
+<rect x="621.5" y="300" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="300" width="8" height="15" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="444.5" y="298" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="298" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="425.38" y="273" width="223.24" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="537.0" y="291" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">04   返回新证据或素材缺口</text>
+<path d="M452.5 373H620.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-090cf05e67-arrow)"/>
+<rect x="444.5" y="366" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="366" width="8" height="15" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="621.5" y="364" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="364" width="8" height="23" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="433.18" y="339" width="207.64000000000001" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="537.0" y="357" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">05   验证并接纳计划修订</text>
+<path d="M98.5 439H266.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-090cf05e67-arrow)"/>
+<rect x="90.5" y="432" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="90.5" y="432" width="8" height="15" rx="1" stroke="var(--azure)" stroke-width="1.3" fill="var(--azure)" fill-opacity=".09"/>
+<rect x="267.5" y="430" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="430" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="71.38" y="405" width="223.24" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="183.0" y="423" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">06   主目标变化形成新版本</text>
+<path d="M275.5 505H443.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-090cf05e67-arrow)"/>
+<rect x="267.5" y="498" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="498" width="8" height="15" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="444.5" y="496" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="444.5" y="496" width="8" height="23" rx="1" stroke="var(--honey)" stroke-width="1.3" fill="var(--honey)" fill-opacity=".09"/>
+<rect x="245.88400000000001" y="471" width="228.23199999999997" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="360.0" y="489" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">07   计算影响并建立新 Run</text>
+<path d="M621.5 571H276.5" fill="none" stroke="var(--sub)" stroke-width="1.45" stroke-dasharray="none" marker-end="url(#sm-090cf05e67-arrow)"/>
+<rect x="621.5" y="564" width="8" height="15" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="621.5" y="564" width="8" height="15" rx="1" stroke="var(--iris)" stroke-width="1.3" fill="var(--iris)" fill-opacity=".09"/>
+<rect x="267.5" y="562" width="8" height="23" rx="1" fill="var(--paper)" opacity="1"/>
+<rect x="267.5" y="562" width="8" height="23" rx="1" stroke="var(--jade)" stroke-width="1.3" fill="var(--jade)" fill-opacity=".09"/>
+<rect x="329.08" y="537" width="238.84" height="24" rx="4" fill="var(--paper)" opacity="1"/>
+<text x="448.5" y="555" font-size="15.6" font-weight="500" fill="var(--ink)" text-anchor="middle">08   回流实际成果和目标表现</text>
+</svg>
+<ol class="seq-list">
+<li><strong>运营目标   →   简报与机会</strong>确认目标、时间和资源</li>
+<li><strong>简报与机会   →   计划控制</strong>交付简报版本与素材组合</li>
+<li><strong>计划控制   →   制作与反馈</strong>接受当前计划并执行</li>
+<li><strong>制作与反馈   →   计划控制</strong>返回新证据或素材缺口</li>
+<li><strong>计划控制   →   制作与反馈</strong>验证并接纳计划修订</li>
+<li><strong>运营目标   →   简报与机会</strong>主目标变化形成新版本</li>
+<li><strong>简报与机会   →   计划控制</strong>计算影响并建立新 Run</li>
+<li><strong>制作与反馈   →   简报与机会</strong>回流实际成果和目标表现</li>
+</ol>
+<figcaption>同一目标中的方法调整形成计划修订；主动切换主要目标或输入基线形成新的运行。</figcaption>
+</figure>
+<h2>机会可以来自不同方向</h2>
+<p>一条热点先提供时效和受众问题，系统再从资产库找到可表达它的材料；一批拍摄素材先提供新的视觉与动作证据，系统再寻找适合的主题和账号；反馈可以揭示读者尚未理解的问题，形成补充内容机会。三种入口在 OpportunityBundle 中使用同样的目标、素材与缺口结构。</p>
+<p>批次封口或合并窗口把相关素材组织成一份输入。机会服务可以合并相近信号、延后等待材料、选择研究、提出补拍或结束本次机会。执行的范围由价值、时效、资源与账号频次共同决定。</p>
+<h2>变更影响怎样计算</h2>
+<p>工作项和计划节点记录实际依赖的简报字段、素材版本与策略发布。报名入口改变时，依赖查询定位文章结尾、海报二维码和视频字幕；目标从产品介绍变为体验报名时，内容角度和账号分配也可能需要重新判断。</p>
+<p>主输入基线变化产生新的 Run，旧运行保留已完成成果。控制服务比较输入与节点语义，决定复用哪些产物、重新执行哪些节点。新证据在既定目标内到达时，可以追加步骤上下文并提议 PlanRevision，由预算、权限和依赖检查决定接纳。</p>
+<h2>事实与资源缺口进入可处理状态</h2>
+<p>简报可以表达“需要展示倒水过程”，资源规划再确定需要哪类器具、场景与拍摄条件。历史视频提供物体出现的线索，ResourceItem 与 Availability 提供现实可用性。条件未确定时，工作项保存具体待处理项，已有充分条件的内容继续制作。</p>
+<p>反馈补充日期、人物授权或拍摄素材时，输入关联原问题与工作项。只是补足既定条件的回答可以在原 Run 中继续；改变产品、账号范围或策略基线的决定建立新运行。页面显示采用的简报与计划，方便运营理解变化。</p>
+<h2>并发、聚合与归档</h2>
+<p>简报编辑携带 expected_revision，事务保存新版本和影响计算意图。模型执行读取明确版本，草稿可以继续编辑而不改变已经记录的输入。跨账号工作拥有独立成果、审批和发布状态，活动总览按这些权威记录计算。</p>
+<p>归档固定汇总时点和活动范围，后续迟到观测仍可以产生新的复盘报告。旧活动中的资产、有效经验和方法被新工作引用，各自保持版本和条件。活动的价值因此既体现在本次成果，也体现在后续工作的材料与知识。</p>
+<h2>目标变更与方法改进的不同入口</h2>
+<p>运营改变受众、主产品或主要衡量目标时，简报产生新基线，已受影响的工作重新分配或建立新 Run。系统发现一种更省时的剪辑方法时，则提出 PolicyRelease 候选，在相同目标与案例上比较。两类变化分别保存触发原因与采用条件。</p>
+<p>临时方法选择属于本次 PlanRevision，例如选择一张照片还是组合三张图。反复有效的选择可以形成策略改进提议，经评测和允许范围发布到后续工作。简报因此既稳定表达经营方向，也为持续方法调整提供可检查的目标。</p>
+<h2>经营目标怎样约束方法更新</h2>
+<p>改进提议需要指出它要改善的目标：更准确地匹配账号、更少地等待补拍、更低的返工或更好的业务表现。评测保留原目标与比较条件，避免只优化某个容易计算的局部指标。</p>
+<p>简报提供成功判据，执行提供真实过程，反馈提供结果与缺口。策略升级先经过案例比较与有限试用，再改变未来决策。运营可以从新的方法回到它所服务的目标，也可以从一个未达成目标找到需要调整的具体环节。</p>
